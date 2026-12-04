@@ -31,10 +31,10 @@
     "preview": "vite preview",
     "test": "playwright test",
     "test:e2e": "playwright test --config playwright.e2e.config.ts",
-    "test:list": "playwright test --list"
-  ,
-  "check:slop": "node .non-slop/bin/non-slop.mjs scan . --baseline non-slop-baseline.json --fail-on=P1",
-  "check": "npm run check:slop"},
+    "test:list": "playwright test --list",
+    "check:slop": "node .non-slop/bin/non-slop.mjs scan . --baseline non-slop-baseline.json --fail-on=P1",
+    "check": "npm run check:slop"
+  },
   "dependencies": {
     "firebase": "^12.19.0",
     "maplibre-gl": "^6.11.2",
