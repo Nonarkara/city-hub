@@ -1,0 +1,217 @@
+{
+  "note": "These findings existed when the design law was adopted in this repository. They are a WORK QUEUE, not a clearance and not a naming. A naming has an owner, a reason, an anchor and an expiry; this file has none of those. Every entry stays here until it is fixed, or until STYLE.md names the choice on purpose (owner, reason, anchor, expiry). The gate does not fail on these, and it does fail on anything new. The key is the rule and the file, not the line: a line moves when the file is edited, and a queue that empties itself when the code shifts is not a queue.",
+  "created": "2026-12-04",
+  "tool": "non-slop",
+  "entries": [
+    {
+      "key": "accent-border-card@src/index.css",
+      "rule": "accent-border-card",
+      "file": "src/index.css",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "cream-terracotta",
+      "rule": "cream-terracotta",
+      "file": "shared/design-tokens/dr-non-brand.css",
+      "severity": "P1",
+      "scope": "project"
+    },
+    {
+      "key": "default-font@index.html",
+      "rule": "default-font",
+      "file": "index.html",
+      "severity": "P1",
+      "scope": "file"
+    },
+    {
+      "key": "default-font@src/components/ErrorBoundary.tsx",
+      "rule": "default-font",
+      "file": "src/components/ErrorBoundary.tsx",
+      "severity": "P1",
+      "scope": "file"
+    },
+    {
+      "key": "default-purple@src/components/BangkokIntelligence.tsx",
+      "rule": "default-purple",
+      "file": "src/components/BangkokIntelligence.tsx",
+      "severity": "P1",
+      "scope": "file"
+    },
+    {
+      "key": "default-purple@src/components/map-layers/use-bangkok-layers.ts",
+      "rule": "default-purple",
+      "file": "src/components/map-layers/use-bangkok-layers.ts",
+      "severity": "P1",
+      "scope": "file"
+    },
+    {
+      "key": "default-purple@src/index.css",
+      "rule": "default-purple",
+      "file": "src/index.css",
+      "severity": "P1",
+      "scope": "file"
+    },
+    {
+      "key": "eyebrow-caps@src/city-atlas.css",
+      "rule": "eyebrow-caps",
+      "file": "src/city-atlas.css",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "eyebrow-caps@src/index.css",
+      "rule": "eyebrow-caps",
+      "file": "src/index.css",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "glass@src/index.css",
+      "rule": "glass",
+      "file": "src/index.css",
+      "severity": "P1",
+      "scope": "file"
+    },
+    {
+      "key": "heavy-image@docs/hero-banner.png",
+      "rule": "heavy-image",
+      "file": "docs/hero-banner.png",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "heavy-image@public/hero.jpg",
+      "rule": "heavy-image",
+      "file": "public/hero.jpg",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "index-key@src/components/AlertPanel.tsx",
+      "rule": "index-key",
+      "file": "src/components/AlertPanel.tsx",
+      "severity": "P1",
+      "scope": "file"
+    },
+    {
+      "key": "index-key@src/components/CityChat.tsx",
+      "rule": "index-key",
+      "file": "src/components/CityChat.tsx",
+      "severity": "P1",
+      "scope": "file"
+    },
+    {
+      "key": "index-key@src/components/CityModelPanel.tsx",
+      "rule": "index-key",
+      "file": "src/components/CityModelPanel.tsx",
+      "severity": "P1",
+      "scope": "file"
+    },
+    {
+      "key": "index-key@src/components/DistrictComparePanel.tsx",
+      "rule": "index-key",
+      "file": "src/components/DistrictComparePanel.tsx",
+      "severity": "P1",
+      "scope": "file"
+    },
+    {
+      "key": "index-key@src/components/ForecastPanel.tsx",
+      "rule": "index-key",
+      "file": "src/components/ForecastPanel.tsx",
+      "severity": "P1",
+      "scope": "file"
+    },
+    {
+      "key": "index-key@src/components/HUD.tsx",
+      "rule": "index-key",
+      "file": "src/components/HUD.tsx",
+      "severity": "P1",
+      "scope": "file"
+    },
+    {
+      "key": "index-key@src/components/LiteCityPanel.tsx",
+      "rule": "index-key",
+      "file": "src/components/LiteCityPanel.tsx",
+      "severity": "P1",
+      "scope": "file"
+    },
+    {
+      "key": "index-key@src/components/SplitCompare.tsx",
+      "rule": "index-key",
+      "file": "src/components/SplitCompare.tsx",
+      "severity": "P1",
+      "scope": "file"
+    },
+    {
+      "key": "lang-th@src/components/BangkokIntelligence.tsx",
+      "rule": "lang-th",
+      "file": "src/components/BangkokIntelligence.tsx",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "lang-th@src/components/CitizenReportsSection.tsx",
+      "rule": "lang-th",
+      "file": "src/components/CitizenReportsSection.tsx",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "lang-th@src/components/DataFeedPanel.tsx",
+      "rule": "lang-th",
+      "file": "src/components/DataFeedPanel.tsx",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "lang-th@src/components/DistrictPanel.tsx",
+      "rule": "lang-th",
+      "file": "src/components/DistrictPanel.tsx",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "lang-th@src/components/InsightPanel.tsx",
+      "rule": "lang-th",
+      "file": "src/components/InsightPanel.tsx",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "lang-th@src/components/PopulationRealityPanel.tsx",
+      "rule": "lang-th",
+      "file": "src/components/PopulationRealityPanel.tsx",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "lang-th@src/components/SplitCompare.tsx",
+      "rule": "lang-th",
+      "file": "src/components/SplitCompare.tsx",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "shadow-everything@src/index.css",
+      "rule": "shadow-everything",
+      "file": "src/index.css",
+      "severity": "P1",
+      "scope": "file"
+    },
+    {
+      "key": "type-scale@src/index.css",
+      "rule": "type-scale",
+      "file": "src/index.css",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "z-index-guess@src/index.css",
+      "rule": "z-index-guess",
+      "file": "src/index.css",
+      "severity": "P1",
+      "scope": "file"
+    }
+  ]
+}
