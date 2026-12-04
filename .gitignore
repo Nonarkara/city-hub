@@ -27,3 +27,6 @@ test-results/
 
 # Git worktrees — nested repos, never committed
 .worktrees/
+
+# non-slop render screenshots
+non-slop-shots/
