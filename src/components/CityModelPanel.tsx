@@ -15,14 +15,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { CityConfig } from '../config/cities'
 import {
-  assessCity, BASIS_LABEL, fmtCoefficient,
-  type Basis, type SystemModel,
+  assessCity, BASIS_LABEL, fmtCoefficient, hasUtilisation,
+  type AssessedSystem, type Basis, type SystemModel,
 } from '../lib/city-model'
 import { buildPlan, kindLabel, type InterventionKind } from '../lib/plan'
 import { fetchCityImage, type CityImage } from '../data/city-image'
 import { citationLine, projectSystems, type SystemProjection } from '../lib/ioc/system-elements'
 
-const PRESSURE_COLOR: Record<SystemModel['pressure'], string> = {
+const PRESSURE_COLOR: Record<AssessedSystem['pressure'], string> = {
   ok:     'var(--ok)',
   watch:  'rgba(245, 158, 11, 0.75)',
   tight:  '#fb8c00',
@@ -43,7 +43,7 @@ const KIND_COLOR: Record<InterventionKind, string> = {
 }
 
 /** Horizontal bar: capacity at 100%, demand drawn against it. */
-function BalanceBar({ system }: { system: SystemModel }) {
+function BalanceBar({ system }: { system: AssessedSystem }) {
   const pct = Math.min(130, system.utilisation * 100)
   const over = system.utilisation > 1
   const color = PRESSURE_COLOR[system.pressure]
@@ -63,26 +63,28 @@ function BalanceBar({ system }: { system: SystemModel }) {
 
 function SystemRow({ system, projection }: { system: SystemModel; projection?: SystemProjection }) {
   const where = projection ? citationLine(projection) : null
+  const basis = system.capacity?.basis ?? system.demand?.basis
   return (
     <div className={`cm-sys cm-sys--${system.pressure}`}>
       <div className="cm-sys-head">
         <span className="cm-sys-label">{system.label}</span>
-        <span className="cm-sys-basis" style={{ color: BASIS_COLOR[system.capacity.basis] }}>
-          {BASIS_LABEL[system.capacity.basis]}
-        </span>
+        {basis && <span className="cm-sys-basis" style={{ color: BASIS_COLOR[basis] }}>{BASIS_LABEL[basis]}</span>}
         <span className="cm-sys-role">{system.role}</span>
       </div>
-      <BalanceBar system={system} />
+      {hasUtilisation(system) && <BalanceBar system={system} />}
       <div className="cm-sys-figures">
         <span className="cm-fig">
           <span className="cm-fig-k">CAPACITY</span>
-          <span className="cm-fig-v">{fmtCoefficient(system.capacity)}</span>
+          <span className="cm-fig-v">{system.capacity ? fmtCoefficient(system.capacity) : 'Not available'}</span>
         </span>
         <span className="cm-fig">
           <span className="cm-fig-k">DEMAND</span>
-          <span className="cm-fig-v">{fmtCoefficient(system.demand)}</span>
+          <span className="cm-fig-v">{system.demand ? fmtCoefficient(system.demand) : 'Not available'}</span>
         </span>
       </div>
+      {system.estimatedCollection && <div className="cm-sys-verdict">
+        Estimated collection: {fmtCoefficient(system.estimatedCollection)}
+      </div>}
       <div className="cm-sys-verdict">{system.verdict}</div>
       {projection && (
         <div className="cm-sys-where">
@@ -128,14 +130,18 @@ export function CityModelPanel({ city }: { city: CityConfig }) {
         <h3 className="cm-title">The model</h3>
         <p className="cm-opening">{plan.openingMove}</p>
         <div className="cm-tallies">
-          <span className="cm-tally" style={{ color: assessment.overCount ? '#e53935' : 'var(--ok)' }}>
-            {assessment.overCount} OVER
-          </span>
-          <span className="cm-tally" style={{ color: assessment.tightCount ? '#fb8c00' : 'var(--dim)' }}>
-            {assessment.tightCount} TIGHT
-          </span>
+          {assessment.ranked.length > 0 && <>
+            <span className="cm-tally" style={{ color: assessment.overCount ? '#e53935' : 'var(--ok)' }}>
+              {assessment.overCount} OVER
+            </span>
+            <span className="cm-tally" style={{ color: assessment.tightCount ? '#fb8c00' : 'var(--dim)' }}>
+              {assessment.tightCount} TIGHT
+            </span>
+          </>}
           <span className="cm-tally cm-tally-dim">
-            MEAN {Math.round(assessment.meanUtilisation * 100)}%
+            {assessment.meanUtilisation === null
+              ? 'No comparable ratios'
+              : `MEAN ${Math.round(assessment.meanUtilisation * 100)}% · ${assessment.ranked.length} of ${assessment.systems.length - 1} non-transit systems`}
           </span>
         </div>
       </header>
@@ -148,9 +154,9 @@ export function CityModelPanel({ city }: { city: CityConfig }) {
         <h4 className="cm-plan-h">THE PLAN</h4>
         {plan.steps.length === 0 ? (
           <p className="cm-plan-empty">
-            No system is over or tight capacity on the coefficients used. That is a statement about
-            the assumptions, not about the city — check the measurement debt below before reading
-            this as reassurance.
+            {assessment.ranked.length === 0
+              ? 'No priorities can be ranked without comparable capacity and demand figures.'
+              : 'No ranked system is over or tight on the coefficients used. Check the measurement debt before reading this as reassurance.'}
           </p>
         ) : plan.steps.map((step) => (
           <div key={step.system.id} className="cm-step">
@@ -188,7 +194,7 @@ export function CityModelPanel({ city }: { city: CityConfig }) {
       <section className="cm-debt" aria-label="Measurement debt">
         <h4 className="cm-debt-h">MEASUREMENT DEBT</h4>
         <p className="cm-debt-lead">
-          These rows rest on an assumption. Replace one and the ranking may change. A plan that
+          These rows use assumptions or lack key figures. Better evidence may change the ranking. A plan that
           hides its own uncertainty is not a plan.
         </p>
         <ul className="cm-debt-list">

@@ -21,7 +21,7 @@
  * cities end up with a deficit that grows. This is a heuristic, not a law,
  * and it is flagged as one.
  */
-import type { Basis, CityAssessment, SystemModel } from './city-model'
+import { hasUtilisation, type AssessedSystem, type Basis, type CityAssessment } from './city-model'
 
 export type InterventionKind = 'remove-demand' | 'add-capacity' | 'measure' | 'sequence'
 
@@ -47,7 +47,7 @@ export interface Intervention {
 
 export interface PlanStep {
   rank: number
-  system: SystemModel
+  system: AssessedSystem
   interventions: Intervention[]
 }
 
@@ -122,16 +122,12 @@ export function buildPlan(a: CityAssessment): CityPlan {
   const steps: PlanStep[] = []
 
   // 1. Systems under pressure, worst utilisation first.
-  const underPressure = a.systems
-    .filter((s) => s.id !== 'transit')
-    .filter((s) => s.pressure === 'over' || s.pressure === 'tight')
-    .slice()
-    .sort((x, y) => y.utilisation - x.utilisation)
+  const underPressure = a.shortlist
 
   // 2. Transit is special-cased: read downward, and it belongs in the plan
   //    whenever the city is below benchmark.
   const transit = a.systems.find((s) => s.id === 'transit')
-  const transitShort = transit && transit.pressure === 'over' ? transit : null
+  const transitShort = transit && hasUtilisation(transit) && transit.pressure === 'over' ? transit : null
 
   const ordered = transitShort ? [transitShort, ...underPressure] : underPressure
 
@@ -161,13 +157,15 @@ export function buildPlan(a: CityAssessment): CityPlan {
   })
 
   const measurementDebt = a.systems
-    .filter((s) => s.capacity.basis === 'assumed' || s.demand.basis === 'assumed')
+    .filter((s) => !hasUtilisation(s) || s.capacity?.basis === 'assumed' || s.demand?.basis === 'assumed')
     .map((s) => `${s.label}: ${s.caveat.split('.')[0]}.`)
 
   const first = steps[0]
   const openingMove = first
     ? `${a.cityName}: start with ${first.system.label.toLowerCase()} — ${first.system.verdict}`
-    : `${a.cityName}: no system is over capacity on the assumptions used. Fix the assumptions first; the quiet row is the one nobody measured.`
+    : a.ranked.length === 0
+      ? `${a.cityName}: not enough local data to rank planning needs.`
+      : `${a.cityName}: no ranked system is over or tight. Check the missing figures and assumptions before drawing conclusions.`
 
   return {
     cityId: a.cityId,
