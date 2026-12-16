@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { modelCity, assessCity, fmtCoefficient, NORMS } from '../src/lib/city-model'
+import { modelCity, assessCity, fmtCoefficient, hasUtilisation, NORMS } from '../src/lib/city-model'
 import { buildPlan } from '../src/lib/plan'
 import { synthesizeBaseline } from '../src/lib/city-baseline'
 import { CITIES } from '../src/config/cities'
@@ -7,33 +7,38 @@ import { CITIES } from '../src/config/cities'
 const bangkok = CITIES.find((c) => c.id === 'bangkok')!
 const kranj = CITIES.find((c) => c.id === 'kranj')!
 
-test('every modelled system declares both sides with a basis and a caveat', () => {
+test('every system declares a basis for known figures and a caveat, without inventing missing figures', () => {
   for (const city of [bangkok, kranj]) {
     const systems = modelCity(city)
     expect(systems.length).toBe(8)
     for (const s of systems) {
-      expect(s.capacity.value).toBeGreaterThan(0)
-      expect(s.demand.value).toBeGreaterThan(0)
-      expect(['measured', 'derived', 'assumed']).toContain(s.capacity.basis)
-      expect(['measured', 'derived', 'assumed']).toContain(s.demand.basis)
+      for (const figure of [s.capacity, s.demand]) {
+        if (figure === null) continue
+        expect(figure.value).toBeGreaterThan(0)
+        expect(['measured', 'derived', 'assumed']).toContain(figure.basis)
+      }
       expect(s.caveat.length).toBeGreaterThan(20)
       expect(s.levers.length).toBeGreaterThan(0)
-      expect(Number.isFinite(s.utilisation)).toBe(true)
-      expect(['ok', 'watch', 'tight', 'over']).toContain(s.pressure)
+      if (s.capacity && s.demand) {
+        expect(Number.isFinite(s.utilisation)).toBe(true)
+        expect(['ok', 'watch', 'tight', 'over']).toContain(s.pressure)
+      } else {
+        expect(s).toMatchObject({ utilisation: null, pressure: 'unknown' })
+      }
     }
   }
 })
 
-test('utilisation equals demand over capacity for every row', () => {
+test('assessed utilisation equals demand over capacity', () => {
   const systems = modelCity(bangkok)
-  for (const s of systems) {
-    expect(s.utilisation).toBeCloseTo(s.demand.value / s.capacity.value, 2)
+  for (const s of systems.filter(hasUtilisation)) {
+    expect(s.utilisation).toBeCloseTo(s.demand!.value / s.capacity!.value, 2)
   }
 })
 
 test('pressure classification follows the thresholds', () => {
   const systems = modelCity(bangkok)
-  for (const s of systems) {
+  for (const s of systems.filter(hasUtilisation)) {
     if (s.utilisation > 1.0) expect(s.pressure).toBe('over')
     else if (s.utilisation > 0.9) expect(s.pressure).toBe('tight')
     else if (s.utilisation > 0.75) expect(s.pressure).toBe('watch')
@@ -41,10 +46,10 @@ test('pressure classification follows the thresholds', () => {
   }
 })
 
-test('transit is excluded from the mean and from the ranked list', () => {
+test('transit and unassessed systems are excluded from the mean and from the ranked list', () => {
   const a = assessCity(bangkok)
   expect(a.ranked.find((s) => s.id === 'transit')).toBeUndefined()
-  expect(a.ranked.length).toBe(7)
+  expect(a.ranked.map((s) => s.id).sort()).toEqual(['air', 'drainage', 'health', 'heat', 'housing'])
 })
 
 test('the ranked list is ordered by descending utilisation', () => {
@@ -80,17 +85,17 @@ test('measure-first interventions sort ahead of everything else inside a step', 
 test('any step resting on an assumption is marked measure-first', () => {
   const plan = buildPlan(assessCity(bangkok))
   for (const step of plan.steps) {
-    if (step.system.capacity.basis === 'assumed') {
+    if (step.system.capacity?.basis === 'assumed') {
       expect(step.interventions.some((i) => i.measureFirst)).toBe(true)
     }
   }
 })
 
-test('measurement debt names every row that rests on an assumption', () => {
+test('measurement debt names every row that rests on an assumption or cannot be assessed', () => {
   const a = assessCity(bangkok)
   const plan = buildPlan(a)
   const expected = a.systems.filter(
-    (s) => s.capacity.basis === 'assumed' || s.demand.basis === 'assumed',
+    (s) => !hasUtilisation(s) || s.capacity?.basis === 'assumed' || s.demand?.basis === 'assumed',
   ).map((s) => s.label)
   expect(plan.measurementDebt.length).toBe(expected.length)
   for (const label of expected) {
@@ -103,9 +108,9 @@ test('heat is not inverted — a green city must not read as a heat crisis', () 
   // More green than required is headroom, so utilisation must fall below 1.
   const heat = modelCity(bangkok).find((s) => s.id === 'heat')!
   const greenPct = bangkok.demographics?.greenSpacePct ?? 0
-  expect(heat.capacity.value).toBeCloseTo(bangkok.area_km2 * 1e6 * (greenPct / 100), -3)
-  expect(heat.demand.value).toBeCloseTo(9 * bangkok.populationMillions * 1e6, -3)
-  expect(heat.utilisation).toBeCloseTo(heat.demand.value / heat.capacity.value, 2)
+  expect(heat.capacity!.value).toBeCloseTo(bangkok.area_km2 * 1e6 * (greenPct / 100), -3)
+  expect(heat.demand!.value).toBeCloseTo(9 * bangkok.populationMillions * 1e6, -3)
+  expect(heat.utilisation).toBeCloseTo(heat.demand!.value / heat.capacity!.value, 2)
   if (greenPct >= 9) {
     expect(heat.utilisation).toBeLessThan(1)
     expect(heat.pressure).not.toBe('over')
@@ -121,7 +126,7 @@ test('the placeholder drainage row is not reported as over capacity', () => {
 test('no row claims to be measured when it is not', () => {
   for (const city of CITIES) {
     for (const s of modelCity(city)) {
-      if (s.capacity.basis !== 'measured') {
+      if (s.capacity?.basis !== 'measured') {
         expect(s.caveat).not.toBe('')
         expect(s.role.length).toBeGreaterThan(0)
       }

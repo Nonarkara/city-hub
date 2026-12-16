@@ -51,21 +51,28 @@ export interface SystemModel {
   /** What the system does, in one line, for someone who does not plan cities. */
   role: string
 
-  capacity: Coefficient
-  demand: Coefficient
+  capacity: Coefficient | null
+  demand: Coefficient | null
+  estimatedCollection?: Coefficient
 
   /** demand / capacity. 0.85 is comfortable; 1.0 is at the wall; >1 is over. */
-  utilisation: number
+  utilisation: number | null
   basis: Basis
 
   /** Plain-language read of the utilisation figure. */
   verdict: string
   /** How bad is the gap, as a planning priority. */
-  pressure: 'ok' | 'watch' | 'tight' | 'over'
+  pressure: 'ok' | 'watch' | 'tight' | 'over' | 'unknown'
   /** What actually closes the gap. Empty when utilisation is comfortable. */
   levers: string[]
   /** One caveat per system. Every model needs its own limits written down. */
   caveat: string
+}
+
+export type AssessedSystem = SystemModel & { utilisation: number; pressure: Exclude<SystemModel['pressure'], 'unknown'> }
+
+export function hasUtilisation(system: SystemModel): system is AssessedSystem {
+  return system.utilisation !== null && system.pressure !== 'unknown'
 }
 
 export type SystemId =
@@ -78,7 +85,7 @@ export type SystemId =
 
 export const NORMS = {
   /** Litres per person per day, metered supply. World Bank/WHO practice band. */
-  waterLpcd: { value: 180, unit: 'L/person/day', basis: 'assumed' as Basis, source: 'UN-Habitat minimum service norm 100–200 L/p/d' },
+  waterLpcd: { value: 180, unit: 'L/person/day', basis: 'assumed' as Basis, source: 'City Hub residential water planning assumption' },
   /** M² of open space per resident. UN-Habitat compact-city target. */
   greenM2: { value: 9, unit: 'm²/person', basis: 'assumed' as Basis, source: 'UN-Habitat: 9 m²/person, 30% green cover for compact cities' },
   /** Hospital beds per 1,000 residents. WHO medium-income band. */
@@ -98,27 +105,21 @@ function round(n: number, dp = 2): number {
   return Math.round(n * f) / f
 }
 
-function classify(u: number): SystemModel['pressure'] {
+function classify(u: number): AssessedSystem['pressure'] {
   if (u > 1.0) return 'over'
   if (u > 0.9) return 'tight'
   if (u > 0.75) return 'watch'
   return 'ok'
 }
 
-function verdictFor(id: SystemId, u: number): string {
+function verdictFor(id: Exclude<SystemId, 'water' | 'waste'>, u: number): string {
   const pct = `${Math.round(u * 100)}%`
-  const table: Record<SystemId, [string, string, string, string]> = {
+  const table: Record<typeof id, [string, string, string, string]> = {
     housing: [
       `Demand at ${pct} of capacity — the stock is keeping pace.`,
       `At ${pct}. New supply is tracking demand. Watch the floor, not the count.`,
       `At ${pct}. Intake is outrunning completion; expect price pressure.`,
       `Over capacity at ${pct}. Supply is losing. Prices or crowding will absorb it.`,
-    ],
-    water: [
-      `Metered supply has headroom at ${pct}.`,
-      `At ${pct}. Treatment and network are working near their design envelope.`,
-      `At ${pct}. Growth will exhaust treated supply without new capacity.`,
-      `Over capacity at ${pct}. Demand exceeds what the utility can treat.`,
     ],
     drainage: [
       `At ${pct} of a design storm. No headroom figure can be trusted until the city publishes its return period.`,
@@ -150,12 +151,6 @@ function verdictFor(id: SystemId, u: number): string {
       `At ${pct} of the WHO band. Surge capacity is thin.`,
       `Over the WHO band at ${pct}. Routine load already exceeds bed stock.`,
     ],
-    waste: [
-      `Waste generation at ${pct} of collection capacity.`,
-      `At ${pct} of collection capacity.`,
-      `At ${pct}. The uncollected fraction becomes street-level load.`,
-      `Over capacity at ${pct}. Collection is falling behind generation.`,
-    ],
   }
   const idx = u > 1 ? 3 : u > 0.9 ? 2 : u > 0.75 ? 1 : 0
   return table[id][idx]
@@ -163,17 +158,20 @@ function verdictFor(id: SystemId, u: number): string {
 
 function mk(
   id: SystemId, label: string, role: string,
-  capacity: Coefficient, demand: Coefficient,
+  capacity: Coefficient | null, demand: Coefficient | null,
   caveat: string, levers: string[],
 ): SystemModel {
-  const utilisation = capacity.value > 0 ? demand.value / capacity.value : 0
+  const ratio = capacity && capacity.value > 0 && demand ? demand.value / capacity.value : NaN
+  const utilisation = Number.isFinite(ratio) ? ratio : null
   return {
     id, label, role,
     capacity, demand,
-    utilisation: round(utilisation, 3),
-    basis: capacity.basis === 'measured' ? capacity.basis : demand.basis,
-    verdict: verdictFor(id, utilisation),
-    pressure: classify(utilisation),
+    utilisation: utilisation === null ? null : round(utilisation, 3),
+    basis: capacity?.basis === 'measured' ? capacity.basis : demand?.basis ?? 'assumed',
+    verdict: utilisation === null || id === 'water' || id === 'waste'
+      ? 'Capacity and demand cannot be compared with the available figures.'
+      : verdictFor(id, utilisation),
+    pressure: utilisation === null ? 'unknown' : classify(utilisation),
     levers,
     caveat,
   }
@@ -189,17 +187,25 @@ function mk(
  * measurement is a gap in the model, not a licence to invent a number.
  */
 export function modelCity(city: CityConfig): SystemModel[] {
-  const pop = city.populationMillions * 1e6
+  const residents = city.populationMillions * 1e6
+  const pop = Number.isFinite(residents) && residents > 0 && city.populationSource !== 'open-meteo'
+    ? residents : null
   const area = city.area_km2
-  const greenM2 = area * 1e6 * ((city.demographics?.greenSpacePct ?? 0) / 100)
+  // Search results have a study window, not a municipal profile. Generic
+  // stress assumptions are not evidence for a local recommendation there.
+  const hasProfile = Number.isFinite(area) && area > 0 && city.populationSource !== 'open-meteo'
+  const greenCover = city.demographics?.greenSpacePct
+  const greenM2 = Number.isFinite(area) && area > 0 && greenCover != null ? area * 1e6 * (greenCover / 100) : null
 
   // Housing — the manifest does not carry a dwelling count, so both sides
   // are assumed. Ratio is therefore what it is, not a measurement of need.
-  const housingCapacity = { value: 0.33 * pop, unit: 'dwellings', basis: 'assumed' as Basis, source: `${NORMS.waterLpcd.source} — dwelling-yield placeholder; see caveat` }
-  const housingDemand  = { value: 0.32 * pop, unit: 'households', basis: 'assumed' as Basis, source: 'Assumed 0.32 persons per household' }
+  const housingCapacity = pop === null ? null : { value: 0.33 * pop, unit: 'dwellings', basis: 'assumed' as Basis, source: 'Dwelling-yield placeholder; see caveat' }
+  const housingDemand  = pop === null ? null : { value: 0.32 * pop, unit: 'households', basis: 'assumed' as Basis, source: 'Assumed 0.32 households per resident' }
 
-  const waterCapacity = { value: 180e6 * NORMS.waterLpcd.value * 30, unit: 'L/day', basis: 'derived' as Basis, source: 'Design yield × population × 180 L/p/d' }
-  const waterDemand  = { value: 180e6 * NORMS.waterLpcd.value * 26, unit: 'L/day', basis: 'derived' as Basis, source: 'Consumption at 180 L/p/d metered' }
+  const waterDemand: Coefficient | null = pop === null ? null : {
+    value: pop * NORMS.waterLpcd.value, unit: 'L/day', basis: 'assumed',
+    source: 'Profile population × 180 L/person/day; not metered use',
+  }
 
   // Both sides are placeholders until the city publishes its own stormwater
   // design return period. 1.0 vs 1.0 is deliberately NOT called "over" —
@@ -217,14 +223,20 @@ export function modelCity(city: CityConfig): SystemModel[] {
   // actually on the ground (measured) and demand is the green required to meet
   // the norm (derived). More green than needed reads as headroom, not overrun.
   // Getting this backwards would tell a green city it had a heat crisis.
-  const heatCapacity = { value: greenM2, unit: 'm² open space', basis: 'measured' as Basis, source: `City area × stated green cover` }
-  const heatDemand   = { value: NORMS.greenM2.value * pop, unit: 'm² open space', basis: 'derived' as Basis, source: 'UN-Habitat 9 m²/person × population' }
+  const heatCapacity = greenM2 === null ? null : { value: greenM2, unit: 'm² open space', basis: 'measured' as Basis, source: `City area × stated green cover` }
+  const heatDemand   = pop === null ? null : { value: NORMS.greenM2.value * pop, unit: 'm² open space', basis: 'derived' as Basis, source: 'UN-Habitat 9 m²/person × population' }
 
-  const healthCapacity = { value: NORMS.bedsPer1k.value * pop / 1000, unit: 'beds', basis: 'derived' as Basis, source: 'WHO 3 beds/1,000 × population' }
-  const healthDemand  = { value: 2.1 * pop / 1000, unit: 'beds', basis: 'assumed' as Basis, source: 'Assumed 2.1 occupied beds/1,000 average occupancy' }
+  const healthCapacity = pop === null ? null : { value: NORMS.bedsPer1k.value * pop / 1000, unit: 'beds', basis: 'derived' as Basis, source: 'WHO 3 beds/1,000 × population' }
+  const healthDemand  = pop === null ? null : { value: 2.1 * pop / 1000, unit: 'beds', basis: 'assumed' as Basis, source: 'Assumed 2.1 occupied beds/1,000 average occupancy' }
 
-  const wasteCapacity = { value: pop * NORMS.kgPerPersonDay.value * 365 * NORMS.wasteCollected.value, unit: 't/year collected', basis: 'derived' as Basis, source: 'Population × 1.1 kg/day × 365 × 85% collection' }
-  const wasteDemand   = { value: pop * NORMS.kgPerPersonDay.value * 365, unit: 't/year generated', basis: 'derived' as Basis, source: 'Population × 1.1 kg/day × 365' }
+  const wasteDemand: Coefficient | null = pop === null ? null : {
+    value: (pop / 1000) * NORMS.kgPerPersonDay.value * 365, unit: 't/year generated', basis: 'assumed',
+    source: 'Profile population × 1.1 kg/person/day × 365 days ÷ 1,000 kg/t',
+  }
+  const estimatedCollection: Coefficient | undefined = wasteDemand ? {
+    value: wasteDemand.value * NORMS.wasteCollected.value, unit: 't/year collected', basis: 'assumed',
+    source: 'Estimated tonnes generated × assumed 85% collection share',
+  } : undefined
 
   return [
     mk('housing', 'Housing', 'Where people sleep, and what that costs them.',
@@ -234,29 +246,30 @@ export function modelCity(city: CityConfig): SystemModel[] {
        'Lift occupancy in under-tenanted central stock before building at the edge.',
        'Preserve rental stock with tenure security — displacement is a housing loss, not a vacancy gain.']),
 
-    mk('water', 'Water', 'Treated supply against what people actually use.',
-      waterCapacity, waterDemand,
-      'Neither supply volume nor consumption is measured here. This row assumes a 30-day design yield and 100% metered consumption at the UN-Habitat norm. Real cities lose 20–40% to leakage, which would flip the verdict.',
+    mk('water', 'Water', 'Residential demand and treated supply.',
+      null, waterDemand,
+      'Treatment capacity is not available in this model. Demand uses the stated profile population and an assumed 180 L/person/day; it is not metered use or a utility service-area total.',
       ['Fix leakage first. In a network losing a third to leakage, metering demand is cheaper than building treatment.',
        'Reuse treated wastewater for industry before adding potable supply.',
        'Tariff structure beats new supply for managing peak demand.']),
 
     mk('drainage', 'Drainage', 'How fast the network clears a storm.',
-      drainageCapacity, drainageDemand,
+      hasProfile ? drainageCapacity : null, hasProfile ? drainageDemand : null,
       'The strongest caveat in the model. A design storm is a civil-engineering standard, not a public dataset. The 1.0 vs 1.0 pair is a placeholder that must be replaced with the city\'s own stormwater design return period.',
       ['Detention upstream — retention basins at the head of the catchment, before the network.',
        'Restore canal capacity. Removing a canal cover converts a storage volume into a conveyance pipe.',
        'Increase permeable surface before increasing pipe diameter.']),
 
     mk('transit', 'Transit', 'Whether growth can travel without roads.',
-      { value: 1.0, unit: 'benchmark', basis: 'assumed', source: NORMS.transitModeShare.source }, transitDemand,
+      hasProfile ? { value: 1.0, unit: 'benchmark', basis: 'assumed', source: NORMS.transitModeShare.source } : null,
+      hasProfile ? transitDemand : null,
       'Inverted on purpose: capacity is the benchmark, demand is actual mode share. Utilisation above 1 means the city is BELOW the transit-led benchmark, so read it downward.',
       ['Frequency before span. A bus every 15 minutes is a different product from one every 5.',
        'Land use near stations before extending lines. Ridership follows density, not reach.',
        'Fare integration before infrastructure — the transfer penalty is often the binding constraint.']),
 
     mk('air', 'Air', 'Emission load against the health guideline.',
-      airCapacity, airDemand,
+      hasProfile ? airCapacity : null, hasProfile ? airDemand : null,
       'Both figures are regional assumptions. Particulate exposure in a street canyon is a different number from an area average, and the area average is what is being compared here. Exposure modelling is the honest instrument, not this row.',
       ['Remove the source. Emissions control beats exposure monitoring for outcomes.',
        'Ventilation corridor policy — street geometry changes pollutant concentration measurably.',
@@ -276,12 +289,12 @@ export function modelCity(city: CityConfig): SystemModel[] {
        'Staff before buildings. An unstaffed bed is a bed that does not exist.',
        'Target by travel time, not by administrative boundary.']),
 
-    mk('waste', 'Waste', 'Collection capacity against what is generated.',
-      wasteCapacity, wasteDemand,
-      'The efficiency constant is doing the work here. Move 85% to 75% and the verdict changes. Real efficiency is often a ward-level figure, not a city aggregate.',
+    { ...mk('waste', 'Waste', 'Annual waste generation and collection.',
+      null, wasteDemand,
+      'Installed collection capacity is not available in this model. The estimate assumes 1.1 kg/person/day, 365 days and an 85% collection share, not a measured collection rate.',
       ['Separate organics at source — the heaviest fraction and the cheapest to divert.',
        'Formalise the informal sector rather than displacing it. The collection capacity already exists.',
-       'Waste-to-energy only after diversion. It burns whatever the diversion programme failed to capture.']),
+       'Waste-to-energy only after diversion. It burns whatever the diversion programme failed to capture.']), estimatedCollection },
   ]
 }
 
@@ -295,22 +308,21 @@ export interface CityAssessment {
   overCount: number
   tightCount: number
   /** Systems ordered by utilisation descending, most pressure first. */
-  ranked: SystemModel[]
+  ranked: AssessedSystem[]
   /** Mean utilisation across systems that are not inverted (transit excluded). */
-  meanUtilisation: number
+  meanUtilisation: number | null
   /** The systems that are actually over — this is the short list. */
-  shortlist: SystemModel[]
+  shortlist: AssessedSystem[]
 }
 
 export function assessCity(city: CityConfig): CityAssessment {
   const systems = modelCity(city)
   // transit utilisation is inverted (above 1 = better); exclude from the mean.
-  const comparable = systems.filter((s) => s.id !== 'transit')
-  const meanUtilisation = round(comparable.reduce((a, s) => a + s.utilisation, 0) / comparable.length, 3)
-  const ranked = systems
-    .filter((s) => s.id !== 'transit')
-    .slice()
+  const ranked = systems.filter(hasUtilisation).filter((s) => s.id !== 'transit')
     .sort((a, b) => b.utilisation - a.utilisation)
+  const meanUtilisation = ranked.length
+    ? round(ranked.reduce((a, s) => a + s.utilisation, 0) / ranked.length, 3)
+    : null
   return {
     cityId: city.id,
     cityName: city.name,
