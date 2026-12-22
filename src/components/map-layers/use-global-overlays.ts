@@ -70,8 +70,10 @@ export function useGlobalOverlays(map: MapLibre | null, active: Set<string>) {
       }
     }
 
-    const run = () => { if (map.isStyleLoaded()) reconcile(); else map.once('load', reconcile) }
-    run()
+    // `idle`, not `load`: load fires once per map, so a layer switched on while
+    // tiles were still arriving waited for an event that never came again.
+    if (map.isStyleLoaded()) reconcile()
+    else map.once('idle', reconcile)
 
     const onStyleLoad = () => reconcile()
     map.on('style.load', onStyleLoad)
@@ -85,7 +87,7 @@ export function useGlobalOverlays(map: MapLibre | null, active: Set<string>) {
       if (data) src.setData(data as GeoJSON.FeatureCollection)
     }, 5 * 60 * 1000)
 
-    return () => { map.off('style.load', onStyleLoad); window.clearInterval(timer) }
+    return () => { map.off('idle', reconcile); map.off('style.load', onStyleLoad); window.clearInterval(timer) }
   }, [map, active])
 }
 

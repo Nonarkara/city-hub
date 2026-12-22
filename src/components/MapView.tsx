@@ -16,6 +16,7 @@ import {
 } from '../data/nasa-gibs'
 import { gibsAerosolTileTemplate } from '../data/nasa'
 import { OSM_LABEL_TILES, OSM_TILE_ATTRIBUTION } from '../lib/osm/tiles'
+import { keepCity3D, wireBuildingPopup } from '../lib/city-3d'
 
 // Mapbox token — optional. Unlocks Mapbox vector + Satellite Streets basemaps.
 // MapLibre doesn't need any token for the tokenless raster basemaps below.
@@ -416,11 +417,9 @@ export const MapView = memo(function MapView({ city, basemap, activeDate, globeV
       })
       lastFlownCityId.current = city.id
     }
-    if (map.isStyleLoaded()) {
-      flyCinematic()
-    } else {
-      map.once('style.load', flyCinematic)
-    }
+    // A camera move does not need the style. Waiting for `style.load` here lost
+    // the move whenever a city was picked while tiles were still loading.
+    flyCinematic()
   }, [city])
 
   // Swap basemap style when the basemap changes, or when the date changes on a
@@ -450,92 +449,21 @@ export const MapView = memo(function MapView({ city, basemap, activeDate, globeV
         map.setMinZoom(globeView ? 0 : 3)
       } catch { /* projection unsupported on this build */ }
     }
-    if (map.isStyleLoaded()) apply()
-    else map.once('load', apply)
+    apply()
     map.on('style.load', apply)
     return () => { map.off('style.load', apply) }
   }, [globeView])
 
-  // 3D city view — terrain relief + building extrusions + sky, for cities that
-  // opt in (`city.threeD`). Fully tokenless: AWS Terrarium DEM (open elevation)
-  // drapes whatever basemap is active — satellite → Google-Earth relief — and
-  // buildings come from a baked OSM footprint GeoJSON (`city.buildings3dUrl`,
-  // ODbL) extruded by real height/levels where OSM has them. No Mapbox needed.
-  // Additive: every basemap, the globe toggle, fly-to and temporal logic are
-  // untouched. Re-applied on style.load — basemap swaps wipe added sources/layers.
-  const threeD = !!city.threeD
-  const buildingsUrl = city.buildings3dUrl
+  // 3D city view, for cities that opt in (`city.threeD`): open terrain plus
+  // OSM footprints, shared with the split view (lib/city-3d.ts). Re-applied on
+  // style.load, because basemap swaps wipe added sources and layers.
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
-    const TERRAIN_SRC = 'terrain-dem'
-    const BLD_SRC = 'city-buildings'
-    const BLD_LAYER = 'ly-city-3d'
-    const apply = () => {
-      try {
-        if (threeD) {
-          // Terrain — AWS Terrarium open-elevation tiles (no token).
-          if (!map.getSource(TERRAIN_SRC)) {
-            map.addSource(TERRAIN_SRC, {
-              type: 'raster-dem',
-              tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
-              encoding: 'terrarium',
-              tileSize: 256,
-              maxzoom: 14,
-            })
-          }
-          map.setTerrain({ source: TERRAIN_SRC, exaggeration: 1.35 })
-          try {
-            map.setSky({
-              'sky-color': '#0a1830',
-              'horizon-color': '#16324f',
-              'fog-color': '#05070d',
-              'sky-horizon-blend': 0.6,
-              'horizon-fog-blend': 0.5,
-              'fog-ground-blend': 0.6,
-            })
-          } catch { /* sky spec unsupported on this build */ }
-          // Buildings — baked OSM footprints (ODbL). `h` = real height/levels
-          // where OSM has them; 9 m fallback ≈ a low-rise Alpine town block.
-          // Colour-graded by height (slate → amber).
-          if (buildingsUrl && !map.getSource(BLD_SRC)) {
-            map.addSource(BLD_SRC, { type: 'geojson', data: buildingsUrl })
-          }
-          if (buildingsUrl && map.getSource(BLD_SRC) && !map.getLayer(BLD_LAYER)) {
-            map.addLayer({
-              id: BLD_LAYER,
-              type: 'fill-extrusion',
-              source: BLD_SRC,
-              minzoom: 13,
-              paint: {
-                'fill-extrusion-height': ['coalesce', ['get', 'h'], 8],
-                'fill-extrusion-base': ['coalesce', ['get', 'base'], 0],
-                'fill-extrusion-vertical-gradient': true,
-                'fill-extrusion-color': [
-                  'interpolate', ['linear'], ['coalesce', ['get', 'h'], 8],
-                  4,  '#39414f',
-                  9,  '#525c6e',
-                  15, '#8a7a55',
-                  22, '#b6893a',
-                  40, '#d19a2e',
-                ],
-                'fill-extrusion-opacity': 0.92,
-              },
-            })
-          }
-        } else {
-          if (map.getLayer(BLD_LAYER)) map.removeLayer(BLD_LAYER)
-          if (map.getSource(BLD_SRC)) map.removeSource(BLD_SRC)
-          try { map.setTerrain(null) } catch { /* no terrain active */ }
-          if (map.getSource(TERRAIN_SRC)) map.removeSource(TERRAIN_SRC)
-        }
-      } catch { /* style mid-swap — style.load re-runs apply */ }
-    }
-    if (map.isStyleLoaded()) apply()
-    else map.once('load', apply)
-    map.on('style.load', apply)
-    return () => { map.off('style.load', apply) }
-  }, [threeD, buildingsUrl])
+    const stop = keepCity3D(map, city.threeD ? city : null)
+    const unwire = wireBuildingPopup(map)
+    return () => { stop(); unwire() }
+  }, [city])
 
   return <div ref={containerRef} className="map-container" />
 })

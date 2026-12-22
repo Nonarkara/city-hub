@@ -103,11 +103,6 @@ export function useBangkokLayers(
   useEffect(() => {
     if (!map || !bangkokMode) return
 
-    const ensureStyleLoaded = (fn: () => void) => {
-      if (map.isStyleLoaded()) fn()
-      else map.once('load', fn)
-    }
-
     const reconcile = () => {
       const state = stateRef.current
 
@@ -187,7 +182,10 @@ export function useBangkokLayers(
       }
     }
 
-    ensureStyleLoaded(reconcile)
+    // `idle`, not `load`: load fires once per map, so a layer switched on while
+    // tiles were still arriving waited for an event that never came again.
+    if (map.isStyleLoaded()) reconcile()
+    else map.once('idle', reconcile)
 
     // Re-reconcile after setStyle swaps (basemap switching via insights).
     // 'style.load' fires when MapLibre finishes applying a new style.
@@ -197,7 +195,7 @@ export function useBangkokLayers(
       reconcile()
     }
     map.on('style.load', onStyleLoad)
-    return () => { map.off('style.load', onStyleLoad) }
+    return () => { map.off('idle', reconcile); map.off('style.load', onStyleLoad) }
   }, [map, activeIds, bangkokMode, activeDate])
 
   // Update district highlight when selection changes

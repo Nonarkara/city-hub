@@ -1,0 +1,26 @@
+{
+  "bangkok": {
+    "total": 29232,
+    "height": 114,
+    "floors": 4725,
+    "satellite": 16898,
+    "unknown": 7495,
+    "osmDate": "2026-07-28"
+  },
+  "kranj": {
+    "total": 6259,
+    "height": 4,
+    "floors": 109,
+    "satellite": 0,
+    "unknown": 6146,
+    "osmDate": "2026-12-22"
+  },
+  "ljubljana": {
+    "total": 16891,
+    "height": 198,
+    "floors": 3532,
+    "satellite": 0,
+    "unknown": 13161,
+    "osmDate": "2026-12-22"
+  }
+}

@@ -41,6 +41,10 @@
 .city-image-nav nav button[aria-pressed="true"] { color: var(--fg); box-shadow: inset 0 -2px var(--amber); }
 .city-image-intro, .city-image-scale { color: var(--cmp-quiet); font-size: 12px; }
 .city-image-scale { margin-left: auto; white-space: nowrap; font-family: var(--font-mono); font-size: 10px; }
+.view-modes { margin-left: auto; display: flex; gap: 4px; }
+.city-image-scale + .view-modes { margin-left: 0; }
+.view-modes .city-image-mode { color: var(--cmp-quiet); }
+.view-modes .city-image-mode[aria-pressed="true"] { color: var(--amber); }
 
 /* ── Workspace: maps take the room, notes rail on the right ──────────── */
 .split-compare .twin-map-workspace { display: flex; flex: 1; min-height: 0; }
@@ -55,6 +59,22 @@
 .split-compare .split-pane-stat-label { font: 9px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--cmp-quiet); }
 .split-compare .split-pane-stat-value { font: 15px/1.15 var(--font-data); color: var(--fg); }
 .split-compare .split-pane-stat-envelope { font: 8px var(--font-mono); letter-spacing: 0.06em; color: var(--cmp-quiet); opacity: 0.8; }
+
+/* The place comes before its readings: on a phone the name used to sit at the
+   bottom of the map, below the numbers it belonged to. */
+.split-pane-city { grid-column: 1 / -1; padding: 0 6px 1px; font: 600 15px/1.2 var(--font-display); }
+
+/* What the 3D view does and does not know, one line on the map it describes */
+.split-pane-heights { position: absolute; left: 0; bottom: 33px; z-index: 2; max-width: 100%; margin: 0; padding: 4px 12px; background: var(--cmp-glass); color: var(--fg); font: 12px/1.4 var(--font-body); }
+.split-pane:has(.split-pane-heights) .maplibregl-ctrl-bottom-left, .split-pane:has(.split-pane-heights) .maplibregl-ctrl-bottom-right { bottom: 62px; }
+.maplibregl-ctrl-scale { border-color: var(--fg); background: rgba(4, 6, 11, 0.7); color: var(--fg); font: 10px var(--font-mono); }
+/* The credits stay beside the scale bar, never over it */
+.split-compare .maplibregl-ctrl-bottom-right { max-width: calc(100% - 112px); }
+.split-compare .maplibregl-ctrl-attrib.maplibregl-compact { border-radius: 0; }
+.popup-building { display: grid; gap: 2px; padding: 10px 28px 10px 12px; font: 12px/1.4 var(--font-body); }
+.popup-building strong { font: 18px/1.2 var(--font-data); }
+.popup-building small { font-size: 12px; color: rgba(245, 245, 240, 0.72); }
+.popup-building a { color: var(--amber); }
 
 /* Pane controls: a thin bar glued to the bottom edge of the map */
 .split-compare .split-pane-controls { position: absolute; left: 0; right: 0; bottom: 0; top: auto; z-index: 2; display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 2px; padding: 0 6px; background: var(--cmp-glass); border-top: 1px solid var(--line); }
@@ -130,7 +150,8 @@
   .city-image-nav { padding: 0 6px; gap: 0; flex-wrap: wrap; }
   .city-image-nav nav { width: 100%; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .city-image-nav nav button { padding: 0 2px; letter-spacing: 0.04em; }
-  .city-image-intro { flex: 1; font-size: 11px; padding: 4px 6px; }
+  .city-image-intro { display: none; }
+  .view-modes .city-image-mode { min-height: 40px; }
   .split-compare .split-grid { grid-auto-rows: 62dvh; }
   .split-compare .split-toolbar { gap: 0; padding: 0 4px; }
   .split-compare .split-toolbar-title { display: none; }

@@ -7,9 +7,9 @@
  * figures (air, weather, news) live in the surrounding LiteCityPanel; this section
  * adds the economic/financial/digital layer those sources can't cover.
  *
- * The CITY OPS ticker is simulated telemetry (disclosed in the footer) — it gives
- * the "real-time" feel for the demo. Every economic/demographic/digital number is
- * real and sourced.
+ * Economic and digital figures are published statistics. The six gap scores are
+ * our own judgement, and the river flow is a model forecast, not a gauge. Both
+ * say so on screen.
  */
 import { memo, useEffect, useRef, useState } from 'react'
 import type { CityConfig } from '../config/cities'
@@ -175,7 +175,7 @@ export const KranjIntelligence = memo(function KranjIntelligence({ activeCity }:
 
       {/* Gap assessment */}
       <div className="ki-block">
-        <div className="ki-block-head"><span>GAP ASSESSMENT</span><span className="ki-block-tag">6 PRIORITIES</span></div>
+        <div className="ki-block-head"><span>GAP ASSESSMENT</span><span className="ki-block-tag">OUR JUDGEMENT, NOT MEASURED</span></div>
         <div className="ki-gaps">
           {GAPS.map((g) => {
             const s = statusOf(g.score)
@@ -198,7 +198,7 @@ export const KranjIntelligence = memo(function KranjIntelligence({ activeCity }:
         <div className="ki-block">
           <div className="ki-block-head">
             <span>SAVA · RIVER FLOW</span>
-            <span className="ki-live-sm"><span className="ki-live-dot" aria-hidden />LIVE</span>
+            <span className="ki-block-tag">MODEL, TODAY</span>
           </div>
           <div className="ki-hydro">
             <div className="ki-hydro-read">
@@ -207,12 +207,12 @@ export const KranjIntelligence = memo(function KranjIntelligence({ activeCity }:
             </div>
             {hydroSpark}
           </div>
-          <div className="ki-block-note">Sava modeled discharge · GloFAS via Open-Meteo · Kranj sits at the Sava–Kokra confluence</div>
+          <div className="ki-block-note">Modelled, not gauged. GloFAS via Open-Meteo, from a grid cell about 8 km from the centre.</div>
         </div>
       )}
 
       <div className="ki-foot">
-        Economics: SURS · Eurostat (Gorenjska) 2024 · digital: EU Digital Decade. River: GloFAS via Open-Meteo (live).
+        Economics: SURS · Eurostat (Gorenjska) 2024 · digital: EU Digital Decade. River: GloFAS model via Open-Meteo.
       </div>
     </section>
   )
