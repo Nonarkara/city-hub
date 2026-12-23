@@ -16,6 +16,8 @@ const TERRAIN = 'terrain-dem'
 const BUILDINGS = 'city-buildings'
 const SOLID = 'ly-city-3d'
 const FLAT = 'ly-city-3d-flat'
+const OUTLINE = 'ly-city-3d-outline'
+const SCENE = [SOLID, OUTLINE, FLAT]
 
 export type HeightSource = 'height' | 'floors' | 'satellite'
 
@@ -63,7 +65,7 @@ export function applyCity3D(map: MapLibreMap, city: CityConfig | null): boolean 
   try {
     if (!city) {
       map.setTerrain(null)
-      for (const id of [SOLID, FLAT]) if (map.getLayer(id)) map.removeLayer(id)
+      for (const id of SCENE) if (map.getLayer(id)) map.removeLayer(id)
       for (const id of [BUILDINGS, TERRAIN]) if (map.getSource(id)) map.removeSource(id)
       return true
     }
@@ -89,7 +91,7 @@ export function applyCity3D(map: MapLibreMap, city: CityConfig | null): boolean 
     // keep the first city's attribution line.
     const existing = map.getSource(BUILDINGS) as GeoJSONSource | undefined
     if (existing && existing.serialize().data !== city.buildings3dUrl) {
-      for (const id of [SOLID, FLAT]) if (map.getLayer(id)) map.removeLayer(id)
+      for (const id of SCENE) if (map.getLayer(id)) map.removeLayer(id)
       map.removeSource(BUILDINGS)
     }
     if (!city.buildings3dUrl) return true
@@ -104,7 +106,16 @@ export function applyCity3D(map: MapLibreMap, city: CityConfig | null): boolean 
       map.addLayer({
         id: FLAT, type: 'fill', source: BUILDINGS, minzoom: 13,
         filter: ['!', ['has', 'h']],
-        paint: { 'fill-color': '#9fb0c4', 'fill-opacity': 0.28, 'fill-outline-color': '#dbe4ee' },
+        paint: { 'fill-color': '#dbe4ee', 'fill-opacity': 0.16 },
+      })
+    }
+    // A line of its own: over satellite photos the tint alone vanished, and the
+    // note under the map was pointing at nothing.
+    if (!map.getLayer(OUTLINE)) {
+      map.addLayer({
+        id: OUTLINE, type: 'line', source: BUILDINGS, minzoom: 13,
+        filter: ['!', ['has', 'h']],
+        paint: { 'line-color': '#ffffff', 'line-opacity': 0.8, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 0.4, 16, 1.4] },
       })
     }
     if (!map.getLayer(SOLID)) {

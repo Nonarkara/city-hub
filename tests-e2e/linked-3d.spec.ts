@@ -85,8 +85,12 @@ test('3D says how much it knows, and a click names the source', async ({ page },
   // second one.
   let answered = 0
   for (let i = 0; i < 12; i++) {
+    const at = { x: box.x + box.width * (0.3 + 0.08 * (i % 6)), y: box.y + box.height * (0.5 + 0.1 * Math.floor(i / 6)) }
+    // On a phone the open popup covers much of the map; a tap on it is not a
+    // tap on a building.
+    if (await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('.maplibregl-popup'), at)) continue
     await popup.evaluateAll((els) => els.forEach((el) => el.setAttribute('data-old', '')))
-    await page.mouse.click(box.x + box.width * (0.3 + 0.08 * (i % 6)), box.y + box.height * (0.5 + 0.1 * Math.floor(i / 6)))
+    await page.mouse.click(at.x, at.y)
     const now = await page.locator('.popup-building').evaluateAll((els) => els.map((el) => el.hasAttribute('data-old')))
     if (now.length) { expect(now).toEqual([false]); answered++ }
   }
