@@ -3,7 +3,13 @@ import type { CityConfig } from '../config/cities'
 import type { CityAQI } from '../data/openmeteo-aq'
 import type { CityWeather } from '../data/openmeteo'
 import { freshnessLabel } from '../lib/freshness'
-import { greenScenario } from '../lib/twin-scenario'
+import { greenScenario, greenScenarioInputs } from '../lib/twin-scenario'
+
+const SCENARIO_UNAVAILABLE = {
+  'missing-area': 'No published city area is available in this profile.',
+  'missing-population': 'No population figure is available in this profile.',
+  'incompatible-boundary': 'The reference figures do not describe a compatible city boundary.',
+}
 
 export interface TwinSnapshot {
   aqi: CityAQI | null
@@ -19,10 +25,19 @@ export function CityTwinWorkbench({ city, snapshot, onClose, onPlan }: {
   onPlan: () => void
 }) {
   const [tab, setTab] = useState<'today' | 'scenario' | 'evidence'>('today')
-  const [hectares, setHectares] = useState(10)
+  const [requestedHectares, setHectares] = useState(10)
   const [growth, setGrowth] = useState(0)
+  const inputs = greenScenarioInputs(city)
+  const availableHectares = inputs.status === 'available' ? Math.min(1000, inputs.maxHectares) : 0
+  const maxHectares = availableHectares < 1 ? availableHectares : Math.floor(availableHectares * 10) / 10
+  const stepHectares = availableHectares < 1 ? 'any' : 0.1
+  const hectares = Math.min(requestedHectares, maxHectares)
+  const displayHectares = hectares.toLocaleString(undefined, { maximumSignificantDigits: 5 })
   const scenario = greenScenario(city, hectares, growth)
-  const maxHectares = Math.min(1000, Math.floor(city.area_km2 * 100))
+  const area = Number.isFinite(city.area_km2) && city.area_km2 > 0 ? city.area_km2 : null
+  const residents = city.populationMillions * 1e6
+  const population = Number.isFinite(residents) && residents >= 1 ? Math.round(residents) : null
+  const downloadLabel = scenario.status === 'available' ? 'Download scenario & evidence' : 'Download evidence'
   const wx = snapshot?.weather
   const aq = snapshot?.aqi
   const age = (ts: number | null | undefined) => ts
@@ -31,10 +46,12 @@ export function CityTwinWorkbench({ city, snapshot, onClose, onPlan }: {
 
   function download() {
     const blob = new Blob([JSON.stringify({
-      city: { id: city.id, name: city.name, boundaryAreaKm2: city.area_km2, center: city.center },
+      city: { id: city.id, name: city.name, boundaryAreaKm2: area, population, populationSource: city.populationSource ?? (population === null ? null : 'curated'), center: city.center },
       exportedAt: new Date().toISOString(),
       conditions: snapshot,
-      scenario: { type: 'land-accounting', addedHectares: hectares, populationChangePct: growth, ...scenario },
+      scenario: scenario.status === 'available'
+        ? { type: 'land-accounting', addedHectares: hectares, populationChangePct: growth, ...scenario }
+        : scenario,
       sources: ['https://open-meteo.com/en/docs', 'https://open-meteo.com/en/docs/air-quality-api'],
       limitations: 'Reference population and green-space profiles use mixed years and may use different boundaries. Scenario assumes compatible boundaries and constant existing green area. No cooling, access, health or economic effects are predicted.',
     }, null, 2)], { type: 'application/json' })
@@ -80,21 +97,24 @@ export function CityTwinWorkbench({ city, snapshot, onClose, onPlan }: {
           <button type="button" className="twin-action" onClick={() => setTab('scenario')}>Explore more green space</button>
           <button type="button" className="twin-action twin-action--quiet" onClick={onPlan}>City systems & planning assumptions</button>
         </>}
-        {tab === 'scenario' && <>
+        {tab === 'scenario' && (scenario.status === 'unavailable' ? <>
+          <h3>Land scenario unavailable</h3>
+          <p>{SCENARIO_UNAVAILABLE[scenario.reason]}</p>
+        </> : <>
           <h3>Room for more green</h3>
           <p>Explore how added green area and a changing population affect the space available per resident.</p>
-          <label className="twin-input">Additional green area <strong>{hectares} hectares</strong><input aria-label="Additional green area" type="range" min="0" max={maxHectares} step="1" value={hectares} onChange={(e) => setHectares(Number(e.target.value))} /></label>
+          <label className="twin-input">Additional green area <strong>{displayHectares} hectares</strong><input aria-label="Additional green area" type="range" min="0" max={maxHectares} step={stepHectares} disabled={maxHectares === 0} value={hectares} onChange={(e) => setHectares(Number(e.target.value))} /></label>
           <label className="twin-input">Population change <strong>{growth > 0 ? '+' : ''}{growth}%</strong><input aria-label="Population change" type="range" min="-50" max="100" value={growth} onChange={(e) => setGrowth(Number(e.target.value))} /></label>
           <div className="twin-scenario-result" aria-live="polite">
             <span>Green space per resident</span>
             <strong>{scenario.baselineM2PerPerson?.toFixed(2) ?? 'Unknown'} → {scenario.scenarioM2PerPerson?.toFixed(2) ?? 'Unknown'} m²</strong>
-            <span>Scenario calculation · reference baseline</span>
+            <span>Scenario calculation · boundaries not verified</span>
           </div>
-          <p>{hectares} hectares is {scenario.landSharePct.toFixed(2)}% of the city's stated area. The added area alone provides {scenario.addedM2PerPerson.toFixed(2)} m² per future resident.</p>
+          <p>{displayHectares} hectares is {scenario.landSharePct.toFixed(2)}% of the city's stated area. The added area alone provides {scenario.addedM2PerPerson.toFixed(2)} m² per future resident.</p>
           <p className="twin-note">Assumes existing green area stays constant and population and green-space boundaries match. Reference profiles use mixed years. Land availability, public access, canopy, cost and displacement need local evidence. This calculation does not predict cooling or economic gains.</p>
           <button type="button" className="twin-action" onClick={download}>Download scenario & evidence</button>
           <button type="button" className="twin-action twin-action--quiet" onClick={() => { setHectares(10); setGrowth(0) }}>Reset scenario</button>
-        </>}
+        </>)}
         {tab === 'evidence' && <>
           <h3>What is known?</h3>
           <p>Current conditions refresh every ten minutes while this comparison is open. Retrieval time is separate from the model's observation period.</p>
@@ -103,10 +123,11 @@ export function CityTwinWorkbench({ city, snapshot, onClose, onPlan }: {
           <a href="https://open-meteo.com/en/docs" target="_blank" rel="noreferrer">Weather: Open-Meteo</a>
           <p>Numerical weather model at the city centre. {age(snapshot?.weatherFetchedAt)}.</p>
           <h3>Reference profile</h3>
-          <p>Population: {Math.round(city.populationMillions * 1e6).toLocaleString()} · area: {city.area_km2.toLocaleString()} km². Curated profile, mixed years. Per-value primary citations and boundary reconciliation are still needed.</p>
+          <p>Population: {population?.toLocaleString() ?? 'Not published'}{city.populationSource === 'open-meteo' ? ' (settlement, Open-Meteo)' : ''} · area: {area === null ? 'Not published' : `${area.toLocaleString()} km²`}.</p>
+          {city.populationSource !== 'open-meteo' && (population !== null || area !== null) && <p>Curated profile, mixed years. Per-value primary citations and boundary reconciliation are still needed.</p>}
           <h3>Before a real-world decision</h3>
           <p>Validate the local boundary and public access, ask residents where shade is missing, and record an outcome after an intervention. Scenario results here are arithmetic, not a calibrated forecast.</p>
-          <button type="button" className="twin-action" onClick={download}>Download scenario & evidence</button>
+          <button type="button" className="twin-action" onClick={download}>{downloadLabel}</button>
         </>}
       </div>
     </aside>
