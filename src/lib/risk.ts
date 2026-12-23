@@ -254,7 +254,8 @@ export function computeAlerts(
 
 // ── Colour maps ───────────────────────────────────────────────────────────────
 
-export const RISK_COLOR: Record<RiskLevel, string> = {
+export const RISK_COLOR: Record<RiskLevel | 'unknown', string> = {
+  unknown:  '#9e9e9e',  // no reading: never green
   good:     '#8bc34a',
   moderate: '#fdd835',
   high:     '#fb8c00',

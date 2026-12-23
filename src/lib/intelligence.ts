@@ -57,9 +57,11 @@ export function generateMorningBrief(
   floodsMapped: number | null,
   aqi: BangkokAQI | null,
   traffy: TraffyStats | null,
-  traffyFloods: TraffyTicket[],
+  /** null = the citizen reports did not answer. */
+  citizenFloods: TraffyTicket[] | null,
   news: GdeltNewsResult | null,
 ): MorningBrief {
+  const traffyFloods = citizenFloods ?? []
   const floodCount = floodsMapped ?? 0
   const paragraphs: string[] = []
   const actions: BriefAction[] = []
@@ -179,6 +181,13 @@ export function generateMorningBrief(
       detail: 'The satellite flood layer (GISTDA) has not answered, so flooding would not show here. Check official warnings; 1784 for help.',
     })
   }
+  if (citizenFloods == null) {
+    gaps.push({
+      severity: 'high',
+      headline: 'GAP: No citizen flood reports',
+      detail: 'Traffy Fondue has not answered, so street flooding that residents report would not show here.',
+    })
+  }
   if (traffyFloodCount > 0 && floodsMapped === 0) {
     gaps.push({
       severity: 'high',
@@ -203,7 +212,7 @@ export function generateMorningBrief(
 
   // ── Overall status ───────────────────────────────────────────────────────
   const worstRisk = computeWorstRisk(airLevel, floodCount > 0 ? floodToRisk(floodCount) : 'good', weather ? heatToRisk(weather.feelsLike) : 'good', traffy ? civicToRisk(traffy.active) : 'good')
-  const blind = floodsMapped == null || !weather || (!aqi && !pm25)
+  const blind = floodsMapped == null || citizenFloods == null || !weather || (!aqi && !pm25)
   const status = worstRisk === 'critical' ? 'CRITICAL' : worstRisk === 'high' ? 'ELEVATED' : worstRisk === 'moderate' ? 'ADVISORY' : blind ? 'INCOMPLETE' : 'NORMAL'
   const statusColor = status === 'INCOMPLETE' ? '#9e9e9e' : RISK_COLOR[worstRisk]
 

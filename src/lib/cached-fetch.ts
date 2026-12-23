@@ -22,7 +22,7 @@ export async function cachedFetch<T>(
   fetcher: () => Promise<T>,
   ttlMs: number,
   /** After a failed refresh, how old the last answer may be and still be used. */
-  maxStaleMs = Infinity,
+  maxStaleMs = Math.max(6 * 3_600_000, 3 * ttlMs),
 ): Promise<T> {
   const cached = cache.get(key) as CacheEntry<T> | undefined
   if (cached && Date.now() - cached.ts < ttlMs) {

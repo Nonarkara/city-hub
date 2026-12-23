@@ -37,7 +37,7 @@ function formatName(name: string): string {
   return name.replace(/([A-Z])/g, ' $1').trim()
 }
 
-function RiskChip({ level }: { level: RiskLevel }) {
+function RiskChip({ level }: { level: RiskLevel | 'unknown' }) {
   return (
     <span
       className="district-risk-chip"

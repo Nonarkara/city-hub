@@ -148,7 +148,7 @@ export function computeInsightCards(ctx: InsightContext): InsightCard[] {
   }
 
   // ── 5. Benchmark insights ──────────────────────────────────────────────────
-  const whoGuideline = 15 // µg/m³ annual, 25 daily — use 25 as alert threshold
+  const whoGuideline = 15 // µg/m³, 24-hour mean, WHO 2021 (25 was the 2005 figure)
   if (ctx.currentPM25 > whoGuideline) {
     const ratio = ctx.currentPM25 / whoGuideline
     cards.push({
@@ -156,7 +156,7 @@ export function computeInsightCards(ctx: InsightContext): InsightCard[] {
       type: 'benchmark',
       severity: ratio > 4 ? 'critical' : ratio > 2 ? 'high' : 'medium',
       headline: `PM2.5 is ${ratio.toFixed(1)}× WHO daily guideline`,
-      detail: `Current ${ctx.currentPM25.toFixed(1)} µg/m³ vs WHO 25 µg/m³ daily limit. ${ratio > 3 ? 'Hazardous for all groups.' : 'Sensitive groups should limit exposure.'}`,
+      detail: `Current ${ctx.currentPM25.toFixed(1)} µg/m³ now. The WHO guideline is 15 µg/m³ averaged over 24 hours. ${ratio > 3 ? 'Hazardous for all groups.' : 'Sensitive groups should limit exposure.'}`,
       value: ctx.currentPM25,
       deltaPct: (ratio - 1) * 100,
       confidence: 0.95,

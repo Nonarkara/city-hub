@@ -64,7 +64,8 @@ export async function fetchTraffyFloods(limit = 50): Promise<TraffyTicket[]> {
     const res = await fetch(url, { signal: timeoutSignal(15_000) })
     if (!res.ok) throw new Error(`Traffy ${res.status}`)
     const data = await res.json()
-    const results = (data?.results ?? []) as Array<Record<string, unknown>>
+    if (!Array.isArray(data?.results)) throw new Error('Traffy: unexpected answer')
+    const results = data.results as Array<Record<string, unknown>>
 
     return results
       .filter((r) => {
@@ -73,7 +74,7 @@ export async function fetchTraffyFloods(limit = 50): Promise<TraffyTicket[]> {
         return types.includes('น้ำท่วม') || desc.includes('น้ำท่วม') || desc.includes(' flooding')
       })
       .map((r) => toTicket(r))
-  }, TTL_STATS)
+  }, TTL_STATS, 30 * 60_000)
 }
 
 function toTicket(r: Record<string, unknown>): TraffyTicket {

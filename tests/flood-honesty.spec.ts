@@ -50,3 +50,23 @@ test('all fifty districts carry the names citizens report under', () => {
   for (const n of ['บางกะปิ', 'หลักสี่', 'ทวีวัฒนา', 'ธนบุรี']) expect(names).toContain(n)
   for (const n of names) expect(n).toMatch(/^[\u0E00-\u0E7F]+$/)
 })
+
+test('reality checks never argue from an empty satellite map or a missing reading', () => {
+  const silent = { pm25: null, aqi: null, congestionAvg: null, floodCount: null, citizenFloodReports: null, heatIndex: null, activeComplaints: null, newsTone: -5, newsCount: 4, headlines: ['flood'] }
+  expect(generateRealityChecks(silent)).toEqual([])
+  const flooding = (citizens: number | null) => generateRealityChecks({ ...silent, floodCount: 0, citizenFloodReports: citizens })[0]
+  for (const n of [0, 3, null]) {
+    expect(flooding(n).verdict, String(n)).toBe('UNCLEAR')
+    expect(flooding(n).explanation).toContain('misses street flooding')
+  }
+  // PM2.5 alone still counts: 90 is not "normal" because the AQI is missing.
+  const air = generateRealityChecks({ ...silent, pm25: 90, newsTone: 0 })[0]
+  expect(air.measured.level).not.toBe('good')
+  expect(air.explanation).not.toMatch(/normal|within/)
+})
+
+test('silent citizen reports leave the brief incomplete', () => {
+  const brief = generateMorningBrief(null, calm.weather, 0, calm.aqi, null, null, null)
+  expect(brief.status).toBe('INCOMPLETE')
+  expect(brief.gaps.map((g) => g.headline)).toContain('GAP: No citizen flood reports')
+})

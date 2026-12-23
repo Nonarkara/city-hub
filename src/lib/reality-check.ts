@@ -9,7 +9,9 @@
  *   CALM         — both data and narrative are quiet
  */
 
-export type RealityVerdict = 'CONFIRMED' | 'UNDERSTATED' | 'OVERSTATED' | 'CALM'
+import { pm25ToRisk } from './risk'
+
+export type RealityVerdict = 'UNCLEAR' | 'CONFIRMED' | 'UNDERSTATED' | 'OVERSTATED' | 'CALM'
 
 export interface RealityCheckResult {
   topic: string
@@ -33,6 +35,7 @@ const VERDICT_COLOR: Record<RealityVerdict, string> = {
   UNDERSTATED: '#fb8c00',
   OVERSTATED:  '#fdd835',
   CALM:        '#8bc34a',
+  UNCLEAR:     '#9e9e9e',
 }
 
 function computeVerdict(measuredLevel: string, tone: number): RealityVerdict {
@@ -50,27 +53,28 @@ function computeVerdict(measuredLevel: string, tone: number): RealityVerdict {
 
 /** Build a Reality Check for Air Quality */
 export function realityCheckAir(
-  pm25: number,
-  aqi: number,
+  pm25: number | null,
+  aqi: number | null,
   newsTone: number,
   newsCount: number,
   headlines: string[],
 ): RealityCheckResult {
-  const level = aqi >= 151 ? 'critical' : aqi >= 101 ? 'high' : aqi >= 51 ? 'moderate' : 'good'
+  const level = aqi == null ? pm25ToRisk(pm25 ?? 0) : aqi >= 151 ? 'critical' : aqi >= 101 ? 'high' : aqi >= 51 ? 'moderate' : 'good'
+  const reading = pm25 != null ? `PM2.5 at ${pm25.toFixed(0)} µg/m³` : `US AQI at ${aqi}`
   const verdict = computeVerdict(level, newsTone)
   return {
     topic: 'Air Quality',
     narrative: { storyCount: newsCount, tone: newsTone, headlines: headlines.slice(0, 3) },
-    measured: { value: pm25, unit: 'µg/m³', level: level as RealityCheckResult['measured']['level'] },
+    measured: { value: pm25 ?? aqi ?? 0, unit: pm25 != null ? 'µg/m³' : 'US AQI', level: level as RealityCheckResult['measured']['level'] },
     verdict,
     verdictColor: VERDICT_COLOR[verdict],
     explanation: verdict === 'CONFIRMED'
-      ? `PM2.5 at ${pm25.toFixed(0)} µg/m³ and media tone at ${newsTone.toFixed(1)} — the crisis is real and being reported.`
+      ? `${reading} and media tone at ${newsTone.toFixed(1)} — the crisis is real and being reported.`
       : verdict === 'UNDERSTATED'
-      ? `PM2.5 at ${pm25.toFixed(0)} µg/m³ is hazardous, but media tone (${newsTone.toFixed(1)}) is too calm. The public may not be aware.`
+      ? `${reading} is hazardous, but media tone (${newsTone.toFixed(1)}) is too calm. The public may not be aware.`
       : verdict === 'OVERSTATED'
-      ? `Media is alarmist (tone ${newsTone.toFixed(1)}) but PM2.5 at ${pm25.toFixed(0)} µg/m³ is not at crisis levels.`
-      : `Air quality is normal at ${pm25.toFixed(0)} µg/m³ and media coverage is calm.`,
+      ? `Media is alarmist (tone ${newsTone.toFixed(1)}) but ${reading} is not at crisis levels.`
+      : `${reading}, ${level === 'good' ? 'within the good range' : 'above the good range'}, and media coverage is calm.`,
   }
 }
 
@@ -102,13 +106,16 @@ export function realityCheckTraffic(
 /** Build a Reality Check for Flooding */
 export function realityCheckFlood(
   floodCount: number,
-  citizenReports: number,
+  /** null = the citizen reports did not answer. */
+  citizenReports: number | null,
   newsTone: number,
   newsCount: number,
   headlines: string[],
 ): RealityCheckResult {
   const level = floodCount >= 5 ? 'critical' : floodCount >= 2 ? 'high' : floodCount > 0 ? 'moderate' : 'good'
-  const verdict = computeVerdict(level, newsTone)
+  // An empty satellite layer cannot overrule anyone: it does not see street
+  // flooding. With residents or the news saying otherwise, it is unclear.
+  const verdict = floodCount === 0 && (citizenReports !== 0 || newsTone < -3) ? 'UNCLEAR' : computeVerdict(level, newsTone)
   return {
     topic: 'Flooding',
     narrative: { storyCount: newsCount, tone: newsTone, headlines: headlines.slice(0, 3) },
@@ -116,13 +123,13 @@ export function realityCheckFlood(
     verdict,
     verdictColor: VERDICT_COLOR[verdict],
     explanation: verdict === 'CONFIRMED'
-      ? `${floodCount} flood zones and ${citizenReports} citizen reports confirm the narrative.`
+      ? `${floodCount} flood zones and ${citizenReports ?? 'no reading of'} citizen reports confirm the narrative.`
       : verdict === 'UNDERSTATED'
-      ? `${floodCount} flood zones + ${citizenReports} reports but media is quiet. Residents may be unaware.`
+      ? `${floodCount} flood zones + ${citizenReports ?? 'no reading of'} citizen reports but media is quiet. Residents may be unaware.`
       : verdict === 'OVERSTATED'
       ? `Media alarm but only ${floodCount} flood zones reported by sensors.`
-      : citizenReports > 0
-      ? `The satellite map shows no flood zones today, but ${citizenReports} recent citizen reports mention flooding.`
+      : verdict === 'UNCLEAR'
+      ? `The satellite map shows no flood zones today, but it misses street flooding. ${citizenReports == null ? 'Citizen reports are not answering.' : `${citizenReports} of the latest 50 citizen reports mention flooding.`}`
       : `The satellite map shows no flood zones today. Street flooding can be missed.`,
   }
 }
@@ -178,14 +185,15 @@ export function realityCheckCivic(
 }
 
 /** Generate all Reality Checks for a city snapshot */
+/** Any reading may be null: it did not answer, and no check is made from it. */
 export function generateRealityChecks(ctx: {
-  pm25: number
-  aqi: number
-  congestionAvg: number
+  pm25: number | null
+  aqi: number | null
+  congestionAvg: number | null
   /** null = flood feed unavailable; the flood check is then not made at all. */
   floodCount: number | null
-  citizenFloodReports: number
-  heatIndex: number
+  citizenFloodReports: number | null
+  heatIndex: number | null
   /** null = no citywide count is published; the civic check is then not made. */
   activeComplaints: number | null
   newsTone: number
@@ -193,10 +201,10 @@ export function generateRealityChecks(ctx: {
   headlines: string[]
 }): RealityCheckResult[] {
   return [
-    realityCheckAir(ctx.pm25, ctx.aqi, ctx.newsTone, ctx.newsCount, ctx.headlines),
-    realityCheckTraffic(ctx.congestionAvg, ctx.newsTone, ctx.newsCount, ctx.headlines),
+    ...(ctx.pm25 == null && ctx.aqi == null ? [] : [realityCheckAir(ctx.pm25, ctx.aqi, ctx.newsTone, ctx.newsCount, ctx.headlines)]),
+    ...(ctx.congestionAvg == null ? [] : [realityCheckTraffic(ctx.congestionAvg, ctx.newsTone, ctx.newsCount, ctx.headlines)]),
     ...(ctx.floodCount == null ? [] : [realityCheckFlood(ctx.floodCount, ctx.citizenFloodReports, ctx.newsTone, ctx.newsCount, ctx.headlines)]),
-    realityCheckHeat(ctx.heatIndex, ctx.newsTone, ctx.newsCount, ctx.headlines),
+    ...(ctx.heatIndex == null ? [] : [realityCheckHeat(ctx.heatIndex, ctx.newsTone, ctx.newsCount, ctx.headlines)]),
     ...(ctx.activeComplaints == null ? [] : [realityCheckCivic(ctx.activeComplaints, ctx.newsTone, ctx.newsCount, ctx.headlines)]),
-  ].filter((r) => r.measured.level !== 'good' || r.narrative.storyCount > 0)
+  ].filter((r) => r.verdict === 'UNCLEAR' || r.measured.level !== 'good' || r.narrative.storyCount > 0)
 }

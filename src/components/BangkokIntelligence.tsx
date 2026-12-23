@@ -240,12 +240,6 @@ function useCountUp(target: number, decimals = 0, ms = 900): number {
   return v
 }
 
-function fmtUsd(n: number): string {
-  if (n >= 1_000_000_000) return '$' + (n / 1_000_000_000).toFixed(0) + 'B'
-  if (n >= 1_000) return '$' + Math.round(n).toLocaleString('en-US')
-  return '$' + n
-}
-
 /** A single sector bar with label, value, and inline percentage. */
 function SectorBar({ label, pct, color }: { label: string; pct: number; color: string }) {
   return (
@@ -409,7 +403,7 @@ export const BangkokIntelligence = memo(function BangkokIntelligence() {
           <span className="ki-stat-sub">NESDC framing</span>
         </div>
         <div className="ki-stat">
-          <span className="ki-stat-val">{fmtUsd(gpc)}</span>
+          <span className="ki-stat-val">${(gpc / 1000).toFixed(1)}<span className="ki-unit">K</span></span>
           <span className="ki-stat-lbl">GDP / CAPITA</span>
           <span className="ki-stat-sub">{B.areaKm2} km²</span>
         </div>

@@ -61,7 +61,6 @@ function InsightCardItem({
       )}
 
       <div className="insight-card-meta">
-        <span className="insight-card-confidence">{(card.confidence * 100).toFixed(0)}% confidence</span>
         <span className="insight-card-sources">{card.sources.join(' · ')}</span>
       </div>
 

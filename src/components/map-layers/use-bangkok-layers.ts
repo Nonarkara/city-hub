@@ -1565,7 +1565,7 @@ function wireDistrictPopup(
     const props = f.properties ?? {}
     const nameTh = String(props.name_th ?? '—')
     const nameEn = String(props.name_en ?? '—')
-    const riskLevel = String(props.risk_level ?? 'unknown') as RiskLevel
+    const riskLevel = String(props.risk_level ?? 'unknown') as RiskLevel | 'unknown'
     const count = props.complaint_count == null ? NaN : Number(props.complaint_count)
     const vulnScore = Number(props.vulnerability_score ?? 0)
     const vulnLevel = String(props.vulnerability_level ?? 'low') as RiskLevel
@@ -1583,7 +1583,7 @@ function wireDistrictPopup(
         </div>
         <div class="popup-row">
           <span class="popup-label">VULNERABILITY</span>
-          <span class="popup-val" style="color: ${RISK_COLOR[vulnLevel] ?? '#888'}">${vulnScore}/100</span>
+          <span class="popup-val" style="color: ${riskLevel !== 'unknown' ? RISK_COLOR[vulnLevel] : '#888'}">${riskLevel !== 'unknown' ? `${vulnScore}/100` : 'no data'}</span>
         </div>
       </div>`
     popup.setLngLat(e.lngLat).setHTML(html).addTo(map)

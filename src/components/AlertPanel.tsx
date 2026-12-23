@@ -597,7 +597,7 @@ export function AlertPanel() {
 
   const { districts } = useDistrictData()
 
-  const brief = generateMorningBrief(pm25, weather, floodCount, aqi, traffyStats, traffyFloods ?? [], news)
+  const brief = generateMorningBrief(pm25, weather, floodCount, aqi, traffyStats, traffyFloods, news)
   const anomalies = detectAnomalies(pm25, weather, floodCount ?? 0, aqi, traffyStats)
   const alerts = computeAlerts(pm25, weather, floodCount, aqi, traffyFloods?.length ?? null)
 
@@ -714,12 +714,12 @@ export function AlertPanel() {
           <div className="alert-panel-divider" />
           <div className="alert-news-wrap">
             <RealityCheckEngine
-              pm25={pm25?.pm25 ?? 0}
-              aqi={aqi?.usAqi ?? 0}
-              congestionAvg={0.4}
+              pm25={pm25?.pm25 ?? null}
+              aqi={aqi?.usAqi ?? null}
+              congestionAvg={null /* no citywide reading; it was a fixed 40% */}
               floodCount={floodCount}
-              citizenFloodReports={traffyFloods?.length ?? 0}
-              heatIndex={weather?.feelsLike ?? 0}
+              citizenFloodReports={traffyFloods?.length ?? null}
+              heatIndex={weather?.feelsLike ?? null}
               activeComplaints={null}
               newsTone={news?.avgTone ?? 0}
               newsCount={news?.articles.length ?? 0}

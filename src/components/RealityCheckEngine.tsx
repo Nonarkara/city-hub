@@ -7,12 +7,12 @@ import { useState } from 'react'
 import { generateRealityChecks, type RealityCheckResult } from '../lib/reality-check'
 
 interface RealityCheckEngineProps {
-  pm25: number
-  aqi: number
-  congestionAvg: number
+  pm25: number | null
+  aqi: number | null
+  congestionAvg: number | null
   floodCount: number | null
-  citizenFloodReports: number
-  heatIndex: number
+  citizenFloodReports: number | null
+  heatIndex: number | null
   activeComplaints: number | null
   newsTone: number
   newsCount: number
@@ -72,7 +72,7 @@ export function RealityCheckEngine({
     return (
       <div className="reality-check-engine">
         <div className="reality-check-header">REALITY CHECK</div>
-        <div className="reality-check-calm">All systems calm — no narrative mismatch detected.</div>
+        <div className="reality-check-calm">No mismatch between the news and the readings that answered.</div>
       </div>
     )
   }
@@ -95,7 +95,8 @@ export function RealityCheckEngine({
           </button>
         ))}
       </div>
-      <VerdictCard result={checks[activeTab]} />
+      {/* A topic can drop out when its feed goes silent. */}
+      <VerdictCard result={checks[Math.min(activeTab, checks.length - 1)]} />
     </div>
   )
 }

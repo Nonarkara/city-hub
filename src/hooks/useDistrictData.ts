@@ -15,7 +15,7 @@ import { getDistrictPop } from '../data/district-populations'
 export interface DistrictSummary {
   name_th: string
   name_en: string
-  risk_level: RiskLevel
+  risk_level: RiskLevel | 'unknown'
   complaint_count: number
   civic_risk: RiskLevel
   vulnerability_score: number
@@ -25,7 +25,7 @@ export interface DistrictSummary {
 
 /** Districts at or above a given risk level — sorted worst-first. */
 export function districtsAtRisk(districts: DistrictSummary[], level: RiskLevel): DistrictSummary[] {
-  const RANK: Record<RiskLevel, number> = { good: 0, moderate: 1, high: 2, critical: 3 }
+  const RANK: Record<RiskLevel | 'unknown', number> = { unknown: -1, good: 0, moderate: 1, high: 2, critical: 3 }
   return districts
     .filter((d) => RANK[d.risk_level] >= RANK[level])
     .sort((a, b) => RANK[b.risk_level] - RANK[a.risk_level])
@@ -91,7 +91,7 @@ export function useDistrictData(): { districts: DistrictSummary[]; loading: bool
         return {
           name_th,
           name_en,
-          risk_level: scoreToLevel(score),
+          risk_level: score > 0 || pm25Result ? scoreToLevel(score) : 'unknown',
           complaint_count: count,
           civic_risk: civicToRisk(count),
           vulnerability_score: vulnScore,
