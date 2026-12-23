@@ -20,7 +20,7 @@ import { fetchAllASEAN, type CityAQI as ASEANCityAQI } from '../data/asean-aqi'
 import { computeVitals, pm25ToRisk, RISK_COLOR, type RiskLevel } from '../lib/risk'
 import { getSeasonalHazards } from '../lib/seasonal-context'
 
-function RiskDot({ level }: { level: RiskLevel }) {
+function RiskDot({ level }: { level: RiskLevel | 'unknown' }) {
   return <span className="vital-dot" style={{ background: RISK_COLOR[level] }} title={level} />
 }
 
@@ -241,7 +241,7 @@ function LiteVitals({ city }: { city: CityConfig }) {
       ])
       if (cancelled) return
       setAqi(a)
-      if (w) setWeather(w)
+      setWeather(w)
     }
     load()
     const t = setInterval(load, 5 * 60_000)
@@ -249,12 +249,12 @@ function LiteVitals({ city }: { city: CityConfig }) {
   }, [lng, lat, city.timezone])
 
   // Map AQI's PM2.5 reading to a risk level using the canonical helper.
-  const airLevel: RiskLevel = aqi ? pm25ToRisk(aqi.pm25) : 'good'
-  const heatLevel: RiskLevel = weather
+  const airLevel: RiskLevel | 'unknown' = aqi ? pm25ToRisk(aqi.pm25) : 'unknown'
+  const heatLevel: RiskLevel | 'unknown' = weather
     ? weather.feelsLike >= 41 ? 'high'
       : weather.feelsLike >= 37 ? 'moderate'
       : 'good'
-    : 'good'
+    : 'unknown'
 
   return (
     <div className="vitals-bar">

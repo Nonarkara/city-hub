@@ -20,7 +20,7 @@
  *   in-flight lazy-chunk requests to be intercepted mid-React-boot and
  *   returned from an empty cache as opaque errors.
  */
-const VERSION = 'v24-2026-10-02'
+const VERSION = 'v25-2026-12-23'
 const SHELL_CACHE = `shell-${VERSION}`
 const RUNTIME_CACHE = `runtime-${VERSION}`
 
@@ -32,6 +32,9 @@ const SHELL_URLS = [
   '/icon-512.png',
   '/apple-touch-icon.png',
 ]
+
+// A web page sent in place of a script or image is an error, even with status 200.
+const isAsset = (res) => res.ok && !(res.headers.get('content-type') || '').includes('text/html')
 
 self.addEventListener('install', (event) => {
   // Wait until shell is cached, THEN skip waiting.
@@ -91,12 +94,12 @@ self.addEventListener('fetch', (event) => {
         if (cached) {
           // Background refresh
           fetch(req).then((fresh) => {
-            if (fresh.ok) caches.open(SHELL_CACHE).then((c) => c.put(req, fresh.clone()))
+            if (isAsset(fresh)) caches.open(SHELL_CACHE).then((c) => c.put(req, fresh.clone()))
           }).catch(() => {})
           return cached
         }
         return fetch(req).then((fresh) => {
-          if (fresh.ok) caches.open(SHELL_CACHE).then((c) => c.put(req, fresh.clone()))
+          if (isAsset(fresh)) caches.open(SHELL_CACHE).then((c) => c.put(req, fresh.clone()))
           return fresh
         })
       }),

@@ -6,8 +6,11 @@
   X-Frame-Options: DENY
   Cross-Origin-Opener-Policy: same-origin
 
+# Five minutes, not a year. File names carry a hash, but this rule also covers
+# a wrong answer given while a deploy is still spreading; that must not last.
+# Repeat visits stay fast through the service worker.
 /assets/*
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=300
 
 /manifest.webmanifest
   Cache-Control: public, max-age=3600

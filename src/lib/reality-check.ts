@@ -126,9 +126,9 @@ export function realityCheckFlood(
     verdict,
     verdictColor: VERDICT_COLOR[verdict],
     explanation: verdict === 'CONFIRMED'
-      ? `${floodCount} flood zones and ${citizenReports ?? 'no reading of'} citizen reports confirm the narrative.`
+      ? `${floodCount} flood zone${floodCount === 1 ? '' : 's'} and ${citizenReports ?? 'no reading of'} citizen reports confirm the narrative.`
       : verdict === 'UNDERSTATED'
-      ? `${floodCount} flood zones + ${citizenReports ?? 'no reading of'} citizen reports but media is quiet. Residents may be unaware.`
+      ? `${floodCount} flood zone${floodCount === 1 ? '' : 's'} + ${citizenReports ?? 'no reading of'} citizen reports but media is quiet. Residents may be unaware.`
       : verdict === 'UNCLEAR'
       ? `The satellite map shows no flood zones today, but it misses street flooding. ${citizenReports == null ? 'Citizen reports are not answering.' : `${citizenReports} of the latest 50 citizen reports mention flooding.`}`
       : `The satellite map shows no flood zones today. Street flooding can be missed.`,
