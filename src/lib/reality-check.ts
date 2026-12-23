@@ -180,7 +180,8 @@ export function generateRealityChecks(ctx: {
   pm25: number
   aqi: number
   congestionAvg: number
-  floodCount: number
+  /** null = flood feed unavailable; the flood check is then not made at all. */
+  floodCount: number | null
   citizenFloodReports: number
   heatIndex: number
   activeComplaints: number
@@ -191,7 +192,7 @@ export function generateRealityChecks(ctx: {
   return [
     realityCheckAir(ctx.pm25, ctx.aqi, ctx.newsTone, ctx.newsCount, ctx.headlines),
     realityCheckTraffic(ctx.congestionAvg, ctx.newsTone, ctx.newsCount, ctx.headlines),
-    realityCheckFlood(ctx.floodCount, ctx.citizenFloodReports, ctx.newsTone, ctx.newsCount, ctx.headlines),
+    ...(ctx.floodCount == null ? [] : [realityCheckFlood(ctx.floodCount, ctx.citizenFloodReports, ctx.newsTone, ctx.newsCount, ctx.headlines)]),
     realityCheckHeat(ctx.heatIndex, ctx.newsTone, ctx.newsCount, ctx.headlines),
     realityCheckCivic(ctx.activeComplaints, ctx.newsTone, ctx.newsCount, ctx.headlines),
   ].filter((r) => r.measured.level !== 'good' || r.narrative.storyCount > 0)

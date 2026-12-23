@@ -6,6 +6,7 @@
 import * as G from '@shared/lib/gistda.js'
 import { cachedFetch } from '../lib/cached-fetch'
 import { timeoutSignal } from './source-registry'
+import { floodAnswer } from '../lib/flood-answer'
 
 const BKK_PROVINCE = 'กรุงเทพมหานคร'
 const BKK_LAT = 13.7563
@@ -110,8 +111,7 @@ export async function thailandFires24h(): Promise<FiresFeatureCollection> {
 
 export async function centralFloods() {
   return cachedFetch('gistda/floods-central', async () => {
-    const geojson = await G.fetchFloodPolygonsGeoJSON('central')
-    return geojson as GeoJSON.FeatureCollection
+    return floodAnswer(await G.fetchFloodPolygonsGeoJSON('central'))
   }, TTL_FLOOD)
 }
 

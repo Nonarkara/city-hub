@@ -526,7 +526,7 @@ function CorrelationBar({ insights }: { insights: CorrelationInsight[] }) {
 export function AlertPanel() {
   const [pm25, setPm25] = useState<Pm25Live | null>(null)
   const [weather, setWeather] = useState<BangkokWeather | null>(null)
-  const [floodCount, setFloodCount] = useState(0)
+  const [floodCount, setFloodCount] = useState<number | null>(null)
   const [aqi, setAqi] = useState<BangkokAQI | null>(null)
   const [forecast, setForecast] = useState<AQIForecast | null>(null)
   const [pm25Rank, setPm25Rank] = useState<Pm25ProvinceRank | null>(null)
@@ -558,7 +558,7 @@ export function AlertPanel() {
       if (cancelled) return
       if (p) setPm25(p)
       if (w) setWeather(w)
-      if (f) setFloodCount(Array.isArray(f.features) ? f.features.length : 0)
+      setFloodCount(f ? f.features.length : null)
       if (a) setAqi(a)
       if (fc) setForecast(fc)
       if (rank) setPm25Rank(rank)
@@ -608,8 +608,8 @@ export function AlertPanel() {
   const { districts } = useDistrictData()
 
   const brief = generateMorningBrief(pm25, weather, floodCount, aqi, traffyStats, traffyFloods, news)
-  const anomalies = detectAnomalies(pm25, weather, floodCount, aqi, traffyStats)
-  const alerts = computeAlerts(pm25, weather, floodCount, aqi, traffyFloods.length)
+  const anomalies = detectAnomalies(pm25, weather, floodCount ?? 0, aqi, traffyStats)
+  const alerts = computeAlerts(pm25, weather, floodCount ?? 0, aqi, traffyFloods.length)
 
   // Synthetic forecast alert card when peak AQI > 100
   const forecastAlert: CityAlert | null = (forecast && forecast.peakAqi > 100) ? {
@@ -710,7 +710,7 @@ export function AlertPanel() {
             currentAQI={aqi?.usAqi ?? 0}
             weatherTemp={weather?.feelsLike ?? 0}
             weatherWind={weather?.windSpeed ?? 0}
-            floodCount={floodCount}
+            floodCount={floodCount ?? 0}
             onDraft={(d) => setDraft(d)}
           />
 

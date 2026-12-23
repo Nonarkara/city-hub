@@ -54,7 +54,7 @@ export function VitalsBar({ activeCity }: Props) {
 function BangkokVitals() {
   const [pm25, setPm25]       = useState<Pm25Live | null>(null)
   const [weather, setWeather] = useState<CityWeather | null>(null)
-  const [floodCount, setFloodCount] = useState(0)
+  const [floodCount, setFloodCount] = useState<number | null>(null)
   const [aqi, setAqi]         = useState<CityAQI | null>(null)
   const [traffy, setTraffy]   = useState<TraffyStats | null>(null)
   const [worstWater, setWorstWater]   = useState<WaterLevelStation | null>(null)
@@ -79,7 +79,7 @@ function BangkokVitals() {
       if (cancelled) return
       if (p) setPm25(p)
       if (w) setWeather(w)
-      if (f) setFloodCount(Array.isArray(f.features) ? f.features.length : 0)
+      setFloodCount(f ? f.features.length : null)
       if (a) setAqi(a)
       if (t) setTraffy(t)
 
@@ -143,10 +143,13 @@ function BangkokVitals() {
 
       {vitals.map((v) => (
         <div key={v.id} className="vital-row">
-          <RiskDot level={v.level} />
+          {/* No reading, no verdict: a green light over "no data" says safe. */}
+          {v.value === '—'
+            ? <span className="vital-dot" style={{ background: 'var(--dim)' }} title="no data" />
+            : <RiskDot level={v.level} />}
           <div className="vital-main">
             <span className="vital-label">{v.label}</span>
-            <span className="vital-value" style={{ color: RISK_COLOR[v.level] }}>
+            <span className="vital-value" style={{ color: v.value === '—' ? 'var(--dim)' : RISK_COLOR[v.level] }}>
               {v.value}
               {v.unit && <span className="vital-unit"> {v.unit}</span>}
               {v.id === 'air' && <TrendArrow trend={airTrend} />}

@@ -70,7 +70,8 @@ export function civicToRisk(active: number): RiskLevel {
 export function computeVitals(
   pm25: Pm25Live | null,
   weather: BangkokWeather | null,
-  floodCount: number,
+  /** null = the GISTDA feed did not answer. A missing feed is a gap, not an all-clear. */
+  floodCount: number | null,
   aqi: BangkokAQI | null,
   traffy: TraffyStats | null,
 ): VitalStatus[] {
@@ -90,10 +91,12 @@ export function computeVitals(
     {
       id: 'flood',
       label: 'FLOOD',
-      value: floodCount > 0 ? String(floodCount) : 'CLEAR',
-      unit: floodCount > 0 ? 'ZONES' : undefined,
-      level: floodToRisk(floodCount),
-      sub: floodCount > 0 ? 'CENTRAL REGION' : 'ALL CLEAR',
+      // Zero polygons in the daily layer means none mapped today, not that no
+      // street is under water — the layer is empty between events.
+      value: floodCount == null ? '—' : floodCount > 0 ? String(floodCount) : 'NONE',
+      unit: floodCount != null && floodCount > 0 ? 'ZONES' : undefined,
+      level: floodToRisk(floodCount ?? 0),
+      sub: floodCount == null ? 'NO DATA' : floodCount > 0 ? 'CENTRAL REGION' : 'NONE MAPPED TODAY',
     },
     {
       id: 'heat',

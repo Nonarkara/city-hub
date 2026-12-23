@@ -1,12 +1,14 @@
 /**
  * Traffy Fondue — Bangkok civic complaint data.
- * Two endpoints:
- *   1. /share/teamchadchart/search — paginated tickets (for map layer + vitals)
- *   2. /teamchadchart-stat-api/geojson/v1 — pre-aggregated GeoJSON (for map dots)
+ * One endpoint: /share/teamchadchart/search, the latest reports, newest first.
+ * The aggregated one (/teamchadchart-stat-api/geojson/v1) answered 404 when
+ * checked on 23 December 2026. With it went the category of each report and the
+ * citywide count of open ones.
  *
  * Proxied through Cloudflare Worker for CORS.
  */
 import { cachedFetch } from '../lib/cached-fetch'
+import { reportsToGeoJSON } from '../lib/traffy-points'
 import { timeoutSignal } from './source-registry'
 
 const PROXY = import.meta.env.VITE_PROXY_URL as string | undefined
@@ -37,84 +39,22 @@ export interface TraffyStats {
   byType: Record<string, number>
 }
 
-const TRAFFY_COLORS: Record<string, string> = {
-  'น้ำท่วม': '#2962ff',
-  'ถนน': '#ff7043',
-  'ทางเท้า': '#8d6e63',
-  'อาคารสถานที่ชำรุด': '#e53935',
-  'ไฟฟ้า': '#fdd835',
-  'ประปา': '#29b6f6',
-  'ความสะอาด': '#795548',
-  'ขยะ': '#795548',
-  'ต้นไม้': '#66bb6a',
-  'จุดเสี่ยง': '#ab47bc',
-  'ควันดำ': '#78909c',
-  'ฝุ่นควัน&กลิ่น&PM2.5': '#78909c',
-  'สัตว์': '#ff8a65',
-  'เสียง': '#9e9e9e',
-  'อื่นๆ': '#9e9e9e',
-}
-
-export function traffyColorForTypes(types: string[]): string {
-  for (const t of types) {
-    if (TRAFFY_COLORS[t]) return TRAFFY_COLORS[t]
-  }
-  return '#9e9e9e'
-}
-
-/** Fetch recent tickets and convert to GeoJSON for the map */
+/** The latest reports as GeoJSON for the map and the district counts. */
 export async function fetchTraffyGeoJSON(limit = 500): Promise<GeoJSON.FeatureCollection> {
-  return cachedFetch('traffy/geojson', async () => {
-    const url = `${BASE}/teamchadchart-stat-api/geojson/v1`
-    const res = await fetch(url, { signal: timeoutSignal(15_000) })
+  return cachedFetch(`traffy/latest/${limit}`, async () => {
+    const res = await fetch(`${BASE}/share/teamchadchart/search?offset=0&limit=${limit}`, { signal: timeoutSignal(15_000) })
     if (!res.ok) throw new Error(`Traffy ${res.status}`)
     const data = await res.json()
-    const features = (data?.features ?? []) as GeoJSON.Feature[]
-    // Add color property for map rendering
-    const colored = features.map((f) => {
-      const props = (f.properties ?? {}) as Record<string, unknown>
-      const types = (props.problem_type_fondue as string[]) ?? []
-      return {
-        ...f,
-        properties: {
-          ...props,
-          color: traffyColorForTypes(types),
-          types: types.join(', '),
-        },
-      }
-    })
-    return {
-      type: 'FeatureCollection' as const,
-      features: colored.slice(0, limit),
-    }
+    if (!Array.isArray(data?.results)) throw new Error('Traffy: unexpected answer')
+    return reportsToGeoJSON(data.results)
   }, TTL_GEOJSON)
 }
 
-/** Fetch summary statistics for the vitals bar */
+/** Citywide open and finished counts. Traffy stopped publishing them, and the
+ *  latest few hundred reports are nearly all open, so counting those would raise
+ *  a "backlog" alarm every day. Callers show "no data". */
 export async function fetchTraffyStats(): Promise<TraffyStats> {
-  return cachedFetch('traffy/stats', async () => {
-    const url = `${BASE}/teamchadchart-stat-api/geojson/v1`
-    const res = await fetch(url, { signal: timeoutSignal(15_000) })
-    if (!res.ok) throw new Error(`Traffy ${res.status}`)
-    const data = await res.json()
-    const sum = (data?.sum_state ?? {}) as Record<string, number>
-    const total = Number(data?.total ?? 0)
-    const active = (sum.inprogress ?? 0) + (sum.start ?? 0) + (sum.follow ?? 0) + (sum.forward ?? 0)
-    const finished = sum.finish ?? 0
-
-    // Count by problem type from features
-    const byType: Record<string, number> = {}
-    const features = (data?.features ?? []) as GeoJSON.Feature[]
-    for (const f of features) {
-      const props = (f.properties ?? {}) as Record<string, unknown>
-      const types = (props.problem_type_fondue as string[]) ?? []
-      for (const t of types) {
-        byType[t] = (byType[t] ?? 0) + 1
-      }
-    }
-
-    return { total, active, finished, byType }
-  }, TTL_STATS)
+  throw new Error('Traffy no longer publishes citywide totals')
 }
 
 /** Fetch recent flood-specific tickets for the alert panel */

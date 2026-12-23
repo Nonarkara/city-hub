@@ -53,12 +53,14 @@ export interface SourceGap {
 export function generateMorningBrief(
   pm25: Pm25Live | null,
   weather: BangkokWeather | null,
-  floodCount: number,
+  /** null = the flood feed did not answer. */
+  floodsMapped: number | null,
   aqi: BangkokAQI | null,
   traffy: TraffyStats | null,
   traffyFloods: TraffyTicket[],
   news: GdeltNewsResult | null,
 ): MorningBrief {
+  const floodCount = floodsMapped ?? 0
   const paragraphs: string[] = []
   const actions: BriefAction[] = []
   const gaps: SourceGap[] = []
@@ -167,7 +169,7 @@ export function generateMorningBrief(
   }
 
   // ── Cross-source gap detection ───────────────────────────────────────────
-  if (traffyFloodCount > 0 && floodCount === 0) {
+  if (traffyFloodCount > 0 && floodsMapped === 0) {
     gaps.push({
       severity: 'high',
       headline: 'GAP: Citizen floods without official polygons',

@@ -10,7 +10,7 @@ interface RealityCheckEngineProps {
   pm25: number
   aqi: number
   congestionAvg: number
-  floodCount: number
+  floodCount: number | null
   citizenFloodReports: number
   heatIndex: number
   activeComplaints: number

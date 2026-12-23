@@ -53,6 +53,8 @@ export interface Env {
 const ALLOWED_ORIGINS = new Set([
   'https://hub.nonarkara.org',
   'https://city-hub.pages.dev',
+  'https://city.nonarkara.org',
+  'https://unl-city-hub.pages.dev',   // the fallback copy
   'https://unl.nonarkara.org',   // legacy
 ])
 
