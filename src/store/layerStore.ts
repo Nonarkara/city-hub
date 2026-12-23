@@ -17,7 +17,7 @@ const DEFAULT_ACTIVE = new Set(
 )
 
 /** The 3D buildings belong to the city, not to a topic. A preset may ask for them,
- *  but swapping topics never takes away, or brings back, what the reader chose. */
+ *  but otherwise swapping topics leaves them as they are. */
 const BUILDINGS = 'buildings-3d'
 
 export const useLayerStore = create<LayerStore>()((set) => ({
