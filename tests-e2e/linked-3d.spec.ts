@@ -1,3 +1,4 @@
+import { crc32, deflateSync } from 'node:zlib'
 import { expect, test, type Page } from '@playwright/test'
 
 /**
@@ -8,15 +9,30 @@ import { expect, test, type Page } from '@playwright/test'
  * The scale bar is read as the witness for scale because it is what the reader
  * sees; two bars with the same label and length mean the same ground.
  */
-const PX = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAIAAADTED8xAAACAElEQVR42u3TQQkAAAgEwcslJrB/IN9mcGASLGxqGt6KBBgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGwAAqYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwAAYQAUMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA2AAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAHAtnokLQeFWTEMAAAAASUVORK5CYII=', 'base64')
-/** Terrain at 0 m (Terrarium: red 128). Any old pixel decodes to ground
- *  kilometres high or deep, and the camera moves off to match it. */
-const SEA_LEVEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAIAAADTED8xAAAB+0lEQVR42u3TQQkAAAjAwEU3un8reHAJBmsK3pIAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgAJMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAyAASTAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADADHAnGpB4FDLHHvAAAAAElFTkSuQmCC', 'base64')
+/** A 256px PNG tile painted by `rgb`. */
+const tile = (rgb: (x: number, y: number) => number[]) => {
+  const rows = Buffer.concat(Array.from({ length: 256 }, (_, y) =>
+    Buffer.from([0, ...Array.from({ length: 256 }, (_, x) => rgb(x, y)).flat()])))
+  const chunk = (type: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(type), data])
+    const size = Buffer.alloc(4), crc = Buffer.alloc(4)
+    size.writeUInt32BE(data.length); crc.writeUInt32BE(crc32(body))
+    return Buffer.concat([size, body, crc])
+  }
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk('IHDR', Buffer.from([0, 0, 1, 0, 0, 0, 1, 0, 8, 2, 0, 0, 0])), chunk('IDAT', deflateSync(rows)), chunk('IEND', Buffer.alloc(0))])
+}
+/** Terrarium encoding: metres = red * 256 + green - 32768. An arbitrary colour
+ *  is ground kilometres high or deep, and the camera moves off to match it. */
+const ground = (m: number) => [128 + Math.floor(m / 256), Math.floor(m) % 256, 0]
+const PX = tile(() => [58, 74, 60])
+const SEA_LEVEL = tile(() => ground(0))
+const HILLS = tile((x, y) => ground(500 + 350 * Math.sin((x / 128) * Math.PI) * Math.cos((y / 128) * Math.PI)))
 
-const open = async (page: Page, { path = '/?city=kranj&lens=esri-imagery', tileDelay = 0 } = {}) => {
+const open = async (page: Page, { path = '/?city=kranj&lens=esri-imagery', tileDelay = 0, dem = SEA_LEVEL } = {}) => {
   await page.route(/arcgisonline|elevation-tiles-prod|cartocdn|gibs\.earthdata/, async (route) => {
     if (tileDelay) await new Promise((r) => setTimeout(r, tileDelay))
-    await route.fulfill({ contentType: 'image/png', body: route.request().url().includes('elevation-tiles') ? SEA_LEVEL : PX }).catch(() => {})
+    await route.fulfill({ contentType: 'image/png', body: route.request().url().includes('elevation-tiles') ? dem : PX }).catch(() => {})
   })
   await page.goto(path, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('.split-pane').first()).toBeVisible()
@@ -167,4 +183,25 @@ test('City image adds one row on a phone, not two', async ({ page }) => {
     const r = document.querySelector(q)!.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }
   }))
   expect(card.bottom).toBeLessThanOrEqual(bar.top)
+})
+
+test('leaving 3D while a map is still gliding over hills keeps one scale', async ({ page }) => {
+  test.skip(test.info().project.name.includes('mobile'), 'needs a mouse flick')
+  await open(page, { dem: HILLS })
+  const button = page.getByRole('button', { name: '3D', exact: true })
+  const box = (await page.locator('.split-pane-map').first().boundingBox())!
+  // Several flicks: where the glide is cut decides how far the ground differs.
+  for (const [dx, dy] of [[240, -150], [-200, 160], [240, -150]]) {
+    await button.click()
+    await page.waitForTimeout(3000)
+    const x = box.x + box.width / 2, y = box.y + box.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    for (let k = 1; k <= 6; k++) { await page.mouse.move(x + (dx * k) / 6, y + (dy * k) / 6); await page.waitForTimeout(12) }
+    await page.mouse.up()
+    await page.waitForTimeout(250)
+    await button.click()
+    await page.waitForTimeout(1300)
+    await expectSameScale(page)
+  }
 })

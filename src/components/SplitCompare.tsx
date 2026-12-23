@@ -936,7 +936,13 @@ export function SplitCompare() {
     if (shared.current) shared.current = { ...shared.current, ...tilt }
     drive(() => {
       maps.current.forEach((map) => map.stop())
-      maps.current.forEach((map) => map.easeTo({ ...tilt, duration: 500 }, OURS))
+      maps.current.forEach((map, id) => {
+        // The whole camera when linked, not only the tilt: stopping a glide over
+        // hills makes the map settle on its own zoom and centre first.
+        const city = now.current.cityOf.get(id)
+        const view = linked && shared.current && city ? fromGround(shared.current, city.center) : tilt
+        map.easeTo({ ...view, duration: 500 }, OURS)
+      })
     })
   }
 
