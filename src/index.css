@@ -2274,21 +2274,21 @@
      the screen. It is a single icon-width control, so it costs almost nothing
      to keep. `.split-loading` too: until the comparison arrives, a phone on a
      slow connection otherwise shows the desktop header, More at 18px tall. */
-  :root:has(.split-compare, .split-loading) .topbar > :not(.topbar-wordmark):not(.topbar-spacer):not(.topbar-split-btn):not(.topbar-more-wrap) {
+  :root:has(.split-compare, .split-loading:not(.split-loading--error)) .topbar > :not(.topbar-wordmark):not(.topbar-spacer):not(.topbar-split-btn):not(.topbar-more-wrap) {
     display: none;
   }
   /* …and the kept one is an icon-width control, so the wordmark and Compare
      keep their space. */
-  :root:has(.split-compare, .split-loading) .topbar .topbar-more-wrap { margin-left: auto; }
-  :root:has(.split-compare, .split-loading) .topbar .topbar-more-wrap .topbar-basemap-btn {
+  :root:has(.split-compare, .split-loading:not(.split-loading--error)) .topbar .topbar-more-wrap { margin-left: auto; }
+  :root:has(.split-compare, .split-loading:not(.split-loading--error)) .topbar .topbar-more-wrap .topbar-basemap-btn {
     width: 44px;
     padding: 0;
     justify-content: center;
   }
-  :root:has(.split-compare, .split-loading) .topbar .topbar-more-wrap .topbar-basemap-label {
+  :root:has(.split-compare, .split-loading:not(.split-loading--error)) .topbar .topbar-more-wrap .topbar-basemap-label {
     font-size: 0;
   }
-  :root:has(.split-compare, .split-loading) .topbar .topbar-more-wrap .topbar-basemap-label::after {
+  :root:has(.split-compare, .split-loading:not(.split-loading--error)) .topbar .topbar-more-wrap .topbar-basemap-label::after {
     content: '⋯';
     font-size: 16px;
     line-height: 1;
@@ -2296,14 +2296,14 @@
   /* The menu is 220px of absolutely-positioned list inside a 390px phone: anchor
      it to the right edge so it cannot overflow, and let it use the height it
      needs instead of the desktop 72vh cap. */
-  :root:has(.split-compare, .split-loading) .topbar .basemap-menu {
+  :root:has(.split-compare, .split-loading:not(.split-loading--error)) .topbar .basemap-menu {
     max-height: min(64vh, 460px);
   }
-  :root:has(.split-compare, .split-loading) .topbar .topbar-wordmark {
+  :root:has(.split-compare, .split-loading:not(.split-loading--error)) .topbar .topbar-wordmark {
     flex: 0 1 auto;
     min-width: 0;
   }
-  :root:has(.split-compare, .split-loading) .topbar-brand-mark { flex-shrink: 0; }
+  :root:has(.split-compare, .split-loading:not(.split-loading--error)) .topbar-brand-mark { flex-shrink: 0; }
 }
 
 /* Tablet (768–1024) — hide Cmd+K to save horizontal space for tabs */

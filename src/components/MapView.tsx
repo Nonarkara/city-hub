@@ -465,7 +465,7 @@ export const MapView = memo(function MapView({ city, basemap, activeDate, globeV
     return keepCity3D(map, city.threeD ? city : null, buildings)
   }, [city, buildings])
 
-  useEffect(() => (mapRef.current ? wireBuildingPopup(mapRef.current) : undefined), [city])
+  useEffect(() => (mapRef.current ? wireBuildingPopup(mapRef.current) : undefined), [city, buildings])
 
   return <div ref={containerRef} className="map-container" />
 })

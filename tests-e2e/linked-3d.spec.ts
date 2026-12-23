@@ -256,3 +256,9 @@ test('the Bangkok layer list really turns the 3D buildings off and on', async ({
   await page.waitForTimeout(800)
   expect(await found()).toBe(true)
 })
+
+test('the web fonts are used once Google does answer', async ({ page }) => {
+  await page.route(/fonts\.googleapis\.com/, (route) => route.fulfill({ contentType: 'text/css', body: '/* */' }))
+  await page.goto('/?city=kranj', { waitUntil: 'commit' })
+  await expect(page.locator('#webfonts')).toHaveJSProperty('media', 'all')
+})

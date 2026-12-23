@@ -41,6 +41,8 @@ test('comparison is the primary view and never blanks the application', async ({
   const notes = page.locator('.split-notes-btn')
   if (await notes.getAttribute('aria-pressed') !== 'true') await notes.click()
 
+  // The rail slides in; measured mid-slide it reads up to 12px too far right.
+  await page.locator('.split-notes').evaluate((el) => Promise.all(el.getAnimations().map((x) => x.finished)))
   const relationship = await page.locator('.split-analysis-bar').boundingBox()
   expect(relationship).not.toBeNull()
   expect(relationship!.x).toBeGreaterThanOrEqual(0)
