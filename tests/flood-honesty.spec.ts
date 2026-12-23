@@ -70,3 +70,17 @@ test('silent citizen reports leave the brief incomplete', () => {
   expect(brief.status).toBe('INCOMPLETE')
   expect(brief.gaps.map((g) => g.headline)).toContain('GAP: No citizen flood reports')
 })
+
+test('one mapped flood zone is a flood, whatever the news says', () => {
+  for (const newsTone of [-8, -2, 0, 2]) for (const citizenFloodReports of [0, 3, null]) {
+    const [flood] = generateRealityChecks({ pm25: null, aqi: null, congestionAvg: null, heatIndex: null, activeComplaints: null, floodCount: 1, citizenFloodReports, newsTone, newsCount: 2, headlines: [] })
+    expect(flood.verdict).toBe(newsTone > 0 ? 'UNDERSTATED' : 'CONFIRMED')
+    expect(flood.explanation).toMatch(/^1 flood zone/)
+  }
+})
+
+test('residents reporting floods are enough to change the status', () => {
+  const ticket = { description: 'น้ำท่วม', problem_type_fondue: [], coords: [100.5, 13.7] } as never
+  const brief = (n: number) => generateMorningBrief(null, calm.weather, 0, calm.aqi, null, Array(n).fill(ticket), null).status
+  expect([brief(0), brief(1), brief(5), brief(12)]).toEqual(['NORMAL', 'ADVISORY', 'ELEVATED', 'CRITICAL'])
+})

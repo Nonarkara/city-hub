@@ -128,6 +128,11 @@ export function computeVitals(
 
 // ── Alerts ────────────────────────────────────────────────────────────────────
 
+/** How serious a number of citizen flood reports is, among the latest 50. */
+export function citizenFloodRisk(reports: number): RiskLevel {
+  return reports >= 10 ? 'critical' : reports >= 5 ? 'high' : reports > 0 ? 'moderate' : 'good'
+}
+
 export function computeAlerts(
   pm25: Pm25Live | null,
   weather: BangkokWeather | null,
@@ -180,7 +185,7 @@ export function computeAlerts(
   if (traffyFloods > 0) {
     alerts.push({
       id: 'traffy-flood',
-      level: traffyFloods >= 10 ? 'critical' : traffyFloods >= 5 ? 'high' : 'moderate',
+      level: citizenFloodRisk(traffyFloods),
       headline: `CITIZEN FLOOD REPORTS — ${traffyFloods} TICKET${traffyFloods > 1 ? 'S' : ''}`,
       detail: 'Among the latest 50 reports to Traffy Fondue. Cross-reference with GISTDA flood polygons and verify drainage pump status.',
       action: 'VERIFY DRAINAGE',

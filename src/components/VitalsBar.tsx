@@ -77,10 +77,10 @@ function BangkokVitals() {
         fetchAllASEAN().catch((): ASEANCityAQI[] => []),
       ])
       if (cancelled) return
-      if (p) setPm25(p)
-      if (w) setWeather(w)
+      setPm25(p)   // nulls included: see AlertPanel
+      setWeather(w)
       setFloodCount(f ? f.features.length : null)
-      if (a) setAqi(a)
+      setAqi(a)
       if (t) setTraffy(t)
 
       // PCD Air4Thai — official Thai government station average
@@ -240,7 +240,7 @@ function LiteVitals({ city }: { city: CityConfig }) {
         fetchWeather(lng, lat, city.timezone).catch((): null => null),
       ])
       if (cancelled) return
-      if (a) setAqi(a)
+      setAqi(a)
       if (w) setWeather(w)
     }
     load()

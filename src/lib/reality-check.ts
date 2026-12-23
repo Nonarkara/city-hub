@@ -115,7 +115,10 @@ export function realityCheckFlood(
   const level = floodCount >= 5 ? 'critical' : floodCount >= 2 ? 'high' : floodCount > 0 ? 'moderate' : 'good'
   // An empty satellite layer cannot overrule anyone: it does not see street
   // flooding. With residents or the news saying otherwise, it is unclear.
-  const verdict = floodCount === 0 && (citizenReports !== 0 || newsTone < -3) ? 'UNCLEAR' : computeVerdict(level, newsTone)
+  // And one mapped zone is a flood, whatever the tone of the news.
+  const verdict = floodCount > 0
+    ? (newsTone > 0 ? 'UNDERSTATED' : 'CONFIRMED')
+    : citizenReports !== 0 || newsTone < -3 ? 'UNCLEAR' : 'CALM'
   return {
     topic: 'Flooding',
     narrative: { storyCount: newsCount, tone: newsTone, headlines: headlines.slice(0, 3) },
@@ -126,8 +129,6 @@ export function realityCheckFlood(
       ? `${floodCount} flood zones and ${citizenReports ?? 'no reading of'} citizen reports confirm the narrative.`
       : verdict === 'UNDERSTATED'
       ? `${floodCount} flood zones + ${citizenReports ?? 'no reading of'} citizen reports but media is quiet. Residents may be unaware.`
-      : verdict === 'OVERSTATED'
-      ? `Media alarm but only ${floodCount} flood zones reported by sensors.`
       : verdict === 'UNCLEAR'
       ? `The satellite map shows no flood zones today, but it misses street flooding. ${citizenReports == null ? 'Citizen reports are not answering.' : `${citizenReports} of the latest 50 citizen reports mention flooding.`}`
       : `The satellite map shows no flood zones today. Street flooding can be missed.`,

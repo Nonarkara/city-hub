@@ -199,7 +199,7 @@ function AnomalyBar({ anomalies }: { anomalies: Anomaly[] }) {
 }
 
 function AlertCard({ alert, onAction }: { alert: CityAlert; onAction: (a: CityAlert) => void }) {
-  const hasAction = alert.action !== 'NO ACTION REQUIRED' && alert.action !== 'MONITOR'
+  const hasAction = !!alert.draft && alert.action !== 'NO ACTION REQUIRED' && alert.action !== 'MONITOR' // a button only where it does something
   const [explain, setExplain] = useState<NarrateResult | null>(null)
   const [loading, setLoading] = useState(false)
 
@@ -556,10 +556,12 @@ export function AlertPanel() {
         bangkokTMDForecast().catch((): null => null),
       ])
       if (cancelled) return
-      if (p) setPm25(p)
-      if (w) setWeather(w)
+      // Straight through, nulls included: the cache already bridges a short
+      // failure, and past that an old reading must not stay up as current.
+      setPm25(p)
+      setWeather(w)
       setFloodCount(f ? f.features.length : null)
-      if (a) setAqi(a)
+      setAqi(a)
       if (fc) setForecast(fc)
       if (rank) setPm25Rank(rank)
       if (tm) setTmd(tm)

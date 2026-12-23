@@ -16,7 +16,7 @@ import type { BangkokWeather } from '../data/openmeteo'
 import type { BangkokAQI } from '../data/openmeteo-aq'
 import type { TraffyStats, TraffyTicket } from '../data/traffy'
 import type { GdeltNewsResult } from '../data/gdelt'
-import { pm25ToRisk, aqiToRisk, heatToRisk, floodToRisk, civicToRisk, RISK_COLOR, type RiskLevel } from './risk'
+import { pm25ToRisk, aqiToRisk, heatToRisk, floodToRisk, civicToRisk, RISK_COLOR, type RiskLevel, citizenFloodRisk } from './risk'
 
 // ── Morning Brief ─────────────────────────────────────────────────────────────
 
@@ -211,7 +211,7 @@ export function generateMorningBrief(
   }
 
   // ── Overall status ───────────────────────────────────────────────────────
-  const worstRisk = computeWorstRisk(airLevel, floodCount > 0 ? floodToRisk(floodCount) : 'good', weather ? heatToRisk(weather.feelsLike) : 'good', traffy ? civicToRisk(traffy.active) : 'good')
+  const worstRisk = computeWorstRisk(airLevel, floodCount > 0 ? floodToRisk(floodCount) : 'good', citizenFloodRisk(traffyFloodCount), weather ? heatToRisk(weather.feelsLike) : 'good', traffy ? civicToRisk(traffy.active) : 'good')
   const blind = floodsMapped == null || citizenFloods == null || !weather || (!aqi && !pm25)
   const status = worstRisk === 'critical' ? 'CRITICAL' : worstRisk === 'high' ? 'ELEVATED' : worstRisk === 'moderate' ? 'ADVISORY' : blind ? 'INCOMPLETE' : 'NORMAL'
   const statusColor = status === 'INCOMPLETE' ? '#9e9e9e' : RISK_COLOR[worstRisk]
