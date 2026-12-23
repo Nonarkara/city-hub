@@ -24,10 +24,10 @@ import { fetchWeather, type CityWeather } from '../data/openmeteo'
 import { cacheTimestamp } from '../lib/cached-fetch'
 import { CityTwinWorkbench } from './CityTwinWorkbench'
 import { CityFormPanel } from './CityFormPanel'
-import { CITY_ELEMENTS, fetchCityImage, studyBounds, type CityElement, type CityImage } from '../data/city-image'
+import { CITY_ELEMENTS, fetchCityImage, type CityElement, type CityImage } from '../data/city-image'
 import { freshnessLabel } from '../lib/freshness'
 import { coverageLine, keepCity3D, wireBuildingPopup } from '../lib/city-3d'
-import { finestScale, linkView, zoomForScale, type CameraView } from '../lib/linked-camera'
+import { finestScale, fromGround, metresPerPixel, toGround, WIDEST_MPP, zoomForScale, type CameraView, type GroundView } from '../lib/linked-camera'
 import { pearson } from '../lib/stats'
 import { populationDensityPerKm2 } from '../lib/city-facts'
 import {
@@ -40,6 +40,13 @@ const MAX_BACK  = 30
 const OURS = { ours: true }
 /** NASA lenses have 250 m pixels or coarser; closer in than this they are one flat colour. */
 const COARSE_LENS_MPP = 60
+/** Side of the study window in data/city-image.ts (studyBounds). */
+const STUDY_WINDOW_M = 4000
+/** Metres per pixel that fit the study window in this map with a margin. */
+const studyScale = (map: MapLibreMap) => {
+  const { clientWidth, clientHeight } = map.getContainer()
+  return STUDY_WINDOW_M / Math.max(1, Math.min(clientWidth, clientHeight) - 56)
+}
 // MAX_PANES = 8 (enforced via panel-count button presets: 2 / 4 / 6 / 8)
 const MIN_PANES = 2
 
@@ -82,7 +89,11 @@ function applyTraffic(map: MapLibreMap, on: boolean) {
   }
 }
 
+/** Panes keep an id of their own, so closing one leaves the others' maps alone. */
+let lastPaneId = 0
+
 interface PaneState {
+  id:      number
   cityId:  string
   basemap: BasemapId
   date:    string
@@ -287,7 +298,7 @@ const feedEnvelope = (fetchedAt: number | null | undefined, ttlMs: number): stri
 // ─────────────────────────────────────────────────────────────────────────────
 function CompareMapPane({
   state, onChange, onRemove, onExplore, cities, tokenAvailable, index, canRemove, trafficOn, live, liveLoading, cityElement, isPrimary,
-  view3d, homeView, onMap,
+  view3d, viewFor, onHome, onMap,
 }: {
   state:          PaneState
   onChange:       (next: PaneState) => void
@@ -303,10 +314,13 @@ function CompareMapPane({
   cityElement:    CityElement | null
   isPrimary:      boolean
   view3d:         boolean
-  /** Where the camera belongs when a pane shows `city` afresh. With a pane
-   *  index, it follows whatever the other panes are already looking at. */
-  homeView:       (city: CityConfig, index?: number) => CameraView
-  onMap:          (index: number, map: MapLibreMap | null) => void
+  /** The camera for `city` now: the shared view when linked, else its own
+   *  centre, at `mpp` or its usual scale. */
+  viewFor:        (city: CityConfig, mpp?: number) => CameraView
+  /** Send this pane (every pane, when linked) back to its centre at `mpp`, or
+   *  at the usual scale when no figure is given. */
+  onHome:         (id: number, mpp?: number) => void
+  onMap:          (id: number, map: MapLibreMap | null) => void
 }) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef       = useRef<MapLibreMap | null>(null)
@@ -329,6 +343,7 @@ function CompareMapPane({
   const [captionOpen, setCaptionOpen] = useState(true)
 
   const city = cities.find((c) => c.id === state.cityId) ?? cities[0]
+  const temporal = isTemporalBasemap(state.basemap)
   const imageFeatures = image?.collection.features.filter((feature) => feature.properties?.kind === cityElement) ?? []
 
   useEffect(() => {
@@ -337,8 +352,8 @@ function CompareMapPane({
     const map = new MapLibreMap({
       container: containerRef.current,
       style: def.style,
-      ...homeView(city, index),
-      minZoom: 3,
+      ...viewFor(city),
+      minZoom: zoomForScale(city.center[1], WIDEST_MPP),
       renderWorldCopies: false,
       attributionControl: { compact: true },
     })
@@ -351,14 +366,14 @@ function CompareMapPane({
       credits?.removeAttribute('open')
     }, 6000)
     const unwire = wireBuildingPopup(map)
-    onMap(index, map)
+    onMap(state.id, map)
     // Re-apply the traffic overlay after every basemap/lens swap (setStyle wipes
     // added layers). 'styledata' fires when the new style settles; applyTraffic
     // self-guards on isStyleLoaded() and is idempotent, so repeat calls are safe.
     map.on('styledata', () => applyTraffic(map, trafficOnRef.current))
     const ro = new ResizeObserver(() => map.resize())
     ro.observe(containerRef.current)
-    return () => { clearTimeout(foldCredits); ro.disconnect(); unwire(); onMap(index, null); map.remove(); mapRef.current = null }
+    return () => { clearTimeout(foldCredits); ro.disconnect(); unwire(); onMap(state.id, null); map.remove(); mapRef.current = null }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -511,16 +526,16 @@ function CompareMapPane({
       // empty void while the caption claimed "the satellite view underneath is
       // unaffected". The proxies still need somewhere to sit, and the basemap
       // is real, labelled context rather than a claim about the city image.
+      // Frame the 4 km study window on entering; after that the view is the
+      // reader's, across lenses and city changes alike.
+      if (!wasCityElement.current) onHome(state.id, studyScale(map))
       wasCityElement.current = true
-      const [w, s, e, n] = studyBounds(city)
-      map.fitBounds([[w, s], [e, n]], { padding: 28, duration: 0 }, OURS)
       return
     }
     const leavingStudyWindow = wasCityElement.current
     wasCityElement.current = false
     const bmChanged = curBasemap.current !== state.basemap
     const dtChanged = curDate.current !== state.date
-    const temporal  = isTemporalBasemap(state.basemap)
     // Reload the basemap only when it actually changed. Leaving a study window
     // is just a camera move — the style never left.
     if (bmChanged || (temporal && dtChanged)) {
@@ -530,10 +545,7 @@ function CompareMapPane({
     }
     // Changing the lens keeps the reader where they are, unless it moves between
     // street imagery and a coarse NASA lens, which are legible at different scales.
-    if (leavingStudyWindow || temporal !== coarse.current) {
-      const home = homeView(city)
-      map.jumpTo(temporal ? { ...home, zoom: zoomForScale(city.center[1], COARSE_LENS_MPP) } : home, OURS)
-    }
+    if (leavingStudyWindow || temporal !== coarse.current) onHome(state.id, temporal ? COARSE_LENS_MPP : undefined)
     coarse.current = temporal
   }, [state.basemap, state.date, cityElement, city.id])
 
@@ -541,8 +553,10 @@ function CompareMapPane({
     const map = mapRef.current
     if (!map || curCity.current === state.cityId) return
     curCity.current = state.cityId
-    if (cityElement) return
-    map.flyTo({ ...homeView(city, index), duration: 1100, essential: true }, OURS)
+    map.setMinZoom(zoomForScale(city.center[1], WIDEST_MPP))
+    // A cut, not a flight. A pane in mid-air has no place the others can share,
+    // and flying loads a trail of tiles nobody asked to see.
+    map.jumpTo(viewFor(city, cityElement ? studyScale(map) : temporal ? COARSE_LENS_MPP : undefined), OURS)
   }, [state.cityId, city.center, city.zoom])
 
   // The same 3D scene the single-city view uses.
@@ -551,8 +565,6 @@ function CompareMapPane({
     if (!map) return
     return keepCity3D(map, view3d ? city : null)
   }, [view3d, city])
-
-  const temporal = isTemporalBasemap(state.basemap)
 
   return (
     <div className="split-pane">
@@ -763,7 +775,7 @@ export function SplitCompare() {
             ?? cities.find((city) => city.id !== activeCity.id)
             ?? activeCity,
         ]
-    return seeded.map((city) => ({ cityId: city.id, basemap: 'esri-imagery', date: today }))
+    return seeded.map((city) => ({ id: ++lastPaneId, cityId: city.id, basemap: 'esri-imagery', date: today }))
   })
 
   const previousActiveCityId = useRef(activeCity.id)
@@ -837,51 +849,66 @@ export function SplitCompare() {
   const [linked, setLinked] = useState(true)
   const [view3d, setView3d] = useState(false)
   const maps = useRef(new globalThis.Map<number, MapLibreMap>())
-  const paneCities = panes.map((pane) => cities.find((city) => city.id === pane.cityId) ?? cities[0])
-  const live3 = useRef({ linked, view3d, paneCities })
-  live3.current = { linked, view3d, paneCities }
+  /** The one view every linked pane is worked out from. */
+  const shared = useRef<GroundView | null>(null)
+  const cityOf = new globalThis.Map(panes.map((pane) => [pane.id, cities.find((city) => city.id === pane.cityId) ?? cities[0]]))
+  const now = useRef({ linked, view3d, cityOf })
+  now.current = { linked, view3d, cityOf }
 
-  const viewOf = (map: MapLibreMap): CameraView => {
-    const c = map.getCenter()
-    return { center: [c.lng, c.lat], zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() }
-  }
+  const angle = () => (now.current.view3d ? { bearing: 20, pitch: 60 } : { bearing: 0, pitch: 0 })
+  const homeOf = (city: CityConfig, mpp?: number): GroundView => ({
+    east: 0, north: 0, ...angle(),
+    mpp: mpp ?? (now.current.linked ? finestScale([...now.current.cityOf.values()]) : metresPerPixel(city.center[1], city.zoom)),
+  })
 
-  /** Bring every other pane to the ground that pane `from` is looking at. */
-  const follow = useCallback((from: number) => {
-    const lead = maps.current.get(from)
-    const { paneCities: at } = live3.current
-    if (!lead || !at[from]) return
-    const view = viewOf(lead)
-    maps.current.forEach((map, i) => {
-      if (i !== from && at[i]) map.jumpTo(linkView(view, at[from].center, at[i].center), OURS)
+  /** Put every linked pane where the shared view says, except the one leading. */
+  const spread = useCallback((except?: number) => {
+    maps.current.forEach((map, id) => {
+      const city = now.current.cityOf.get(id)
+      if (id !== except && city && shared.current) map.jumpTo(fromGround(shared.current, city.center), OURS)
     })
   }, [])
 
-  const homeView = useCallback((city: CityConfig, index?: number): CameraView => {
-    const { linked: on, view3d: tilt, paneCities: at } = live3.current
-    const other = index == null ? undefined : [...maps.current.keys()].find((i) => i !== index && at[i])
-    if (on && other != null) return linkView(viewOf(maps.current.get(other)!), at[other].center, city.center)
-    return {
-      center: city.center,
-      zoom: on ? zoomForScale(city.center[1], finestScale(at)) : city.zoom,
-      bearing: tilt ? 20 : 0,
-      pitch: tilt ? 60 : 0,
-    }
+  /** Take the shared view from the pane the reader is moving. */
+  const follow = useCallback((id: number) => {
+    const map = maps.current.get(id)
+    const city = now.current.cityOf.get(id)
+    if (!map || !city) return
+    const { lng, lat } = map.getCenter()
+    shared.current = toGround({ center: [lng, lat], zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() }, city.center)
+    spread(id)
+  }, [spread])
+
+  const viewFor = useCallback((city: CityConfig, mpp?: number): CameraView => {
+    if (!now.current.linked) return fromGround(homeOf(city, mpp), city.center)
+    shared.current ??= homeOf(city)
+    return fromGround(shared.current, city.center)
   }, [])
 
-  const onMap = useCallback((index: number, map: MapLibreMap | null) => {
-    if (!map) { maps.current.delete(index); return }
-    maps.current.set(index, map)
-    // Any move we did not make ourselves is the reader's, and leads. Testing for
-    // `originalEvent` instead missed most of a wheel zoom, whose easing frames
-    // carry none.
-    map.on('move', (e) => { if (live3.current.linked && !(e as { ours?: true }).ours) follow(index) })
+  const onHome = useCallback((id: number, mpp?: number) => {
+    const city = now.current.cityOf.get(id)
+    if (!city) return
+    const home = homeOf(city, mpp)
+    if (now.current.linked) { shared.current = home; spread() }
+    else maps.current.get(id)?.jumpTo(fromGround(home, city.center), OURS)
+  }, [spread])
+
+  const onMap = useCallback((id: number, map: MapLibreMap | null) => {
+    if (!map) { maps.current.delete(id); return }
+    maps.current.set(id, map)
+    // Any move we did not make ourselves is the reader's, and leads. `moveend`
+    // too: with terrain on, the map settles its height after the last `move`.
+    const lead = (e: object) => { if (now.current.linked && !(e as { ours?: true }).ours) follow(id) }
+    map.on('move', lead)
+    map.on('moveend', lead)
   }, [follow])
 
   const toggle3d = () => {
     const next = !view3d
     setView3d(next)
-    maps.current.forEach((map) => map.easeTo({ pitch: next ? 60 : 0, bearing: next ? 20 : 0, duration: 500 }, OURS))
+    const tilt = next ? { bearing: 20, pitch: 60 } : { bearing: 0, pitch: 0 }
+    if (shared.current) shared.current = { ...shared.current, ...tilt }
+    maps.current.forEach((map) => map.easeTo({ ...tilt, duration: 500 }, OURS))
   }
 
   const correlationPoints = useMemo(() => {
@@ -968,7 +995,7 @@ export function SplitCompare() {
         <div className="view-modes" role="group" aria-label="View">
           <button type="button" className="city-image-mode" aria-pressed={linked} title="Every map covers the same distance on the ground, and they move together" onClick={() => {
             setLinked(!linked)
-            if (!linked) follow(0)
+            if (!linked) follow(panes[0].id)
           }}>Same scale</button>
           <button type="button" className="city-image-mode" aria-pressed={view3d} title="Terrain, and the buildings whose height someone recorded" onClick={toggle3d}>3D</button>
         </div>
@@ -987,7 +1014,7 @@ export function SplitCompare() {
       <div className={gridClass}>
         {panes.map((pane, i) => (
           <CompareMapPane
-            key={i}
+            key={pane.id}
             state={pane}
             onChange={(next) => updatePane(i, next)}
             onRemove={() => removePane(i)}
@@ -1002,7 +1029,8 @@ export function SplitCompare() {
             cityElement={cityElement}
             isPrimary={i === 0}
             view3d={view3d}
-            homeView={homeView}
+            viewFor={viewFor}
+            onHome={onHome}
             onMap={onMap}
           />
         ))}
@@ -1071,7 +1099,7 @@ export function SplitCompare() {
                       const nextCity = cities.find((city) => !usedCityIds.has(city.id)) ?? cities[next.length % cities.length]
                       const lens = syncLens ? next[0].basemap : DEFAULT_LENSES[next.length % DEFAULT_LENSES.length]
                       const date = syncLens ? next[0].date : today
-                      next = [...next, { cityId: nextCity.id, basemap: lens, date }]
+                      next = [...next, { id: ++lastPaneId, cityId: nextCity.id, basemap: lens, date }]
                     }
                     return next
                   })

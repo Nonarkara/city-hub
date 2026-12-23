@@ -47,7 +47,7 @@ export function describeHeight(props: { h?: number; src?: HeightSource }): { val
   const value = `${Math.round(props.h)} m`
   switch (props.src) {
     case 'height': return { value, source: 'Height recorded in OpenStreetMap.' }
-    case 'floors': return { value: `about ${value}`, source: `${Math.round(props.h / METRES_PER_FLOOR)} floors in OpenStreetMap, at ${METRES_PER_FLOOR} m each.` }
+    case 'floors': return { value: `about ${value}`, source: `${+(props.h / METRES_PER_FLOOR).toFixed(1)} floors in OpenStreetMap, at ${METRES_PER_FLOOR} m each.` }
     // Checked in December 2026 against 2,512 Bangkok buildings with a recorded
     // height or floor count: out by about 3 m below 13 m tall and 13 to 15 m
     // between 50 and 100 m. It cannot see past 99 m, so towers read low.
@@ -85,16 +85,15 @@ export function applyCity3D(map: MapLibreMap, city: CityConfig | null): boolean 
       'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.5, 'fog-ground-blend': 0.6,
     })
 
-    if (!city.buildings3dUrl) {
-      for (const id of [SOLID, FLAT]) if (map.getLayer(id)) map.removeLayer(id)
-      if (map.getSource(BUILDINGS)) map.removeSource(BUILDINGS)
-      return true
-    }
+    // Another city's buildings go entirely, credits included: setData would
+    // keep the first city's attribution line.
     const existing = map.getSource(BUILDINGS) as GeoJSONSource | undefined
-    // Moving between two 3D cities must swap the buildings, not keep the first
-    // city's. setData with the same URL would refetch, so compare first.
-    if (existing && existing.serialize().data !== city.buildings3dUrl) existing.setData(city.buildings3dUrl)
-    if (!existing) {
+    if (existing && existing.serialize().data !== city.buildings3dUrl) {
+      for (const id of [SOLID, FLAT]) if (map.getLayer(id)) map.removeLayer(id)
+      map.removeSource(BUILDINGS)
+    }
+    if (!city.buildings3dUrl) return true
+    if (!map.getSource(BUILDINGS)) {
       map.addSource(BUILDINGS, {
         type: 'geojson',
         data: city.buildings3dUrl,
@@ -142,7 +141,7 @@ export function keepCity3D(map: MapLibreMap, city: CityConfig | null): () => voi
 
 /** Click a building, learn its height and who says so. */
 export function wireBuildingPopup(map: MapLibreMap): () => void {
-  const popup = new Popup({ closeButton: true, className: 'city-popup', maxWidth: '260px' })
+  let popup: Popup | null = null
   const onClick = (e: MapLayerMouseEvent) => {
     const props = e.features?.[0]?.properties as { h?: number; src?: HeightSource; name?: string; id?: number } | undefined
     if (!props) return
@@ -160,17 +159,19 @@ export function wireBuildingPopup(map: MapLibreMap): () => void {
       a.target = '_blank'
       a.rel = 'noreferrer'
     }
-    popup.setLngLat(e.lngLat).setDOMContent(root).addTo(map)
+    // A new popup each time. Re-adding an open one lets its own close-on-click
+    // handler, already queued for this same click, shut it again.
+    popup?.remove()
+    popup = new Popup({ closeButton: true, className: 'city-popup', maxWidth: '260px' }).setLngLat(e.lngLat).setDOMContent(root).addTo(map)
   }
   const point = () => { map.getCanvas().style.cursor = 'pointer' }
   const unpoint = () => { map.getCanvas().style.cursor = '' }
-  for (const id of [SOLID, FLAT]) {
-    map.on('click', id, onClick); map.on('mouseenter', id, point); map.on('mouseleave', id, unpoint)
-  }
+  // One handler over both layers, so features[0] is the building in front. Two
+  // handlers let a flat outline behind a tower overwrite the tower's height.
+  const layers = [SOLID, FLAT]
+  map.on('click', layers, onClick); map.on('mouseenter', layers, point); map.on('mouseleave', layers, unpoint)
   return () => {
-    popup.remove()
-    for (const id of [SOLID, FLAT]) {
-      map.off('click', id, onClick); map.off('mouseenter', id, point); map.off('mouseleave', id, unpoint)
-    }
+    popup?.remove()
+    map.off('click', layers, onClick); map.off('mouseenter', layers, point); map.off('mouseleave', layers, unpoint)
   }
 }

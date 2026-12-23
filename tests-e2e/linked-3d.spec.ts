@@ -24,8 +24,8 @@ const bars = (page: Page) => page.locator('.maplibregl-ctrl-scale').evaluateAll(
 
 const expectSameScale = async (page: Page) => {
   await expect.poll(async () => {
-    const [a, b] = await bars(page)
-    return !!a?.label && a.label === b?.label && Math.abs(a.width - b.width) <= 1
+    const all = await bars(page)
+    return all.length > 1 && !!all[0].label && all.every((b) => b.label === all[0].label && Math.abs(b.width - all[0].width) <= 1)
   }).toBe(true)
 }
 
@@ -79,7 +79,18 @@ test('3D says how much it knows, and a click names the source', async ({ page },
     await page.mouse.click(box.x + box.width * (0.3 + 0.08 * (i % 6)), box.y + box.height * (0.45 + 0.07 * Math.floor(i / 6)))
   }
   await expect(popup).toContainText(/OpenStreetMap|Google Open Buildings/)
-  await expect(popup.locator('strong')).toHaveText(/m$|^Height unknown$/)
+  await expect(popup.locator('strong')).toHaveText(/m$|^80 m or more$|^Height unknown$/)
+
+  // And the next click answers too. The open popup used to swallow every
+  // second one.
+  let answered = 0
+  for (let i = 0; i < 12; i++) {
+    await popup.evaluateAll((els) => els.forEach((el) => el.setAttribute('data-old', '')))
+    await page.mouse.click(box.x + box.width * (0.3 + 0.08 * (i % 6)), box.y + box.height * (0.5 + 0.1 * Math.floor(i / 6)))
+    const now = await page.locator('.popup-building').evaluateAll((els) => els.map((el) => el.hasAttribute('data-old')))
+    if (now.length) { expect(now).toEqual([false]); answered++ }
+  }
+  expect(answered).toBeGreaterThan(1)
 })
 
 test('changing city while tiles are still loading keeps 3D and brings its own buildings', async ({ page }) => {
@@ -91,4 +102,32 @@ test('changing city while tiles are still loading keeps 3D and brings its own bu
   await page.locator('.split-pane').first().getByLabel('City', { exact: true }).selectOption('ljubljana')
   await expect.poll(() => asked).toContain('/geo/ljubljana-buildings.geojson')
   await expectSameScale(page)
+})
+
+test('closing the first of four maps leaves the rest where they were, at one scale', async ({ page }) => {
+  test.skip(test.info().project.name.includes('mobile'), 'same code path; four stacked maps only slow the phone run')
+  await open(page)
+  await page.getByRole('button', { name: '4×' }).click()
+  await expect(page.locator('.split-pane')).toHaveCount(4)
+  await expectSameScale(page)
+  const before = await bars(page)
+  const names = await page.locator('.split-pane-city').allTextContents()
+  await page.getByRole('button', { name: 'Remove pane 1' }).click({ force: true })
+  await expect(page.locator('.split-pane')).toHaveCount(3)
+  expect(await page.locator('.split-pane-city').allTextContents()).toEqual(names.slice(1))
+  await expectSameScale(page)
+  expect((await bars(page))[0]).toEqual(before[1])
+})
+
+test('a coarse NASA lens pulls every map back together, and returns', async ({ page }) => {
+  await open(page)
+  await page.getByRole('button', { name: 'SYNC LENS' }).click() // off: only one lens changes
+  await expectSameScale(page)
+  const street = await bars(page)
+  const lens = page.getByRole('combobox', { name: 'Satellite lens' }).first()
+  await lens.selectOption('nasa-ndvi')
+  await expect.poll(async () => (await bars(page))[0].label).toMatch(/km$/)
+  await expectSameScale(page)
+  await lens.selectOption('esri-imagery')
+  await expect.poll(async () => bars(page)).toEqual(street)
 })

@@ -177,6 +177,8 @@ def main() -> int:
 
     west, south, east, north = (float(p) for p in args.bbox.split(","))
     payload = json.loads(Path(args.osm).read_text()) if args.osm else fetch_overpass(west, south, east, north)
+    if payload.get("remark"):
+        raise SystemExit(f"Overpass answered in part, not baking it: {payload['remark']}")
     if args.footprints:
         tags = {e["id"]: e.get("tags") or {} for e in payload["elements"] if e["type"] == "way"}
         features = []

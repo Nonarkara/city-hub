@@ -23,16 +23,37 @@ export function zoomForScale(lat: number, mpp: number): number {
   return Math.log2((40_075_016.686 * cos(lat)) / (512 * mpp))
 }
 
-/** The view of `to`'s city that matches `view` of `from`'s city. */
-export function linkView(view: CameraView, from: LngLat, to: LngLat): CameraView {
-  const north = view.center[1] - from[1]
-  const east = (view.center[0] - from[0]) * cos(view.center[1])
-  const lat = to[1] + north
+/** What the reader is looking at, free of any one city: metres from the city's
+ *  centre, metres per pixel, and the angle. Linked panes share exactly one of
+ *  these and each works its own camera out from it. Copying cameras from pane to
+ *  pane instead meant that whoever was mid-move, or had just changed city,
+ *  passed on a wrong place. */
+export interface GroundView { east: number; north: number; mpp: number; bearing: number; pitch: number }
+
+const M_PER_DEG = 111_320
+/** The widest scale any linked pane may show: zoom 3 at the equator. Set as each
+ *  pane's own floor, so no city stops zooming out before the others. */
+export const WIDEST_MPP = metresPerPixel(0, 3)
+
+export function toGround(view: CameraView, anchor: LngLat): GroundView {
+  const [lng, lat] = view.center
   return {
-    center: [to[0] + east / cos(lat), lat],
-    zoom: zoomForScale(lat, metresPerPixel(view.center[1], view.zoom)),
+    east: (lng - anchor[0]) * M_PER_DEG * cos(lat),
+    north: (lat - anchor[1]) * M_PER_DEG,
+    mpp: metresPerPixel(lat, view.zoom),
     bearing: view.bearing,
     pitch: view.pitch,
+  }
+}
+
+export function fromGround(g: GroundView, anchor: LngLat): CameraView {
+  // Mercator has no poles: a long pan north in Bangkok would put Tallinn past 90°.
+  const lat = Math.max(-80, Math.min(80, anchor[1] + g.north / M_PER_DEG))
+  return {
+    center: [anchor[0] + g.east / (M_PER_DEG * cos(lat)), lat],
+    zoom: zoomForScale(lat, g.mpp),
+    bearing: g.bearing,
+    pitch: g.pitch,
   }
 }
 

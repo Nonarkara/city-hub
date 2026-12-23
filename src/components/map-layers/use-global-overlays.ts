@@ -46,6 +46,8 @@ const MAG_COLOR: ExpressionSpecification = [
 
 export function useGlobalOverlays(map: MapLibre | null, active: Set<string>) {
   const wiredRef = useRef(false)
+  const activeRef = useRef(active)
+  activeRef.current = active
 
   useEffect(() => {
     if (!map) return
@@ -63,9 +65,12 @@ export function useGlobalOverlays(map: MapLibre | null, active: Set<string>) {
           if (id === 'quakes') await addQuakes(map)
           else if (id === 'radar') await addRadar(map)
           else if (INTEL_RASTER[id]) addIntelRaster(map, id)
-        } else if (!wanted && present) {
+        }
+        // Asked again after the await: a layer switched off while its feed was
+        // loading used to arrive anyway.
+        if (!activeRef.current.has(id) && map.getSource(SOURCE[id])) {
           for (const lid of LAYERS[id]) if (map.getLayer(lid)) map.removeLayer(lid)
-          if (map.getSource(SOURCE[id])) map.removeSource(SOURCE[id])
+          map.removeSource(SOURCE[id])
         }
       }
     }

@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
-import { finestScale, linkView, metresPerPixel, zoomForScale } from '../src/lib/linked-camera'
+import { finestScale, fromGround, metresPerPixel, toGround, WIDEST_MPP, zoomForScale, type CameraView, type LngLat } from '../src/lib/linked-camera'
+
+const linkView = (view: CameraView, from: LngLat, to: LngLat) => fromGround(toGround(view, from), to)
 
 const BKK: [number, number] = [100.5018, 13.7563]
 const KRANJ: [number, number] = [14.3557, 46.2408]
@@ -27,6 +29,19 @@ test('a round trip comes back to the same place', () => {
   expect(back.center[0]).toBeCloseTo(view.center[0], 9)
   expect(back.center[1]).toBeCloseTo(view.center[1], 9)
   expect(back.zoom).toBeCloseTo(view.zoom, 9)
+})
+
+test('no city can be pushed off the map or stop zooming before the others', () => {
+  const TALLINN: [number, number] = [24.75, 59.44]
+  const far = linkView({ center: [100, 60], zoom: 3, bearing: 0, pitch: 0 }, BKK, TALLINN)
+  expect(Math.abs(far.center[1])).toBeLessThanOrEqual(80)
+  // Every pane's own floor is the same ground scale, and never wide enough to
+  // repeat the world (zoom 2).
+  for (const lat of [0, BKK[1], KRANJ[1], TALLINN[1]]) {
+    const floor = zoomForScale(lat, WIDEST_MPP)
+    expect(floor).toBeGreaterThanOrEqual(2)
+    expect(metresPerPixel(lat, floor)).toBeCloseTo(WIDEST_MPP, 6)
+  }
 })
 
 test('the shared scale is the closest-in city, never a wider one', () => {
