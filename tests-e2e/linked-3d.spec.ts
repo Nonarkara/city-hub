@@ -8,12 +8,15 @@ import { expect, test, type Page } from '@playwright/test'
  * The scale bar is read as the witness for scale because it is what the reader
  * sees; two bars with the same label and length mean the same ground.
  */
-const PX = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC', 'base64')
+const PX = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAIAAADTED8xAAACAElEQVR42u3TQQkAAAgEwcslJrB/IN9mcGASLGxqGt6KBBgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGwAAqYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwAAYQAUMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA2AAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAHAtnokLQeFWTEMAAAAASUVORK5CYII=', 'base64')
+/** Terrain at 0 m (Terrarium: red 128). Any old pixel decodes to ground
+ *  kilometres high or deep, and the camera moves off to match it. */
+const SEA_LEVEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAIAAADTED8xAAAB+0lEQVR42u3TQQkAAAjAwEU3un8reHAJBmsK3pIAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwABgADAAGAAMAAYAA4ABwAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgAJMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAyAASTAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAYAAwABgADgAHAAGAAMAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADAAGAAOAAcAAYAAwABgADADHAnGpB4FDLHHvAAAAAElFTkSuQmCC', 'base64')
 
 const open = async (page: Page, { path = '/?city=kranj&lens=esri-imagery', tileDelay = 0 } = {}) => {
   await page.route(/arcgisonline|elevation-tiles-prod|cartocdn|gibs\.earthdata/, async (route) => {
     if (tileDelay) await new Promise((r) => setTimeout(r, tileDelay))
-    await route.fulfill({ contentType: 'image/png', body: PX }).catch(() => {})
+    await route.fulfill({ contentType: 'image/png', body: route.request().url().includes('elevation-tiles') ? SEA_LEVEL : PX }).catch(() => {})
   })
   await page.goto(path, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('.split-pane').first()).toBeVisible()
@@ -69,7 +72,7 @@ test('3D says how much it knows, and a click names the source', async ({ page },
   await open(page)
   await page.getByRole('button', { name: '3D', exact: true }).click()
   const note = page.locator('.split-pane-heights').first()
-  await expect(note).toHaveText(/^[\d,]+ of [\d,]+ buildings have a sourced height\. The rest lie flat\.$/)
+  await expect(note).toHaveText(/^Building heights: [\d,]+ recorded, .*[\d,]+ unknown and drawn flat\. OpenStreetMap, \d+ \w+ \d{4}\.$/)
   await page.waitForTimeout(2500)
   await page.screenshot({ path: testInfo.outputPath('3d.png') })
 
@@ -77,6 +80,7 @@ test('3D says how much it knows, and a click names the source', async ({ page },
   const popup = page.locator('.popup-building')
   for (let i = 0; i < 30 && !(await popup.count()); i++) {
     await page.mouse.click(box.x + box.width * (0.3 + 0.08 * (i % 6)), box.y + box.height * (0.45 + 0.07 * Math.floor(i / 6)))
+    await page.waitForTimeout(400) // slower than a double-click, which zooms
   }
   await expect(popup).toContainText(/OpenStreetMap|Google Open Buildings/)
   await expect(popup.locator('strong')).toHaveText(/m$|^80 m or more$|^Height unknown$/)
@@ -91,6 +95,7 @@ test('3D says how much it knows, and a click names the source', async ({ page },
     if (await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('.maplibregl-popup'), at)) continue
     await popup.evaluateAll((els) => els.forEach((el) => el.setAttribute('data-old', '')))
     await page.mouse.click(at.x, at.y)
+    await page.waitForTimeout(400)
     const now = await page.locator('.popup-building').evaluateAll((els) => els.map((el) => el.hasAttribute('data-old')))
     if (now.length) { expect(now).toEqual([false]); answered++ }
   }
@@ -134,4 +139,32 @@ test('a coarse NASA lens pulls every map back together, and returns', async ({ p
   await expectSameScale(page)
   await lens.selectOption('esri-imagery')
   await expect.poll(async () => bars(page)).toEqual(street)
+})
+
+test('changing city from fully zoomed out keeps one scale', async ({ page }) => {
+  test.skip(test.info().project.name.includes('mobile'), 'needs a wheel')
+  await open(page)
+  const box = (await page.locator('.split-pane-map').first().boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  for (let i = 0; i < 14; i++) { await page.mouse.wheel(0, 1200); await page.waitForTimeout(120) }
+  await expectSameScale(page)
+  // Singapore's own limit is tighter than Kranj's: applying it used to clamp the
+  // map, and the clamp was taken for the reader moving it.
+  await page.locator('.split-pane').first().getByLabel('City', { exact: true }).selectOption('singapore')
+  await expect(page.locator('.split-pane-city').first()).toHaveText('Singapore')
+  await page.waitForTimeout(400)
+  await expectSameScale(page)
+})
+
+test('City image adds one row on a phone, not two', async ({ page }) => {
+  test.skip(!test.info().project.name.includes('mobile'), 'phone layout')
+  await open(page)
+  await page.getByRole('button', { name: 'City image', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Districts', exact: true })).toBeVisible()
+  expect(await page.locator('.city-image-nav').evaluate((el) => el.getBoundingClientRect().height)).toBeLessThanOrEqual(84)
+  // The caption card must not sit on the scale bar.
+  const [card, bar] = await page.evaluate(() => ['.city-image-caption', '.maplibregl-ctrl-scale'].map((q) => {
+    const r = document.querySelector(q)!.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }
+  }))
+  expect(card.bottom).toBeLessThanOrEqual(bar.top)
 })

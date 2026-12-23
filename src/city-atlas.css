@@ -65,8 +65,9 @@
 .split-pane-city { grid-column: 1 / -1; padding: 0 6px 1px; font: 600 15px/1.2 var(--font-display); }
 
 /* What the 3D view does and does not know, one line on the map it describes */
-.split-pane-heights { position: absolute; left: 0; bottom: 33px; z-index: 2; max-width: 100%; margin: 0; padding: 4px 12px; background: var(--cmp-glass); color: var(--fg); font: 12px/1.4 var(--font-body); }
-.split-pane:has(.split-pane-heights) .maplibregl-ctrl-bottom-left, .split-pane:has(.split-pane-heights) .maplibregl-ctrl-bottom-right { bottom: 62px; }
+/* Above the scale bar and growing upward, so a second line covers neither it
+   nor the credits. */
+.split-pane-heights { position: absolute; left: 0; bottom: 70px; z-index: 1; max-width: 100%; margin: 0; padding: 4px 12px; background: var(--cmp-glass); color: var(--fg); font: 12px/1.4 var(--font-body); }
 .maplibregl-ctrl-scale { border-color: var(--fg); background: rgba(4, 6, 11, 0.7); color: var(--fg); font: 10px var(--font-mono); }
 /* The credits stay beside the scale bar, never over it */
 .split-compare .maplibregl-ctrl-bottom-right { max-width: calc(100% - 112px); }
@@ -74,7 +75,7 @@
 .popup-building { display: grid; gap: 2px; padding: 10px 28px 10px 12px; font: 12px/1.4 var(--font-body); }
 .popup-building strong { font: 18px/1.2 var(--font-data); }
 .popup-building small { font-size: 12px; color: rgba(245, 245, 240, 0.72); }
-.popup-building a { color: var(--amber); }
+.popup-building a { display: inline-block; padding: 12px 0 8px; color: var(--amber); }
 
 /* Pane controls: a thin bar glued to the bottom edge of the map */
 .split-compare .split-pane-controls { position: absolute; left: 0; right: 0; bottom: 0; top: auto; z-index: 2; display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 2px; padding: 0 6px; background: var(--cmp-glass); border-top: 1px solid var(--line); }
@@ -86,7 +87,7 @@
 .split-compare .maplibregl-ctrl-bottom-right, .split-compare .maplibregl-ctrl-bottom-left { bottom: 34px; }
 
 /* City-image caption: compact card on the map, collapsible */
-.city-image-caption { position: absolute; left: 10px; bottom: 44px; z-index: 3; max-width: min(340px, calc(100% - 20px)); display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 8px 10px 9px; background: var(--cmp-panel); border: 1px solid var(--line); border-left: 2px solid var(--amber); transition: max-height 180ms ease; }
+.city-image-caption { position: absolute; left: 10px; bottom: 68px; /* clears the scale bar */ z-index: 3; max-width: min(340px, calc(100% - 20px)); display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 8px 10px 9px; background: var(--cmp-panel); border: 1px solid var(--line); border-left: 2px solid var(--amber); transition: max-height 180ms ease; }
 .city-image-caption strong { font: 600 14px/1.2 var(--font-display); letter-spacing: 0.02em; text-transform: uppercase; }
 .city-image-caption > span { grid-column: 1 / -1; font: 11px var(--font-mono); color: var(--amber); }
 .city-image-caption small { grid-column: 1 / -1; font-size: 11px; line-height: 1.4; color: var(--cmp-quiet); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -151,7 +152,10 @@
   .city-image-nav nav { width: 100%; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .city-image-nav nav button { padding: 0 2px; letter-spacing: 0.04em; }
   .city-image-intro { display: none; }
-  .view-modes .city-image-mode { min-height: 40px; }
+  .view-modes, .city-image-scale + .view-modes { margin-left: auto; gap: 8px; }
+  .view-modes .city-image-mode { min-height: 40px; min-width: 44px; }
+  /* The five elements go below; the view buttons stay on the first row. */
+  .city-image-nav nav { order: 1; }
   .split-compare .split-grid { grid-auto-rows: 62dvh; }
   .split-compare .split-toolbar { gap: 0; padding: 0 4px; }
   .split-compare .split-toolbar-title { display: none; }

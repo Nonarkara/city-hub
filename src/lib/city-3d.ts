@@ -31,21 +31,24 @@ export interface BuildingCoverage {
 }
 
 export const METRES_PER_FLOOR = 3
+export const BUILDINGS_FROM_ZOOM = 13
 
 export function buildingCoverage(cityId: string): BuildingCoverage | null {
   return (coverage as Record<string, BuildingCoverage>)[cityId] ?? null
 }
 
-/** One line a reader can check: how many of these buildings have a height. */
+/** What the reader is looking at: how many heights somebody recorded, how many
+ *  are estimates, how many are unknown, and how old the record is. */
 export function coverageLine(city: Pick<CityConfig, 'id' | 'name'>): string {
   const c = buildingCoverage(city.id)
   if (!c) return `Terrain only. No building file for ${city.name} yet.`
-  const known = c.total - c.unknown
-  return `${known.toLocaleString('en')} of ${c.total.toLocaleString('en')} buildings have a sourced height. The rest lie flat.`
+  const n = (v: number) => v.toLocaleString('en')
+  const date = new Date(c.osmDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+  return `Building heights: ${n(c.height + c.floors)} recorded, ${c.satellite ? `${n(c.satellite)} estimated from satellite, ` : ''}${n(c.unknown)} unknown and drawn flat. OpenStreetMap, ${date}.`
 }
 
 export function describeHeight(props: { h?: number; src?: HeightSource }): { value: string; source: string } {
-  if (props.h == null || !props.src) return { value: 'Height unknown', source: 'Outline from OpenStreetMap. Nobody has recorded a height.' }
+  if (props.h == null || !props.src) return { value: 'Height unknown', source: 'Outline from OpenStreetMap, which has no height for it.' }
   const value = `${Math.round(props.h)} m`
   switch (props.src) {
     case 'height': return { value, source: 'Height recorded in OpenStreetMap.' }
@@ -104,7 +107,7 @@ export function applyCity3D(map: MapLibreMap, city: CityConfig | null): boolean 
     }
     if (!map.getLayer(FLAT)) {
       map.addLayer({
-        id: FLAT, type: 'fill', source: BUILDINGS, minzoom: 13,
+        id: FLAT, type: 'fill', source: BUILDINGS, minzoom: BUILDINGS_FROM_ZOOM,
         filter: ['!', ['has', 'h']],
         paint: { 'fill-color': '#dbe4ee', 'fill-opacity': 0.16 },
       })
@@ -113,14 +116,14 @@ export function applyCity3D(map: MapLibreMap, city: CityConfig | null): boolean 
     // note under the map was pointing at nothing.
     if (!map.getLayer(OUTLINE)) {
       map.addLayer({
-        id: OUTLINE, type: 'line', source: BUILDINGS, minzoom: 13,
+        id: OUTLINE, type: 'line', source: BUILDINGS, minzoom: BUILDINGS_FROM_ZOOM,
         filter: ['!', ['has', 'h']],
         paint: { 'line-color': '#ffffff', 'line-opacity': 0.8, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 0.4, 16, 1.4] },
       })
     }
     if (!map.getLayer(SOLID)) {
       map.addLayer({
-        id: SOLID, type: 'fill-extrusion', source: BUILDINGS, minzoom: 13,
+        id: SOLID, type: 'fill-extrusion', source: BUILDINGS, minzoom: BUILDINGS_FROM_ZOOM,
         filter: ['has', 'h'],
         paint: {
           'fill-extrusion-height': ['get', 'h'],

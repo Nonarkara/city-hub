@@ -34,6 +34,8 @@ const M_PER_DEG = 111_320
 /** The widest scale any linked pane may show: zoom 3 at the equator. Set as each
  *  pane's own floor, so no city stops zooming out before the others. */
 export const WIDEST_MPP = metresPerPixel(0, 3)
+/** And the closest: about 15 cm a pixel, past the detail of the imagery. */
+export const CLOSEST_MPP = metresPerPixel(0, 20)
 
 export function toGround(view: CameraView, anchor: LngLat): GroundView {
   const [lng, lat] = view.center
