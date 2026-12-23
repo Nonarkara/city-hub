@@ -11,6 +11,14 @@ import { ErrorBoundary } from './components/ErrorBoundary'
 // into one self-contained asset or production maps mount without requesting tiles.
 setWorkerUrl(mapLibreWorkerUrl)
 
+// Web fonts arrive when they arrive (see index.html); the page never waits.
+const webfonts = document.getElementById('webfonts') as HTMLLinkElement | null
+if (webfonts) {
+  const use = () => { webfonts.media = 'all' }
+  if (webfonts.sheet) use()
+  else webfonts.addEventListener('load', use)
+}
+
 // StrictMode intentionally omitted — imperative map libraries (Mapbox GL JS)
 // do not tolerate the double-mount dev behaviour and produce duplicate canvas instances.
 createRoot(document.getElementById('root')!).render(

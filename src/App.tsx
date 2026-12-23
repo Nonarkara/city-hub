@@ -326,7 +326,7 @@ export default function App() {
       {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
 
       {!splitOpen && (
-        <MapView city={activeCity} basemap={basemap} activeDate={activeDate} globeView={globeView} onMapReady={setMap} />
+        <MapView city={activeCity} basemap={basemap} activeDate={activeDate} globeView={globeView} buildings={!bangkokMode || activeLayers.has('buildings-3d')} onMapReady={setMap} />
       )}
 
       {splitOpen && (

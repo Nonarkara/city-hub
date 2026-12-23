@@ -39,7 +39,13 @@
     <link
       href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@400;600;700&family=Space+Grotesk:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&family=Source+Sans+3:wght@300;400;600&family=JetBrains+Mono:wght@400;500&family=IBM+Plex+Sans+Thai:wght@300;400;500&display=swap"
       rel="stylesheet"
+      media="print"
+      id="webfonts"
     />
+    <!-- media=print until src/main.tsx switches it on: the page must not wait
+         for Google. As a plain stylesheet this held every style, and the first
+         paint, until it answered, which on a slow line or behind a block is
+         never. Not an inline onload: the CSP in public/_headers forbids it. -->
   </head>
   <body>
     <div id="root"></div>

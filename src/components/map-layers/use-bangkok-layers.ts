@@ -215,7 +215,7 @@ export function useBangkokLayers(
 
 // ── Layer ID maps ─────────────────────────────────────────────────────────
 
-const MANAGED_IDS = ['pm25-stations', 'pm25-heatmap', 'aqi-live', 'air4thai-stations', 'waqi-stations', 'openaq-stations', 'fires-gistda', 'fires-firms', 'floods-historical', 'floods', 'districts', 'owm-weather', 'rail', 'gtfs-transit-live', 'gibs-aod', 'sat-true-color', 'sat-night-lights', 'sat-surface-temp', 'sat-ndvi', 'sat-esri', 'sat-sentinel2', 'alphaearth-embeddings', 'sat-s5p-no2', 'sat-s5p-co', 'sat-s5p-so2', 'sat-ghsl-pop', 'dynamic-world', 'sentinel1-sar', 'landsat-thermal', 'longdo-basemap', 'longdo-traffic', 'itic-incidents', 'traffy-issues', 'traffy-heatmap', 'buildings-3d', 'osm-emergency', 'osm-education', 'water-quality', 'water-level', 'earthquake-tmd', 'tomtom-traffic', 'tomtom-incidents', 'airbnb-density', 'historical-events']
+const MANAGED_IDS = ['pm25-stations', 'pm25-heatmap', 'aqi-live', 'air4thai-stations', 'waqi-stations', 'openaq-stations', 'fires-gistda', 'fires-firms', 'floods-historical', 'floods', 'districts', 'owm-weather', 'rail', 'gtfs-transit-live', 'gibs-aod', 'sat-true-color', 'sat-night-lights', 'sat-surface-temp', 'sat-ndvi', 'sat-esri', 'sat-sentinel2', 'alphaearth-embeddings', 'sat-s5p-no2', 'sat-s5p-co', 'sat-s5p-so2', 'sat-ghsl-pop', 'dynamic-world', 'sentinel1-sar', 'landsat-thermal', 'longdo-basemap', 'longdo-traffic', 'itic-incidents', 'traffy-issues', 'traffy-heatmap', 'osm-emergency', 'osm-education', 'water-quality', 'water-level', 'earthquake-tmd', 'tomtom-traffic', 'tomtom-incidents', 'airbnb-density', 'historical-events']
 
 // MapLibre source IDs (one per toggle)
 const SOURCE_ID_FOR_TOGGLE: Record<string, string> = {
@@ -253,7 +253,6 @@ const SOURCE_ID_FOR_TOGGLE: Record<string, string> = {
   'itic-incidents':   'src-itic-events',
   'traffy-issues':    'src-traffy',
   'traffy-heatmap':   'src-traffy-heatmap',
-  'buildings-3d':     'composite',
   'osm-emergency':    'src-osm-emergency',
   'osm-education':    'src-osm-education',
   'water-quality':    'src-water-quality',
@@ -301,7 +300,6 @@ const LAYER_IDS_FOR_TOGGLE: Record<string, string[]> = {
   'itic-incidents':   ['ly-itic-events'],
   'traffy-issues':    ['ly-traffy-issues', 'ly-traffy-clusters', 'ly-traffy-cluster-count'],
   'traffy-heatmap':   ['ly-traffy-heatmap'],
-  'buildings-3d':     ['ly-buildings-3d'],
   'osm-emergency':    ['ly-osm-emergency', 'ly-osm-emergency-label'],
   'osm-education':    ['ly-osm-education'],
   'water-quality':    ['ly-water-quality'],
@@ -319,15 +317,6 @@ function setVisibility(map: MapLibre, toggleId: string, visible: boolean) {
   for (const lid of layerIds) {
     if (map.getLayer(lid)) {
       map.setLayoutProperty(lid, 'visibility', visible ? 'visible' : 'none')
-    }
-  }
-  // Side effect: 3D buildings toggle also drives the camera pitch + bearing
-  // for the cinematic perspective effect.
-  if (toggleId === 'buildings-3d' && map.getLayer('ly-buildings-3d')) {
-    if (visible) {
-      map.easeTo({ pitch: 50, bearing: 25, duration: 800 })
-    } else {
-      map.easeTo({ pitch: 0, bearing: 0, duration: 600 })
     }
   }
 }
@@ -370,7 +359,6 @@ async function loadLayer(id: string, map: MapLibre, activeDate: string) {
     case 'itic-incidents':   return addIticIncidents(map)
     case 'traffy-issues':    return addTraffyIssues(map)
     case 'traffy-heatmap':   return addTraffyHeatmap(map)
-    case 'buildings-3d':     return addBuildings3D(map)
     case 'osm-emergency':    return addOsmEmergency(map)
     case 'osm-education':    return addOsmEducation(map)
     case 'water-quality':    return addWaterQuality(map)
@@ -1106,38 +1094,6 @@ async function addTraffyIssues(map: MapLibre) {
       'circle-stroke-width': 1,
       'circle-opacity': 0.9,
     },
-  })
-}
-
-async function addBuildings3D(map: MapLibre) {
-  // Re-uses Mapbox Streets `composite` vector source — no new fetch. The
-  // `building` source-layer always exposes `height` and `min_height` fields,
-  // so the prior height-coalesce fallback chain is no longer needed.
-  // minzoom 15.5 — only compute 3D extrusions at true street level, preventing
-  // GPU geometry overload when zoomed out to neighbourhood/city scale.
-  if (!map.getSource('composite')) return  // belt + suspenders
-  map.addLayer({
-    id: 'ly-buildings-3d',
-    type: 'fill-extrusion',
-    source: 'composite',
-    'source-layer': 'building',
-    minzoom: 15.5,
-    paint: {
-      'fill-extrusion-height': ['coalesce', ['get', 'height'], 6],
-      'fill-extrusion-base': ['coalesce', ['get', 'min_height'], 0],
-      // Color graded by height — short = dark blue-grey, tall = amber-warm
-      'fill-extrusion-color': [
-        'interpolate', ['linear'],
-        ['coalesce', ['get', 'height'], 6],
-        0,   '#0d1424',
-        20,  '#1f2a40',
-        50,  '#3d3018',
-        120, '#5a4220',
-        250, '#8a5a14',  // top of class — Mahanakhon, IconSiam levels
-      ],
-      'fill-extrusion-opacity': 0.92,
-    },
-    layout: { 'visibility': 'none' },
   })
 }
 

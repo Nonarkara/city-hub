@@ -205,3 +205,54 @@ test('leaving 3D while a map is still gliding over hills keeps one scale', async
     await expectSameScale(page)
   }
 })
+
+test('on a slow phone the header is already the phone header while the maps load', async ({ page }) => {
+  test.skip(!test.info().project.name.includes('mobile'), 'phone layout')
+  // Hold the comparison's own code back, as a slow connection does.
+  let release = () => {}
+  const held = new Promise<void>((r) => { release = r })
+  await page.route(/SplitCompare/, async (route) => { await held; await route.continue().catch(() => {}) })
+  // And Google Fonts never answers. The page has to stand without it.
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, () => {})
+  await page.goto('/?city=kranj&lens=esri-imagery', { waitUntil: 'commit' })
+  await expect(page.locator('.split-loading')).toBeVisible()
+  const more = (await page.locator('[aria-label="More"]').first().boundingBox())!
+  expect(more.height).toBeGreaterThanOrEqual(44)
+  expect(more.width).toBeLessThanOrEqual(60)
+  await expect(page.locator('.topbar-research-btn')).toBeHidden()
+  release()
+})
+
+test('the Bangkok layer list really turns the 3D buildings off and on', async ({ page }) => {
+  test.skip(test.info().project.name.includes('mobile'), 'the layer list is a sheet over the map on phones')
+  await open(page, { path: '/?city=bangkok&lens=esri-imagery' })
+  await page.locator('.split-toolbar-btn--exit').click()
+  const map = page.locator('.map-container')
+  await expect(map).toBeVisible()
+  // The layer list belongs to the analyst view, reached from the command palette.
+  await page.keyboard.press('ControlOrMeta+k')
+  await page.keyboard.type('SWITCH TO ANALYST')
+  await page.getByText('SWITCH TO ANALYST').first().click()
+  const toggle = page.locator('.layer-item', { hasText: '3D BUILDINGS' })
+  await expect(toggle).toHaveClass(/layer-item--active/)
+  await page.waitForTimeout(4000)
+  const box = (await map.boundingBox())!
+  // Clicks that land on the map itself, not on a panel over it.
+  const found = async () => {
+    for (let i = 0; i < 24; i++) {
+      const x = box.x + box.width * (0.3 + 0.05 * (i % 8)), y = box.y + box.height * (0.45 + 0.1 * Math.floor(i / 8))
+      if (!(await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.tagName === 'CANVAS', [x, y]))) continue
+      await page.mouse.click(x, y)
+      await page.waitForTimeout(350)
+      if (await page.locator('.popup-building').count()) { await page.locator('.popup-building ~ .maplibregl-popup-close-button').click(); return true }
+    }
+    return false
+  }
+  expect(await found()).toBe(true)
+  await toggle.click()
+  await page.waitForTimeout(800)
+  expect(await found()).toBe(false)
+  await toggle.click()
+  await page.waitForTimeout(800)
+  expect(await found()).toBe(true)
+})

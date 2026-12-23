@@ -328,10 +328,12 @@ interface MapViewProps {
   activeDate?: string
   /** Render the map as a 3D globe instead of flat mercator. */
   globeView?: boolean
+  /** Show the 3D city's buildings (the Bangkok layer list can turn them off). */
+  buildings?: boolean
   onMapReady?: (map: MapLibreMap | null) => void
 }
 
-export const MapView = memo(function MapView({ city, basemap, activeDate, globeView, onMapReady }: MapViewProps) {
+export const MapView = memo(function MapView({ city, basemap, activeDate, globeView, buildings = true, onMapReady }: MapViewProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const currentBasemapRef = useRef<BasemapId>(basemap)
@@ -460,10 +462,10 @@ export const MapView = memo(function MapView({ city, basemap, activeDate, globeV
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
-    const stop = keepCity3D(map, city.threeD ? city : null)
-    const unwire = wireBuildingPopup(map)
-    return () => { stop(); unwire() }
-  }, [city])
+    return keepCity3D(map, city.threeD ? city : null, buildings)
+  }, [city, buildings])
+
+  useEffect(() => (mapRef.current ? wireBuildingPopup(mapRef.current) : undefined), [city])
 
   return <div ref={containerRef} className="map-container" />
 })

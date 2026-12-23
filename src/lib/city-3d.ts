@@ -64,7 +64,7 @@ export function describeHeight(props: { h?: number; src?: HeightSource }): { val
 
 /** Add, update or remove the 3D scene. Idempotent, and safe to call mid-swap:
  *  returns false when the style is not ready, so the caller can retry. */
-export function applyCity3D(map: MapLibreMap, city: CityConfig | null): boolean {
+export function applyCity3D(map: MapLibreMap, city: CityConfig | null, buildings = true): boolean {
   try {
     if (!city) {
       map.setTerrain(null)
@@ -137,6 +137,7 @@ export function applyCity3D(map: MapLibreMap, city: CityConfig | null): boolean 
         },
       })
     }
+    for (const id of SCENE) map.setLayoutProperty(id, 'visibility', buildings ? 'visible' : 'none')
     return true
   } catch {
     return false // style mid-swap
@@ -146,8 +147,8 @@ export function applyCity3D(map: MapLibreMap, city: CityConfig | null): boolean 
 /** Keep the scene applied for as long as the caller wants it. `style.load`
  *  covers basemap swaps; `idle` covers a call made while the style was busy.
  *  (`once('load')` does not: it never fires again after the first load.) */
-export function keepCity3D(map: MapLibreMap, city: CityConfig | null): () => void {
-  const apply = () => { if (!applyCity3D(map, city)) map.once('idle', apply) }
+export function keepCity3D(map: MapLibreMap, city: CityConfig | null, buildings = true): () => void {
+  const apply = () => { if (!applyCity3D(map, city, buildings)) map.once('idle', apply) }
   apply()
   map.on('style.load', apply)
   return () => { map.off('style.load', apply); map.off('idle', apply) }
