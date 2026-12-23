@@ -131,11 +131,14 @@ export function computeVitals(
 export function computeAlerts(
   pm25: Pm25Live | null,
   weather: BangkokWeather | null,
-  floodCount: number,
+  /** null = the feed did not answer. Silence is never good news. */
+  floodsMapped: number | null,
   aqi: BangkokAQI | null,
-  traffyFloods: number,
+  citizenFloods: number | null,
 ): CityAlert[] {
   const alerts: CityAlert[] = []
+  const floodCount = floodsMapped ?? 0
+  const traffyFloods = citizenFloods ?? 0
 
   // ── Air quality ──────────────────────────────────────────────────────────
   const airLevel = aqi ? aqiToRisk(aqi.usAqi) : (pm25 ? pm25ToRisk(pm25.pm25) : 'good')
@@ -179,7 +182,7 @@ export function computeAlerts(
       id: 'traffy-flood',
       level: traffyFloods >= 10 ? 'critical' : traffyFloods >= 5 ? 'high' : 'moderate',
       headline: `CITIZEN FLOOD REPORTS — ${traffyFloods} TICKET${traffyFloods > 1 ? 'S' : ''}`,
-      detail: 'Active flood complaints via Traffy Fondue. Cross-reference with GISTDA flood polygons and verify drainage pump status.',
+      detail: 'Among the latest 50 reports to Traffy Fondue. Cross-reference with GISTDA flood polygons and verify drainage pump status.',
       action: 'VERIFY DRAINAGE',
       draft: `[BMA] รับแจ้งน้ำท่วม ${traffyFloods} เรื่องจากประชาชน — กรุณาตรวจสอบสถานีสูบน้ำและรายงานผลภายใน 30 นาที`,
     })
@@ -219,13 +222,29 @@ export function computeAlerts(
     }
   }
 
-  // All-clear fallback
-  if (alerts.length === 0) {
+  // ── What we cannot see ───────────────────────────────────────────────────
+  // Said even when other alerts exist: a quiet flood line during a flood-feed
+  // outage is the most dangerous thing this panel could show.
+  const silent = [
+    floodsMapped == null && 'satellite floods (GISTDA)',
+    citizenFloods == null && 'citizen flood reports (Traffy)',
+    !aqi && !pm25 && 'air quality',
+    !weather && 'weather',
+  ].filter((s): s is string => !!s)
+  if (silent.length) {
+    alerts.push({
+      id: 'no-reading',
+      level: 'moderate',
+      headline: floodsMapped == null ? 'NO FLOOD READING' : 'SOME READINGS MISSING',
+      detail: `No answer yet from: ${silent.join(', ')}. This is not an all-clear. For flood help in Thailand call 1784.`,
+      action: 'CHECK OFFICIAL WARNINGS',
+    })
+  } else if (alerts.length === 0) {
     alerts.push({
       id: 'all-clear',
       level: 'good',
-      headline: 'CITY STATUS NORMAL',
-      detail: 'All monitored systems within acceptable parameters.',
+      headline: 'NOTHING ABOVE THRESHOLD',
+      detail: "Air, heat, today's satellite flood map and the latest 50 citizen reports show nothing above their thresholds. Street flooding can be missed.",
       action: 'NO ACTION REQUIRED',
     })
   }

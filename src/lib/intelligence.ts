@@ -22,7 +22,7 @@ import { pm25ToRisk, aqiToRisk, heatToRisk, floodToRisk, civicToRisk, RISK_COLOR
 
 export interface MorningBrief {
   headline: string
-  status: 'NORMAL' | 'ADVISORY' | 'ELEVATED' | 'CRITICAL'
+  status: 'NORMAL' | 'INCOMPLETE' | 'ADVISORY' | 'ELEVATED' | 'CRITICAL'
   statusColor: string
   paragraphs: string[]
   actions: BriefAction[]
@@ -94,8 +94,10 @@ export function generateMorningBrief(
       label: 'MONITOR AIR TREND',
       detail: 'PM2.5 is above WHO guidelines. Watch for further deterioration.',
     })
-  } else {
+  } else if (aqi || pm25) {
     paragraphs.push(`Air quality is within acceptable parameters at ${airValue}.`)
+  } else {
+    paragraphs.push('There is no air quality reading.')
   }
 
   // ── Predictive narrative ─────────────────────────────────────────────────
@@ -169,6 +171,14 @@ export function generateMorningBrief(
   }
 
   // ── Cross-source gap detection ───────────────────────────────────────────
+  if (floodsMapped == null) {
+    paragraphs.push('There is no flood reading: the GISTDA flood layer has not answered. Do not take this as an all-clear.')
+    gaps.push({
+      severity: 'high',
+      headline: 'GAP: No flood reading',
+      detail: 'The satellite flood layer (GISTDA) has not answered, so flooding would not show here. Check official warnings; 1784 for help.',
+    })
+  }
   if (traffyFloodCount > 0 && floodsMapped === 0) {
     gaps.push({
       severity: 'high',
@@ -193,8 +203,9 @@ export function generateMorningBrief(
 
   // ── Overall status ───────────────────────────────────────────────────────
   const worstRisk = computeWorstRisk(airLevel, floodCount > 0 ? floodToRisk(floodCount) : 'good', weather ? heatToRisk(weather.feelsLike) : 'good', traffy ? civicToRisk(traffy.active) : 'good')
-  const status = worstRisk === 'critical' ? 'CRITICAL' : worstRisk === 'high' ? 'ELEVATED' : worstRisk === 'moderate' ? 'ADVISORY' : 'NORMAL'
-  const statusColor = RISK_COLOR[worstRisk]
+  const blind = floodsMapped == null || !weather || (!aqi && !pm25)
+  const status = worstRisk === 'critical' ? 'CRITICAL' : worstRisk === 'high' ? 'ELEVATED' : worstRisk === 'moderate' ? 'ADVISORY' : blind ? 'INCOMPLETE' : 'NORMAL'
+  const statusColor = status === 'INCOMPLETE' ? '#9e9e9e' : RISK_COLOR[worstRisk]
 
   // Sort actions by priority
   actions.sort((a, b) => a.priority - b.priority)

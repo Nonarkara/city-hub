@@ -55,28 +55,42 @@ function addDays(dateStr: string, n: number): string {
 
 /**
  * Fetch Chao Phraya river discharge forecast.
- * Uses the Nakhon Sawan confluence gauge (15.7°N, 100.0°E) —
- * the standard upstream indicator for Bangkok flood risk.
+ * Read at Nakhon Sawan, the usual upstream indicator for Bangkok.
+ *
+ * The coordinates pick a 5 km model cell, and only a few cells carry the main
+ * river. 15.7, 100.0 did not: it read 7 m³/s, and 116 at the height of the 2011
+ * flood, so it would have said "low risk" for ever. This cell was checked on
+ * 23 December 2026: 2011 peaks at 6,729 on 5 October, 2015 (dry) at 3,082, 2021
+ * at 4,644. It is a model and runs high next to the gauge, so it errs towards
+ * warning.
  */
+const RIVER_CELL = { lat: 15.675, lng: 100.075 }
+
 export async function fetchChaoPrayaForecast(days = 30): Promise<FloodForecast> {
   return cachedFetch(`glofas/chao-phraya/${days}`, async () => {
     const url =
       `https://flood-api.open-meteo.com/v1/flood` +
-      `?latitude=15.7&longitude=100.0` +
+      `?latitude=${RIVER_CELL.lat}&longitude=${RIVER_CELL.lng}` +
       `&daily=river_discharge` +
-      `&forecast_days=${Math.min(46, days)}` +
-      `&models=seamless`
+      `&forecast_days=${Math.min(46, days)}`
     const res = await fetch(url, { signal: timeoutSignal(15_000) })
     if (!res.ok) throw new Error(`GloFAS ${res.status}`)
     const data = await res.json() as {
       daily: { time: string[]; river_discharge: (number | null)[] }
     }
 
-    const times     = data.daily.time
-    const discharge = data.daily.river_discharge
+    // A day without a value is left out. It is not a day of zero flow, which
+    // would have been drawn as low risk.
+    const known     = data.daily.time.flatMap((date, i) => {
+      const q = data.daily.river_discharge[i]
+      return q == null ? [] : [{ date, q }]
+    })
+    if (!known.length) throw new Error('GloFAS returned no discharge')
+    const times     = known.map((d) => d.date)
+    const discharge = known.map((d) => d.q)
 
     const forecastDays: FloodForecastDay[] = times.map((date, i) => {
-      const q    = discharge[i] ?? 0
+      const q    = discharge[i]
       const risk = dischargeToRisk(q)
       return {
         date,
@@ -87,7 +101,7 @@ export async function fetchChaoPrayaForecast(days = 30): Promise<FloodForecast> 
       }
     })
 
-    const validQ  = discharge.filter((q): q is number => q !== null && q > 0)
+    const validQ  = discharge.filter((q) => q > 0)
     // Guard: Math.max(...[]) is -Infinity — when nothing is finite, report null peaks
     const hasQ    = validQ.length > 0
     const peak    = hasQ ? Math.max(...validQ) : null
@@ -103,9 +117,9 @@ export async function fetchChaoPrayaForecast(days = 30): Promise<FloodForecast> 
       avgLast < avgFirst * 0.85 ? 'falling' : 'stable'
 
     return {
-      gauge:            'Nakhon Sawan (Chao Phraya confluence)',
-      lat:              15.7,
-      lng:              100.0,
+      gauge:            'Nakhon Sawan, model',
+      lat:              RIVER_CELL.lat,
+      lng:              RIVER_CELL.lng,
       days:             forecastDays,
       peakDischarge:    peak !== null ? Math.round(peak) : null,
       peakDate:         peakIdx >= 0 ? times[peakIdx] : null,

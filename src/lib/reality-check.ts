@@ -121,7 +121,9 @@ export function realityCheckFlood(
       ? `${floodCount} flood zones + ${citizenReports} reports but media is quiet. Residents may be unaware.`
       : verdict === 'OVERSTATED'
       ? `Media alarm but only ${floodCount} flood zones reported by sensors.`
-      : `No significant flooding detected.`,
+      : citizenReports > 0
+      ? `The satellite map shows no flood zones today, but ${citizenReports} recent citizen reports mention flooding.`
+      : `The satellite map shows no flood zones today. Street flooding can be missed.`,
   }
 }
 
@@ -184,7 +186,8 @@ export function generateRealityChecks(ctx: {
   floodCount: number | null
   citizenFloodReports: number
   heatIndex: number
-  activeComplaints: number
+  /** null = no citywide count is published; the civic check is then not made. */
+  activeComplaints: number | null
   newsTone: number
   newsCount: number
   headlines: string[]
@@ -194,6 +197,6 @@ export function generateRealityChecks(ctx: {
     realityCheckTraffic(ctx.congestionAvg, ctx.newsTone, ctx.newsCount, ctx.headlines),
     ...(ctx.floodCount == null ? [] : [realityCheckFlood(ctx.floodCount, ctx.citizenFloodReports, ctx.newsTone, ctx.newsCount, ctx.headlines)]),
     realityCheckHeat(ctx.heatIndex, ctx.newsTone, ctx.newsCount, ctx.headlines),
-    realityCheckCivic(ctx.activeComplaints, ctx.newsTone, ctx.newsCount, ctx.headlines),
+    ...(ctx.activeComplaints == null ? [] : [realityCheckCivic(ctx.activeComplaints, ctx.newsTone, ctx.newsCount, ctx.headlines)]),
   ].filter((r) => r.measured.level !== 'good' || r.narrative.storyCount > 0)
 }

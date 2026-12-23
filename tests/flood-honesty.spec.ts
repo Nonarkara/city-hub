@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
-import { computeVitals } from '../src/lib/risk'
+import { readFileSync } from 'node:fs'
+import { generateMorningBrief } from '../src/lib/intelligence'
+import { computeAlerts, computeVitals } from '../src/lib/risk'
 import { generateRealityChecks } from '../src/lib/reality-check'
 import { floodAnswer } from '../src/lib/flood-answer'
 
@@ -21,4 +23,30 @@ test('no flood reality check is made when the feed is unavailable', () => {
 test("the flood service's own error is no answer, not zero floods", () => {
   for (const reply of [{ error: { code: 500 } }, {}, null, 'oops']) expect(() => floodAnswer(reply)).toThrow()
   expect(floodAnswer({ type: 'FeatureCollection', features: [] }).features).toEqual([])
+})
+
+const calm = { aqi: { usAqi: 42, pm25: 8, pm10: 15, no2: 5 } as never, weather: { feelsLike: 31, temp: 29, windSpeed: 5, windCardinal: 'NW' } as never }
+
+test('with everything else calm, a silent flood feed still never reads as normal', () => {
+  const said = (floods: number | null, citizens: number | null) => computeAlerts(null, calm.weather, floods, calm.aqi, citizens).map((a) => `${a.level} ${a.headline} ${a.detail}`).join(' ')
+  for (const text of [said(null, 0), said(null, null), said(0, null)]) {
+    expect(text).toContain('not an all-clear')
+    expect(text).not.toMatch(/NORMAL|good |acceptable/)
+  }
+  expect(said(null, 0)).toContain('NO FLOOD READING')
+  expect(said(null, 3)).toMatch(/CITIZEN FLOOD REPORTS.*NO FLOOD READING/)
+  expect(said(0, 0)).toMatch(/^good NOTHING ABOVE THRESHOLD/)
+
+  const brief = generateMorningBrief(null, calm.weather, null, calm.aqi, null, [], null)
+  expect(brief.status).toBe('INCOMPLETE')
+  expect(brief.paragraphs.join(' ')).toContain('no flood reading')
+  expect(brief.gaps[0].headline).toBe('GAP: No flood reading')
+  expect(generateMorningBrief(null, calm.weather, 0, calm.aqi, null, [], null).status).toBe('NORMAL')
+})
+
+test('all fifty districts carry the names citizens report under', () => {
+  const names = JSON.parse(readFileSync('public/geo/bangkok-khet.geojson', 'utf8')).features.map((f: { properties: { name_th: string } }) => f.properties.name_th) as string[]
+  expect(new Set(names).size).toBe(50)
+  for (const n of ['บางกะปิ', 'หลักสี่', 'ทวีวัฒนา', 'ธนบุรี']) expect(names).toContain(n)
+  for (const n of names) expect(n).toMatch(/^[\u0E00-\u0E7F]+$/)
 })

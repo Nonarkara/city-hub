@@ -178,7 +178,7 @@ export function DistrictPanel({ district, onClose, onDraft }: Props) {
   }, [district.name_th])
 
   const draftText = `[BMA · เขต${district.name_th}]
-ขณะนี้มีรายงานปัญหาจากประชาชน ${district.complaint_count.toLocaleString()} รายการ (ระดับ ${district.risk_level.toUpperCase()})
+ขณะนี้มีรายงานปัญหาจากประชาชน ${Number.isFinite(district.complaint_count) ? district.complaint_count.toLocaleString() : 'ไม่ทราบจำนวน'} รายการ (ระดับ ${district.risk_level.toUpperCase()})
 กรุณาตรวจสอบและดำเนินการแก้ไขโดยเร็ว`
 
   const handleDraft = async () => {
@@ -214,8 +214,8 @@ export function DistrictPanel({ district, onClose, onDraft }: Props) {
       <div className="district-panel-summary">
         <RiskChip level={district.risk_level} />
         <span className="district-complaint-count">
-          {district.complaint_count.toLocaleString()}
-          <span className="district-complaint-unit"> OPEN ISSUES</span>
+          {Number.isFinite(district.complaint_count) ? district.complaint_count.toLocaleString() : 'No data on'}
+          <span className="district-complaint-unit"> RECENT REPORTS</span>
         </span>
       </div>
 

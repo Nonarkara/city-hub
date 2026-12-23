@@ -832,8 +832,9 @@ async function addDistricts(map: MapLibre) {
       ...f,
       properties: {
         ...f.properties,
-        risk_level: LEVELS[score],
-        complaint_count: count,
+        // Green needs both readings; with one missing it is grey.
+        risk_level: score > 0 || (traffyResult && pm25Result) ? LEVELS[score] : 'unknown',
+        complaint_count: traffyResult ? count : null,
         vulnerability_score: vulnScore,
         vulnerability_level: vulnScore >= 70 ? 'critical' : vulnScore >= 50 ? 'high' : vulnScore >= 30 ? 'moderate' : 'good',
         population: 0,
@@ -855,7 +856,8 @@ async function addDistricts(map: MapLibre) {
         'moderate', RISK_FILL.moderate,
         'high',     RISK_FILL.high,
         'critical', RISK_FILL.critical,
-        RISK_FILL.good,
+        'good',     RISK_FILL.good,
+        'rgba(158, 158, 158, 0.12)',
       ],
       'fill-opacity': 1,
     },
@@ -870,7 +872,8 @@ async function addDistricts(map: MapLibre) {
         'moderate', RISK_BORDER.moderate,
         'high',     RISK_BORDER.high,
         'critical', RISK_BORDER.critical,
-        RISK_BORDER.good,
+        'good',     RISK_BORDER.good,
+        '#9e9e9e',
       ],
       'line-width': 1.2,
       'line-opacity': 0.85,
@@ -1562,8 +1565,8 @@ function wireDistrictPopup(
     const props = f.properties ?? {}
     const nameTh = String(props.name_th ?? '—')
     const nameEn = String(props.name_en ?? '—')
-    const riskLevel = String(props.risk_level ?? 'good') as RiskLevel
-    const count = Number(props.complaint_count ?? 0)
+    const riskLevel = String(props.risk_level ?? 'unknown') as RiskLevel
+    const count = props.complaint_count == null ? NaN : Number(props.complaint_count)
     const vulnScore = Number(props.vulnerability_score ?? 0)
     const vulnLevel = String(props.vulnerability_level ?? 'low') as RiskLevel
     const html = `
@@ -1575,8 +1578,8 @@ function wireDistrictPopup(
           <span class="popup-val" style="color: ${RISK_COLOR[riskLevel] ?? '#888'}">${riskLevel.toUpperCase()}</span>
         </div>
         <div class="popup-row">
-          <span class="popup-label">CIVIC ISSUES</span>
-          <span class="popup-val">${count.toLocaleString()}</span>
+          <span class="popup-label">RECENT REPORTS</span>
+          <span class="popup-val">${Number.isFinite(count) ? count.toLocaleString() : 'no data'}</span>
         </div>
         <div class="popup-row">
           <span class="popup-label">VULNERABILITY</span>

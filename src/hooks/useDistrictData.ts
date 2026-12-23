@@ -55,6 +55,9 @@ export function useDistrictData(): { districts: DistrictSummary[]; loading: bool
       bangkokPm25Live().catch((): null => null),
     ]).then(([khetResult, traffyResult, pm25Result]) => {
       if (cancelled) return
+      // Without the reports there is nothing to rank. Zero for every district
+      // would read as fifty quiet districts.
+      if (!traffyResult) { setDistricts([]); setLoading(false); return }
 
       // Count Traffy complaints per district (strip เขต prefix)
       const counts: Record<string, number> = {}

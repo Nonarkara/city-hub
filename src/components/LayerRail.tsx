@@ -21,7 +21,7 @@ const SOURCE_CACHE_PROBE: Record<SourceKey, string | null> = {
   BMA: 'data-bma/recent',
   'data.go.th': 'datago/bkk',
   JAXA: null, // pending — needs Earth API registration
-  Traffy: 'traffy/stats',
+  Traffy: 'traffy/latest/500',
   'Open-Meteo': 'openmeteo/bkk-aqi',
   WAQI: 'waqi/bangkok-bbox',
   TMD: 'tmd/bangkok-forecast-7d',

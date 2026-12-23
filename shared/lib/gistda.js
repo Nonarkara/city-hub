@@ -146,7 +146,9 @@ export async function fetchFloodPolygonsGeoJSON(region = 'all') {
             : region === 'northeast' ? 'flood_daily_ne'
             : 'flood_daily';
   const r = await fetch(
-    `${ARCGIS}/FL_Flood/${svc}/MapServer/0/query?f=geojson&where=1%3D1`
+    `${ARCGIS}/FL_Flood/${svc}/MapServer/0/query?f=geojson&where=1%3D1`,
+    // Everything on the panel waits for this, citizen flood reports included.
+    { signal: AbortSignal.timeout(12_000) }
   );
   return r.json();
 }

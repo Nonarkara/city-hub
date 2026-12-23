@@ -826,7 +826,7 @@ export const BangkokIntelligence = memo(function BangkokIntelligence() {
         <div className="ki-block">
           <div className="ki-block-head">
             <span>CHAO PHRAYA · RIVER FLOW</span>
-            <span className="ki-live-sm"><span className="ki-live-dot" aria-hidden />LIVE</span>
+            <span className="ki-block-tag">MODEL, TODAY</span>
           </div>
           <div className="ki-hydro">
             <div className="ki-hydro-read">
@@ -838,7 +838,7 @@ export const BangkokIntelligence = memo(function BangkokIntelligence() {
             {hydroSpark}
           </div>
           <div className="ki-block-note">
-            Nakhon Sawan confluence gauge · GloFAS via Open-Meteo · Bangkok lag ~3.5 days ·
+            Modelled at Nakhon Sawan, not a gauge · GloFAS via Open-Meteo · Bangkok lag ~3.5 days ·
             watch ≥2,000 · warning ≥3,500 · emergency ≥5,000 m³/s
             {hydro.peakDischarge != null && hydro.peakDate
               ? ` · peak ${hydro.peakDischarge.toLocaleString()} on ${hydro.peakDate}`

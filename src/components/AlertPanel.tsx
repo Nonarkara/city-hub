@@ -531,7 +531,7 @@ export function AlertPanel() {
   const [forecast, setForecast] = useState<AQIForecast | null>(null)
   const [pm25Rank, setPm25Rank] = useState<Pm25ProvinceRank | null>(null)
   const [tmd, setTmd] = useState<TMDForecast | null>(null)
-  const [traffyFloods, setTraffyFloods] = useState<TraffyTicket[]>([])
+  const [traffyFloods, setTraffyFloods] = useState<TraffyTicket[] | null>(null)
   const [traffyGeo, setTraffyGeo] = useState<GeoJSON.FeatureCollection | null>(null)
   const [news, setNews] = useState<GdeltNewsResult | null>(null)
   const [draft, setDraft] = useState<string | null>(null)
@@ -550,7 +550,7 @@ export function AlertPanel() {
         bangkokAQI().catch((): null => null),
         bangkokAQIForecast().catch((): null => null),
         bangkokPm25Rank().catch((): null => null),
-        fetchTraffyFloods(50).catch((): TraffyTicket[] => []),
+        fetchTraffyFloods(50).catch((): null => null),
         fetchTraffyGeoJSON(300).catch((): GeoJSON.FeatureCollection | null => null),
         fetchBangkokNews(6).catch((): GdeltNewsResult | null => null),
         bangkokTMDForecast().catch((): null => null),
@@ -563,7 +563,7 @@ export function AlertPanel() {
       if (fc) setForecast(fc)
       if (rank) setPm25Rank(rank)
       if (tm) setTmd(tm)
-      setTraffyFloods(tf as TraffyTicket[])
+      setTraffyFloods(tf)
       setTraffyGeo(tg as GeoJSON.FeatureCollection | null)
       setNews(n as GdeltNewsResult | null)
       setLastUpdate(new Date())
@@ -591,25 +591,15 @@ export function AlertPanel() {
     return () => { cancelled = true; clearInterval(t) }
   }, [])
 
-  // Derive TraffyStats from geo features for the brief
-  const traffyStats: TraffyStats | null = traffyGeo ? (() => {
-    const byType: Record<string, number> = {}
-    let active = 0
-    for (const f of traffyGeo.features) {
-      const props = (f.properties ?? {}) as Record<string, unknown>
-      const types = (props.problem_type_fondue as string[]) ?? []
-      const state = String(props.state ?? '')
-      if (state !== 'เสร็จสิ้น') active++
-      for (const t of types) byType[t] = (byType[t] ?? 0) + 1
-    }
-    return { total: traffyGeo.features.length, active, finished: traffyGeo.features.length - active, byType }
-  })() : null
+  // Traffy publishes no citywide count any more, and a few hundred recent reports
+  // are not a backlog. The brief then leaves civic issues out.
+  const traffyStats: TraffyStats | null = null
 
   const { districts } = useDistrictData()
 
-  const brief = generateMorningBrief(pm25, weather, floodCount, aqi, traffyStats, traffyFloods, news)
+  const brief = generateMorningBrief(pm25, weather, floodCount, aqi, traffyStats, traffyFloods ?? [], news)
   const anomalies = detectAnomalies(pm25, weather, floodCount ?? 0, aqi, traffyStats)
-  const alerts = computeAlerts(pm25, weather, floodCount ?? 0, aqi, traffyFloods.length)
+  const alerts = computeAlerts(pm25, weather, floodCount, aqi, traffyFloods?.length ?? null)
 
   // Synthetic forecast alert card when peak AQI > 100
   const forecastAlert: CityAlert | null = (forecast && forecast.peakAqi > 100) ? {
@@ -728,9 +718,9 @@ export function AlertPanel() {
               aqi={aqi?.usAqi ?? 0}
               congestionAvg={0.4}
               floodCount={floodCount}
-              citizenFloodReports={traffyFloods.length}
+              citizenFloodReports={traffyFloods?.length ?? 0}
               heatIndex={weather?.feelsLike ?? 0}
-              activeComplaints={traffyStats?.active ?? 0}
+              activeComplaints={null}
               newsTone={news?.avgTone ?? 0}
               newsCount={news?.articles.length ?? 0}
               headlines={news?.articles.map((a) => a.title) ?? []}

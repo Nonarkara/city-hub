@@ -87,14 +87,14 @@ export function FloodCascadePanel({ compact, onClose }: Props) {
   return (
     <div className="flood-panel">
       <div className="panel-zone" aria-hidden>
-        <span className="panel-zone-dot" style={{ background: RISK_COLOR[peakRisk] }} />
+        <span className="panel-zone-dot" style={{ background: forecast ? RISK_COLOR[peakRisk] : 'var(--dim)' }} />
         INTELLIGENCE · FLOOD CASCADE
       </div>
 
       <div className="flood-panel-header">
         <div>
           <div className="flood-panel-title">CHAO PHRAYA FLOOD FORECAST</div>
-          <div className="flood-panel-source">GloFAS v4 · Nakhon Sawan gauge · 30-day</div>
+          <div className="flood-panel-source">GloFAS model at Nakhon Sawan, not a gauge · 30-day</div>
         </div>
         {onClose && (
           <button className="flood-panel-close" onClick={onClose} aria-label="Close">✕</button>

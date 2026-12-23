@@ -15,7 +15,7 @@ export function reportsToGeoJSON(reports: Array<Record<string, unknown>>): GeoJS
           ticket_id: String(r.ticket_id ?? ''),
           state: String(r.state ?? ''),
           address,
-          district: /เขต(\S+)/.exec(address)?.[1] ?? '',
+          district: /เขต([^\s,()]+)/.exec(address)?.[1] ?? '',
           timestamp: String(r.timestamp ?? ''),
           description,
           // The feed no longer says what kind of problem it is; show the

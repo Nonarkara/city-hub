@@ -112,7 +112,7 @@ export async function thailandFires24h(): Promise<FiresFeatureCollection> {
 export async function centralFloods() {
   return cachedFetch('gistda/floods-central', async () => {
     return floodAnswer(await G.fetchFloodPolygonsGeoJSON('central'))
-  }, TTL_FLOOD)
+  }, TTL_FLOOD, 3 * TTL_FLOOD) // yesterday's "none" must not outlive the feed
 }
 
 export async function provincePolygons() {

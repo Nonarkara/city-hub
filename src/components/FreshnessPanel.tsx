@@ -33,7 +33,7 @@ const FEEDS: FeedDescriptor[] = [
   { key: 'openmeteo/bkk-aqi',             label: 'AIR QUALITY',     source: 'Open-Meteo'  },
   { key: 'openmeteo/bkk-aqi-forecast',    label: 'AQI FORECAST',    source: 'Open-Meteo'  },
   { key: 'openmeteo/bkk-weather',         label: 'WEATHER',         source: 'Open-Meteo'  },
-  { key: 'traffy/geojson',                label: 'CIVIC ISSUES',    source: 'Traffy'      },
+  { key: 'traffy/latest/500',               label: 'CIVIC ISSUES',    source: 'Traffy'      },
   { key: 'traffy/floods',                 label: 'FLOOD REPORTS',   source: 'Traffy'      },
   { key: 'nasa/firms-th-24h',             label: 'FIRES · FIRMS',   source: 'NASA'        },
   { key: 'gdelt/bkk-news',                label: 'NEWS PULSE',      source: 'GDELT'       },

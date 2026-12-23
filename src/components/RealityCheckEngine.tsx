@@ -13,7 +13,7 @@ interface RealityCheckEngineProps {
   floodCount: number | null
   citizenFloodReports: number
   heatIndex: number
-  activeComplaints: number
+  activeComplaints: number | null
   newsTone: number
   newsCount: number
   headlines: string[]

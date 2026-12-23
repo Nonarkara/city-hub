@@ -21,6 +21,8 @@ export async function cachedFetch<T>(
   key: string,
   fetcher: () => Promise<T>,
   ttlMs: number,
+  /** After a failed refresh, how old the last answer may be and still be used. */
+  maxStaleMs = Infinity,
 ): Promise<T> {
   const cached = cache.get(key) as CacheEntry<T> | undefined
   if (cached && Date.now() - cached.ts < ttlMs) {
@@ -39,7 +41,7 @@ export async function cachedFetch<T>(
     .catch((err) => {
       inflight.delete(key)
       const stale = cache.get(key) as CacheEntry<T> | undefined
-      if (stale) return stale.data
+      if (stale && Date.now() - stale.ts < maxStaleMs) return stale.data
       throw err
     })
 
