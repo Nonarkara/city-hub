@@ -182,5 +182,8 @@
    part that vanished. It wraps now. The 4px card padding and the strip's own
    opaque-to-transparent gradient keep it readable when it does. */
 .split-compare .split-pane-stat-envelope { white-space: normal; overflow-wrap: anywhere; }
+/* A finger or wheel on the map moves the map, so the numbers above it are where
+   the page is scrolled when the maps do not all fit. */
+.split-compare .split-pane-stats { pointer-events: auto; }
 .split-compare .split-pane-stats { background: linear-gradient(180deg, rgba(4, 6, 11, 0.94), rgba(4, 6, 11, 0.86)); }
 .city-image-caption > button:not(.city-image-caption-toggle) { grid-column: 1 / -1; justify-self: start; }

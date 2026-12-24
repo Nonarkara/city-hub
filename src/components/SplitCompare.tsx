@@ -53,7 +53,9 @@ const studyScale = (map: MapLibreMap, side: number, tilted: boolean) => {
   // Turned and tilted, the square is about a third wider on screen.
   return side / Math.max(1, Math.min((clientWidth - 56) / (tilted ? 1.35 : 1), clientHeight - covered))
 }
+/** Fold them only until the reader opens them: then they stay as left. */
 const foldCredits = (map: MapLibreMap) => {
+  if (map.getContainer().dataset.creditsAsked) return
   const credits = map.getContainer().querySelector('.maplibregl-ctrl-attrib')
   credits?.classList.remove('maplibregl-compact-show')
   credits?.removeAttribute('open')
@@ -314,6 +316,8 @@ function useCityForm(city: CityConfig, lens: FormLens | null, solids: boolean): 
   useEffect(() => {
     let live = true
     const keep = (part: CityForm) => { if (live) setForm((f) => ({ ...(f.key === key ? f : { key }), ...part })) }
+    // What failed before is being asked for again: say so, not that it failed.
+    setForm((f) => ({ ...f, buildings: f.buildings ?? undefined, green: f.green ?? undefined }))
     if (lens || solids) fetchFormBuildings(city).then((buildings) => keep({ buildings }), () => keep({ buildings: null }))
     if (lens) fetchFormGreen(city).then((green) => keep({ green }), () => keep({ green: null }))
     return () => { live = false }
@@ -357,10 +361,10 @@ function FormDock({ city, lens, form: { buildings: b, green: g } }: { city: City
 
 /** One line on the map: where the drawing comes from and what it leaves out. */
 function formLine(lens: FormLens, { buildings: b, green: g }: CityForm, tilted: boolean): string {
-  const heights = tilted && b ? ` Heights for ${(b.count - b.coverage.unknown).toLocaleString('en')} of ${b.count.toLocaleString('en')} buildings, the rest flat.` : ''
+  const heights = tilted && b ? ` Heights for ${(b.count - b.coverage.unknown).toLocaleString('en')} of ${b.count.toLocaleString('en')} buildings${b.coverage.estimated ? `, ${b.coverage.estimated.toLocaleString('en')} of them estimated` : ''}, the rest flat.` : ''
   if (lens === 'green') return (g === undefined ? 'Reading the satellite land cover…' : g === null ? 'No land cover data came back.'
     : b === null ? 'Dark: trees. Light: grass, shrubs. ESA 2021. No building outlines.'
-      : 'Dark: trees. Light: grass, shrubs. Near: 300 m from 0.5 ha of green. ESA 2021, OpenStreetMap.') + heights
+      : 'Dark: trees. Light: grass, shrubs. Near: 300 m from 0.5 ha of green. ESA 2021, Overture Maps.') + heights
   return (b === undefined ? 'Reading building outlines…' : b === null ? 'No building outlines came back. Nothing is drawn.'
     : `${b.tracedPct >= 1 ? `${Math.round(b.tracedPct)}% traced by machine. ` : ''}OpenStreetMap, Overture Maps, ${new Date(b.coverage.osmDate).toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' })}.${heights}`)
     + (g === null ? ' No land cover data.' : '')
@@ -456,6 +460,9 @@ function CompareMapPane({
     })
     mapRef.current = map
     map.addControl(new ScaleControl({ maxWidth: 90 }), 'bottom-left')
+    map.getContainer().addEventListener('click', (e) => {
+      if ((e.target as Element).closest('.maplibregl-ctrl-attrib-button')) map.getContainer().dataset.creditsAsked = '1'
+    }, true)
     // Credits show on open, then fold to the ⓘ so they stop covering the map.
     const folding = setTimeout(() => foldCredits(map), 6000)
     const unwire = wireBuildingPopup(map)

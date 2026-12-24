@@ -14,7 +14,7 @@
  *
  * Outlines overlap (a podium and its tower, one house drawn by two people), so
  * their areas do not add up to the ground they cover: Singapore came to 35.7%
- * that way and is 33.1%. The share is therefore read off a filled 2 m grid.
+ * that way and is 33.3%. The share is therefore read off a filled 2 m grid.
  */
 import type { CityConfig } from '../config/cities'
 import { cachedFetch, invalidateCache } from '../lib/cached-fetch'

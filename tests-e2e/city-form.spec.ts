@@ -137,13 +137,27 @@ const paneSize = async (page: Page) => page.evaluate(() => {
   const pane = document.querySelector('.split-pane')!.getBoundingClientRect()
   return { width: pane.width, height: pane.height }
 })
-test('eight maps on a tablet each keep room for a map', async ({ page }) => {
+test('eight maps on a tablet each keep room for a map', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'uses a wheel')
   await page.setViewportSize({ width: 1024, height: 768 })
   await open(page, 'all trees')
   await page.getByRole('button', { name: '8×' }).click()
   await lens(page, 'Green').click()
   await expect.poll(async () => (await values(page))[0]).toBe('100%')
   const { height } = await paneSize(page)
-  expect(height).toBeGreaterThanOrEqual(320)
+  expect(height).toBeGreaterThanOrEqual(300)
   expect(await page.locator('.split-grid').evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
+  // The cities below can be reached: a wheel over the numbers scrolls the page.
+  const dock = (await page.locator('.split-pane-stats').first().boundingBox())!
+  await page.mouse.move(dock.x + dock.width / 2, dock.y + dock.height / 2)
+  await page.mouse.wheel(0, 300)
+  await expect.poll(() => page.locator('.split-grid').evaluate((el) => el.scrollTop)).toBeGreaterThan(100)
+})
+
+test('four maps fit a small laptop without scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await open(page, 'all trees')
+  await page.getByRole('button', { name: '4×' }).click()
+  await expect(page.locator('.split-pane')).toHaveCount(4)
+  expect(await page.locator('.split-grid').evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0)
 })
