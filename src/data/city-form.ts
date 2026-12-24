@@ -9,15 +9,15 @@
  * have drawn a city. Central Yala has six of them and thousands of trees.
  *
  * Conservation law: the picture is the figure.
- *   built share = area of the shapes drawn black / area of the window
+ *   built share = ground under a shape drawn black / area of the window
  *   green + other land + water + unread = 100% of the window
  *
- * Checked 24 Dec 2026 by filling the same outlines on a 2 m grid with separate
- * code: Kranj 19.8% against 19.9 here, Ljubljana 25.8 against 26.2. The rest is
- * outlines that overlap each other, which are counted twice.
+ * Outlines overlap (a podium and its tower, one house drawn by two people), so
+ * their areas do not add up to the ground they cover: Singapore came to 35.7%
+ * that way and is 33.1%. The share is therefore read off a filled 2 m grid.
  */
 import type { CityConfig } from '../config/cities'
-import { cachedFetch } from '../lib/cached-fetch'
+import { cachedFetch, invalidateCache } from '../lib/cached-fetch'
 import type { BuildingCoverage, HeightSource } from '../lib/city-3d'
 import { timeoutSignal } from '../lib/request-timeout'
 
@@ -26,6 +26,8 @@ export const FORM_WINDOW_M = 2000
 /** Green this far outside still counts for a building near the edge. */
 const REACH_M = 300
 const PIXEL_M = 10
+/** Cells across the window when the drawn shapes are filled in: 2 m each. */
+const GRID = FORM_WINDOW_M / 2
 export const METRES_PER_FLOOR = 3
 /** Half a hectare, in 10 m pixels. */
 const PATCH_PIXELS = 50
@@ -69,6 +71,21 @@ const signedArea = (ring: Point[]) => ring.reduce((sum, p, i) => {
   const q = ring[(i + 1) % ring.length]
   return sum + p.x * q.y - q.x * p.y
 }, 0) / 2
+
+/** Fill rings (holes included) into a square grid, marking each cell whose
+ *  centre is inside. A cell filled twice is still one cell. */
+function fill(rings: Point[][], filled: Uint8Array) {
+  const ys = rings.flatMap((ring) => ring.map((p) => p.y))
+  const lo = ys.reduce((a, b) => Math.min(a, b)), hi = ys.reduce((a, b) => Math.max(a, b))
+  for (let row = Math.max(0, Math.floor(lo)); row < Math.min(GRID, Math.ceil(hi)); row++) {
+    const y = row + 0.5
+    const xs = rings.flatMap((ring) => ring.flatMap((a, i) => {
+      const b = ring[(i + 1) % ring.length]
+      return (a.y <= y) !== (b.y <= y) ? [a.x + ((y - a.y) * (b.x - a.x)) / (b.y - a.y)] : []
+    })).sort((a, b) => a - b)
+    for (let i = 0; i + 1 < xs.length; i += 2) filled.fill(1, row * GRID + Math.max(0, Math.round(xs[i])), row * GRID + Math.min(GRID, Math.round(xs[i + 1])))
+  }
+}
 
 /** One building, or part of one, as a tile holds it. Rings in tile units. */
 export interface RawShape { props: Record<string, unknown>; rings: Point[][]; part: boolean }
@@ -118,7 +135,8 @@ export function measureBuildings(tiles: RawTile[], centre: [number, number], rel
   const whole = new Map<string, { area: number; cut: boolean; cx: number; cy: number; traced: boolean; height: ReturnType<typeof heightOf> }>()
   const solids: Array<{ id: string; parent?: string; feature: GeoJSON.Feature }> = []
   const modelled = new Set<string>()
-  let built = 0
+  const filled = new Uint8Array(GRID * GRID)
+  const left = toX(win.west), top = toY(win.north), cells = GRID / (toX(win.east) - left)
 
   for (const tile of tiles) {
     const e = tile.extent
@@ -152,7 +170,7 @@ export function measureBuildings(tiles: RawTile[], centre: [number, number], rel
       }
       const area = cut.reduce((sum, ring) => sum + signedArea(ring), 0) * m2
       const full = rings.reduce((sum, ring) => sum + signedArea(clipRing(ring, own)), 0) * m2
-      built += area
+      fill(cut.map((ring) => ring.map((p) => ({ x: (tile.x + p.x / e - left) * cells, y: (tile.y + p.y / e - top) * cells }))), filled)
       footprints.push({ type: 'Feature', geometry, properties: {} })
       solids.push({ id, feature: { type: 'Feature', geometry, properties: { ...height, name: props['@name'] } } })
       const c = cut[0].reduce((s, p) => ({ x: s.x + p.x / cut[0].length, y: s.y + p.y / cut[0].length }), { x: 0, y: 0 })
@@ -169,7 +187,7 @@ export function measureBuildings(tiles: RawTile[], centre: [number, number], rel
     footprints: { type: 'FeatureCollection', features: footprints },
     // A building modelled in parts is drawn from its parts, not twice.
     solids: { type: 'FeatureCollection', features: solids.filter((s) => s.parent || !modelled.has(s.id)).map((s) => s.feature) },
-    builtPct: (built / FORM_WINDOW_M ** 2) * 100,
+    builtPct: (filled.reduce((sum, cell) => sum + cell, 0) / filled.length) * 100,
     count: all.length,
     perKm2: all.length / (FORM_WINDOW_M / 1000) ** 2,
     medianM2: areas.length ? areas[Math.floor(areas.length / 2)] : null,
@@ -186,13 +204,17 @@ export function measureBuildings(tiles: RawTile[], centre: [number, number], rel
  *  a release written into this file would stop working by itself. */
 async function openBuildings() {
   const { PMTiles } = await import('pmtiles')
-  const res = await fetch('https://stac.overturemaps.org/catalog.json', { signal: timeoutSignal(15_000) })
-  if (!res.ok) throw new Error(`Overture catalogue ${res.status}`)
-  const catalog = await res.json() as { links?: Array<{ rel: string; href: string }> }
-  const releases = (catalog.links ?? []).flatMap((l) => (l.rel === 'child' ? l.href.match(/\d{4}-\d{2}-\d{2}\.\d+/) ?? [] : [])).sort().reverse()
+  const store = 'https://overturemaps-extras-us-west-2.s3.amazonaws.com'
+  // Asked of the store that holds the tiles. Overture's own catalogue is one more
+  // server that can refuse: it answered 429 for hours on 24 Dec 2026.
+  const res = await fetch(`${store}/?list-type=2&prefix=tiles/&delimiter=/`, { signal: timeoutSignal(15_000) })
+  if (!res.ok) throw new Error(`Overture releases ${res.status}`)
+  const releases = [...new Set((await res.text()).match(/\d{4}-\d{2}-\d{2}\.\d+/g) ?? [])].sort().reverse()
   for (const release of releases.slice(0, 2)) {
-    const archive = new PMTiles(`https://overturemaps-extras-us-west-2.s3.amazonaws.com/tiles/${release}/buildings.pmtiles`)
-    try { await archive.getHeader(); return { archive, release: release.slice(0, 10) } } catch { /* listed before its tiles were up: use the one before */ }
+    const archive = new PMTiles(`${store}/tiles/${release}/buildings.pmtiles`)
+    // getHeader takes no signal, and a stalled line would leave "Reading…" up for good.
+    const late = new Promise<never>((_, reject) => { setTimeout(() => reject(new Error('timeout')), 20_000) })
+    try { await Promise.race([archive.getHeader(), late]); return { archive, release: release.slice(0, 10) } } catch { /* listed before its tiles were up: use the one before */ }
   }
   throw new Error('No Overture release online')
 }
@@ -209,7 +231,10 @@ export function fetchFormBuildings(city: Pick<CityConfig, 'center'>): Promise<Fo
     const wanted: Array<[number, number]> = []
     for (let x = col(win.west); x <= col(win.east); x++) for (let y = row(win.north); y <= row(win.south); y++) wanted.push([x, y])
     const tiles = await Promise.all(wanted.map(async ([x, y]): Promise<RawTile> => {
-      const data = await archive.getZxy(TILE_ZOOM, x, y, timeoutSignal(45_000))
+      const data = await archive.getZxy(TILE_ZOOM, x, y, timeoutSignal(45_000)).catch((err: unknown) => {
+        invalidateCache('form/overture') // the archive remembers a failed read; the next try needs a new one
+        throw err
+      })
       const layers = data ? new VectorTile(new PbfReader(new Uint8Array(data.data))).layers : {}
       const shapes: RawShape[] = []
       for (const [name, part] of [['building', false], ['building_part', true]] as const) {
@@ -257,7 +282,8 @@ export function measureCover(rgba: Uint8ClampedArray, size: number, centre: [num
     return x >= margin && x < size - margin && y >= margin && y < size - margin
   })
   const share = (...kinds: Cover[]) => (inner.filter((c) => kinds.includes(c)).length / inner.length) * 100
-  if (share('unread') > 1) throw new Error('Land cover: part of this square was not read')
+  // The margin too: unread ground there would lower the 300 m figure in silence.
+  if (cover.filter((c) => c === 'unread').length > cover.length / 100) throw new Error('Land cover: part of this square was not read')
 
   // Patches: green pixels that touch, side to side.
   const green = cover.map((c) => c === 'tree' || c === 'low')

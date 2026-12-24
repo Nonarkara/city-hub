@@ -12,14 +12,14 @@ const SOURCES = ['form-cover', 'form-buildings', 'form-frame']
 /** Printed-map colours: one step per meaning, and the buildings recede on green. */
 const INK: Partial<Record<Cover, [number, number, number]>> = { tree: [46, 107, 62], low: [150, 184, 112], water: [176, 200, 212] }
 
-function coverPicture({ cover, size }: FormGreen): string {
+function coverPicture({ cover, size }: FormGreen): HTMLCanvasElement {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = size
   const ctx = canvas.getContext('2d')!
   const picture = ctx.createImageData(size, size)
   cover.forEach((c, i) => { const ink = INK[c]; if (ink) picture.data.set([...ink, 255], i * 4) })
   ctx.putImageData(picture, 0, 0)
-  return canvas.toDataURL()
+  return canvas
 }
 
 function clear(map: MapLibreMap) {
@@ -38,7 +38,9 @@ export function keepForm(map: MapLibreMap, lens: FormLens, center: [number, numb
     map.addLayer({ id: 'ly-form-sheet', type: 'background', paint: { 'background-color': '#f5f5f0' } }, under)
     if (lens === 'green' && green) {
       const b = squareAround(center, green.size * 10)
-      map.addSource('form-cover', { type: 'image', url: coverPicture(green), coordinates: [[b.west, b.north], [b.east, b.north], [b.east, b.south], [b.west, b.south]] })
+      // The canvas itself: MapLibre fetches a picture by address, and the site's
+      // security policy (public/_headers) refuses data: addresses.
+      map.addSource('form-cover', { type: 'canvas', canvas: coverPicture(green), animate: false, coordinates: [[b.west, b.north], [b.east, b.north], [b.east, b.south], [b.west, b.south]] })
       map.addLayer({ id: 'ly-form-cover', type: 'raster', source: 'form-cover', paint: { 'raster-resampling': 'nearest', 'raster-fade-duration': 0 } }, under)
     }
     if (buildings) {

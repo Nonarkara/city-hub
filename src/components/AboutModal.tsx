@@ -145,7 +145,9 @@ export function AboutModal() {
             their public terms. Map labels and searched places use OpenStreetMap data
             © OpenStreetMap contributors, with labels served by CARTO. Building outlines in
             Figure-ground, Green and 3D are © OpenStreetMap contributors and Overture Maps
-            Foundation, some of them traced by Microsoft and Google from satellite images.
+            Foundation, with data from Esri Community Maps and the Instituto Geográfico
+            Nacional de España, some of them traced by Microsoft and Google from satellite
+            images.
             Green is © ESA WorldCover project 2021, containing modified Copernicus Sentinel
             data, served by Microsoft Planetary Computer. It counts trees, grass and shrubs
             in 10 m squares, private gardens included; small street trees are missed.

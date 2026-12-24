@@ -62,6 +62,11 @@
 
 /* The place comes before its readings: on a phone the name used to sit at the
    bottom of the map, below the numbers it belonged to. */
+.split-pane-city small { margin-left: 8px; color: var(--cmp-quiet); font: 12px var(--font-body); }
+/* A link in the line, so the line stays two rows; the finger gets 40 px of it. */
+.split-pane-heights button { position: relative; margin-left: 6px; padding: 0; border: 0; background: none; color: var(--amber); font: inherit; text-decoration: underline; white-space: nowrap; }
+.split-pane-heights button::after { content: ''; position: absolute; inset: -12px -8px; }
+.split-pane:has(.maplibregl-compact-show) .split-pane-heights--form { visibility: hidden; }
 .split-pane-city { grid-column: 1 / -1; padding: 0 6px 1px; font: 600 15px/1.2 var(--font-display); }
 
 /* What the 3D view does and does not know, one line on the map it describes */

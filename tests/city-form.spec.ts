@@ -32,8 +32,20 @@ test('only the ground inside the square counts', () => {
   const half = FORM_WINDOW_M / 2
   const form = measure([{ id: 'edge', east: half - 100, south: 0, side: 200 }, { id: 'out', east: half + 50, south: 0, side: 100 }])
   expect(form.count).toBe(1)
-  expect(form.builtPct).toBeCloseTo((100 * 200) / FORM_WINDOW_M ** 2 * 100, 2)
+  expect(form.builtPct).toBeCloseTo((100 * 200) / FORM_WINDOW_M ** 2 * 100, 1)
   expect(form.medianM2).toBeNull() // cut by the edge, so its size is not known
+})
+
+test('ground under two overlapping outlines is counted once, a courtyard not at all', () => {
+  const twice = measure([{ id: 'a', east: 0, south: 0, side: 400 }, { id: 'b', east: 0, south: 0, side: 400 }])
+  expect(twice.count).toBe(2)
+  expect(twice.builtPct).toBeCloseTo(4, 1)
+  const tiles = place([{ id: 'a', east: 0, south: 0, side: 400 }])
+  for (const { shapes } of tiles) for (const { rings } of shapes) {
+    const [a, b, c] = rings[0], q = (b.x - a.x) / 4
+    rings.push([{ x: a.x + q, y: a.y + q }, { x: a.x + q, y: c.y - q }, { x: c.x - q, y: c.y - q }, { x: c.x - q, y: a.y + q }])
+  }
+  expect(measureBuildings(tiles, CENTRE, '2026-12-16').builtPct).toBeCloseTo(3, 1)
 })
 
 test('a height stands only where the source gave one, and says who did', () => {

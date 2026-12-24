@@ -45,12 +45,18 @@ const COARSE_LENS_MPP = 60
 /** Side of the study window in data/city-image.ts (studyBounds). */
 const STUDY_WINDOW_M = 4000
 /** Metres per pixel that fit a study window in this map with a margin. */
-const studyScale = (map: MapLibreMap, side: number) => {
+const studyScale = (map: MapLibreMap, side: number, tilted: boolean) => {
   const { clientWidth, clientHeight } = map.getContainer()
   // The measured square is the figure itself: clear of the numbers above it and
   // the line below it, or eight small maps show it with its edges covered.
   const covered = side === FORM_WINDOW_M ? 2 * 84 : 56
-  return side / Math.max(1, Math.min(clientWidth - 56, clientHeight - covered))
+  // Turned and tilted, the square is about a third wider on screen.
+  return side / Math.max(1, Math.min((clientWidth - 56) / (tilted ? 1.35 : 1), clientHeight - covered))
+}
+const foldCredits = (map: MapLibreMap) => {
+  const credits = map.getContainer().querySelector('.maplibregl-ctrl-attrib')
+  credits?.classList.remove('maplibregl-compact-show')
+  credits?.removeAttribute('open')
 }
 // MAX_PANES = 8 (enforced via panel-count button presets: 2 / 4 / 6 / 8)
 const MIN_PANES = 2
@@ -301,18 +307,21 @@ const feedEnvelope = (fetchedAt: number | null | undefined, ttlMs: number): stri
 /** Undefined while it loads, null when the source had no answer. */
 interface CityForm { buildings?: FormBuildings | null; green?: FormGreen | null }
 
-function useCityForm(city: CityConfig, wantBuildings: boolean, wantGreen: boolean): CityForm {
+function useCityForm(city: CityConfig, lens: FormLens | null, solids: boolean): CityForm & { retry: () => void } {
   const [form, setForm] = useState<{ key: string } & CityForm>({ key: '' })
+  const [attempt, setAttempt] = useState(0)
   const key = city.center.join()
   useEffect(() => {
     let live = true
     const keep = (part: CityForm) => { if (live) setForm((f) => ({ ...(f.key === key ? f : { key }), ...part })) }
-    if (wantBuildings) fetchFormBuildings(city).then((buildings) => keep({ buildings }), () => keep({ buildings: null }))
-    if (wantGreen) fetchFormGreen(city).then((green) => keep({ green }), () => keep({ green: null }))
+    if (lens || solids) fetchFormBuildings(city).then((buildings) => keep({ buildings }), () => keep({ buildings: null }))
+    if (lens) fetchFormGreen(city).then((green) => keep({ green }), () => keep({ green: null }))
     return () => { live = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, wantBuildings, wantGreen])
-  return form.key === key ? form : {}
+    // `lens` as such, not only whether there is one: what failed is asked for
+    // again on the next press, and what arrived comes back from memory.
+  }, [key, lens, solids, attempt])
+  return { ...(form.key === key ? form : {}), retry: () => { setForm({ key: '' }); setAttempt(attempt + 1) } }
 }
 
 const pct = (v: number) => `${v < 10 ? v.toFixed(1) : Math.round(v)}%`
@@ -334,7 +343,7 @@ function FormDock({ city, lens, form: { buildings: b, green: g } }: { city: City
   ]
   return (
     <div className="split-pane-stats" aria-label={`${city.name} measured form`}>
-      <strong className="split-pane-city">{city.name}</strong>
+      <strong className="split-pane-city">{city.name}<small>central 2 × 2 km</small></strong>
       {rows.map(([label, value, unit]) => (
         <div key={label} className="split-pane-stat">
           <span className="split-pane-stat-label">{label}</span>
@@ -347,11 +356,14 @@ function FormDock({ city, lens, form: { buildings: b, green: g } }: { city: City
 }
 
 /** One line on the map: where the drawing comes from and what it leaves out. */
-function formLine(lens: FormLens, { buildings: b, green: g }: CityForm): string {
-  if (lens === 'green') return g === undefined ? 'Reading the satellite land cover…' : g === null ? 'No land cover data came back. Nothing is drawn.'
-    : 'Dark: trees. Light: grass, shrubs, gardens. Near: within 300 m of half a hectare of green. ESA, 2021.'
-  return b === undefined ? 'Reading building outlines…' : b === null ? 'No building outlines came back. Nothing is drawn.'
-    : `Central 2 × 2 km.${b.tracedPct >= 1 ? ` ${Math.round(b.tracedPct)}% traced by machine.` : ''} Overture Maps, ${new Date(b.coverage.osmDate).toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' })}.`
+function formLine(lens: FormLens, { buildings: b, green: g }: CityForm, tilted: boolean): string {
+  const heights = tilted && b ? ` Heights for ${(b.count - b.coverage.unknown).toLocaleString('en')} of ${b.count.toLocaleString('en')} buildings, the rest flat.` : ''
+  if (lens === 'green') return (g === undefined ? 'Reading the satellite land cover…' : g === null ? 'No land cover data came back.'
+    : b === null ? 'Dark: trees. Light: grass, shrubs. ESA 2021. No building outlines.'
+      : 'Dark: trees. Light: grass, shrubs. Near: 300 m from 0.5 ha of green. ESA 2021, OpenStreetMap.') + heights
+  return (b === undefined ? 'Reading building outlines…' : b === null ? 'No building outlines came back. Nothing is drawn.'
+    : `${b.tracedPct >= 1 ? `${Math.round(b.tracedPct)}% traced by machine. ` : ''}OpenStreetMap, Overture Maps, ${new Date(b.coverage.osmDate).toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' })}.${heights}`)
+    + (g === null ? ' No land cover data.' : '')
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -395,6 +407,9 @@ function CompareMapPane({
   // Whether the pane is currently zoomed into a study window rather than the
   // city view. Used to put the camera back when City image is switched off.
   const wasStudy = useRef<number | null>(null)
+  /** The scale that last fitted the measured square to this pane. */
+  const fitted = useRef(0)
+  const refit = useRef(() => {})
   const coarse = useRef(isTemporalBasemap(state.basemap))
   const [image, setImage] = useState<CityImage | null>(null)
   const [imageError, setImageError] = useState(false)
@@ -410,8 +425,21 @@ function CompareMapPane({
   const city = cities.find((c) => c.id === state.cityId) ?? cities[0]
   const temporal = isTemporalBasemap(state.basemap)
   const study = cityElement ? STUDY_WINDOW_M : formLens ? FORM_WINDOW_M : null
-  const form = useCityForm(city, !!formLens || (view3d && !city.buildings3dUrl), !!formLens)
+  const form = useCityForm(city, formLens, view3d && !city.buildings3dUrl)
   const outlines = formLens || !city.buildings3dUrl ? form.buildings : undefined
+  // The square stays whole when the pane changes size or tilts, unless the
+  // reader has moved the map: then it is theirs.
+  refit.current = () => {
+    const map = mapRef.current
+    if (!map || !formLens) return
+    const { lng, lat } = map.getCenter()
+    const at = toGround({ center: [lng, lat], zoom: map.getZoom(), bearing: 0, pitch: 0 }, city.center)
+    const fit = studyScale(map, FORM_WINDOW_M, view3d)
+    const close = (mpp: number) => Math.abs(at.mpp / mpp - 1) < 0.03
+    if (Math.hypot(at.east, at.north) > 10 * at.mpp || !(close(fitted.current) || close(fit))) return
+    fitted.current = fit
+    onHome(state.id, fit)
+  }
   const imageFeatures = image?.collection.features.filter((feature) => feature.properties?.kind === cityElement) ?? []
 
   useEffect(() => {
@@ -429,11 +457,7 @@ function CompareMapPane({
     mapRef.current = map
     map.addControl(new ScaleControl({ maxWidth: 90 }), 'bottom-left')
     // Credits show on open, then fold to the ⓘ so they stop covering the map.
-    const foldCredits = setTimeout(() => {
-      const credits = map.getContainer().querySelector('.maplibregl-ctrl-attrib')
-      credits?.classList.remove('maplibregl-compact-show')
-      credits?.removeAttribute('open')
-    }, 6000)
+    const folding = setTimeout(() => foldCredits(map), 6000)
     const unwire = wireBuildingPopup(map)
     map.on('moveend', () => setNear(map.getZoom() >= BUILDINGS_FROM_ZOOM))
     onMap(state.id, map)
@@ -441,9 +465,9 @@ function CompareMapPane({
     // added layers). 'styledata' fires when the new style settles; applyTraffic
     // self-guards on isStyleLoaded() and is idempotent, so repeat calls are safe.
     map.on('styledata', () => applyTraffic(map, trafficOnRef.current))
-    const ro = new ResizeObserver(() => map.resize())
+    const ro = new ResizeObserver(() => { map.resize(); refit.current() })
     ro.observe(containerRef.current)
-    return () => { clearTimeout(foldCredits); ro.disconnect(); unwire(); onMap(state.id, null); map.remove(); mapRef.current = null }
+    return () => { clearTimeout(folding); ro.disconnect(); unwire(); onMap(state.id, null); map.remove(); mapRef.current = null }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -598,7 +622,7 @@ function CompareMapPane({
       // is real, labelled context rather than a claim about the city image.
       // Frame the 4 km study window on entering; after that the view is the
       // reader's, across lenses and city changes alike.
-      if (wasStudy.current !== study) onHome(state.id, studyScale(map, study))
+      if (wasStudy.current !== study) onHome(state.id, fitted.current = studyScale(map, study, view3d && !!formLens))
       wasStudy.current = study
       return
     }
@@ -623,21 +647,37 @@ function CompareMapPane({
     const map = mapRef.current
     if (!map || curCity.current === state.cityId) return
     curCity.current = state.cityId
-    onCity(state.id, study ? studyScale(map, study) : temporal ? COARSE_LENS_MPP : undefined)
+    onCity(state.id, study ? studyScale(map, study, view3d && !!formLens) : temporal ? COARSE_LENS_MPP : undefined)
   }, [state.cityId, city.center, city.zoom])
 
   // The same 3D scene the single-city view uses.
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
-    return keepCity3D(map, view3d ? city : null, true, outlines)
-  }, [view3d, city, outlines])
+    // Under a lens the outlines measured here are the only ones shown: the city's
+    // own file covers other ground, and the numbers above would not be its numbers.
+    return keepCity3D(map, !view3d ? null : formLens ? { ...city, buildings3dUrl: undefined } : city, true, outlines)
+  }, [view3d, city, outlines, !!formLens])
+
+  useEffect(() => refit.current(), [view3d])
 
   useEffect(() => {
     const map = mapRef.current
     if (!map || !formLens) return
     return keepForm(map, formLens, city.center, form.buildings ?? null, form.green ?? null)
   }, [formLens, city, form.buildings, form.green, view3d])
+
+  // The credits open by themselves when a map loads, over the square and over
+  // the line that names the sources. Here they start folded behind the ⓘ.
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !formLens) return
+    const fold = () => foldCredits(map)
+    fold()
+    map.on('sourcedata', fold)
+    const done = setTimeout(() => map.off('sourcedata', fold), 6000)
+    return () => { clearTimeout(done); map.off('sourcedata', fold) }
+  }, [!!formLens])
 
   return (
     <div className="split-pane">
@@ -714,8 +754,12 @@ function CompareMapPane({
         {image && <small>OSM reference · retrieved {freshnessLabel(image.fetchedAt)}{image.sourceTime ? ` · source ${image.sourceTime.slice(0, 10)}` : ' · source date unavailable'}</small>}
       </div>}
 
-      {formLens ? <p className="split-pane-heights split-pane-heights--form">{view3d && outlines ? coverageLine(city, outlines) : formLine(formLens, form)}</p>
-        : view3d && !cityElement && <p className="split-pane-heights">{!city.buildings3dUrl && outlines === undefined ? 'Reading building outlines…' : !near && !outlines ? 'Zoom in to see buildings.' : coverageLine(city, outlines)}</p>}
+      {(formLens || (view3d && !cityElement)) && <p className={`split-pane-heights ${formLens ? 'split-pane-heights--form' : ''}`}>
+        {formLens ? formLine(formLens, form, view3d)
+          : city.buildings3dUrl || outlines ? (near || outlines ? coverageLine(city, outlines) : 'Zoom in to see buildings.')
+          : outlines === undefined ? 'Reading building outlines…' : 'No building outlines came back. Terrain only.'}
+        {((!city.buildings3dUrl || formLens) && form.buildings === null || formLens && form.green === null) && <button type="button" onClick={form.retry}>Try again</button>}
+      </p>}
 
       {/* Close button — only shown when canRemove */}
       {canRemove && (

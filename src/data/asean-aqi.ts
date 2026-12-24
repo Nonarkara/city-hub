@@ -19,7 +19,7 @@ export interface ASEANCity {
 
 export const ASEAN_PEERS: ASEANCity[] = [
   { id: 'bangkok',   name: 'BANGKOK',   country: 'TH', flag: '🇹🇭', lat: 13.7563, lng: 100.5018 },
-  { id: 'singapore', name: 'SINGAPORE', country: 'SG', flag: '🇸🇬', lat: 1.3521,  lng: 103.8198 },
+  { id: 'singapore', name: 'SINGAPORE', country: 'SG', flag: '🇸🇬', lat: 1.2899,  lng: 103.8519 },
   { id: 'kl',        name: 'KUALA LUMPUR', country: 'MY', flag: '🇲🇾', lat: 3.1390,  lng: 101.6869 },
   { id: 'manila',    name: 'MANILA',    country: 'PH', flag: '🇵🇭', lat: 14.5995, lng: 120.9842 },
   { id: 'jakarta',   name: 'JAKARTA',   country: 'ID', flag: '🇮🇩', lat: -6.2088, lng: 106.8456 },

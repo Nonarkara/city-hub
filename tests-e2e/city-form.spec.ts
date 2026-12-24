@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 
 /** The two sources are far away and not ours: what is tested here is what the
@@ -74,4 +75,75 @@ test('the line under a 3D map names the source that was drawn', async ({ page })
   expect(lines[0]).toContain('OpenStreetMap')
   expect(lines[1]).toMatch(/1 recorded, 0 unknown.*2 × 2 km\. Overture Maps/)
   expect(lines[2]).toContain('No buildings for Nowhere')
+})
+
+/** Share of the map's middle that is tree green, read off the screen. */
+const greenOnScreen = async (page: Page) => {
+  const shot = (await page.locator('.split-pane').first().screenshot()).toString('base64')
+  return page.evaluate(async (data) => {
+    const img = new Image(); img.src = `data:image/png;base64,${data}`; await img.decode()
+    const c = document.createElement('canvas'); c.width = c.height = 100
+    const x = c.getContext('2d')!; x.drawImage(img, img.width / 2 - 50, img.height / 2 - 50, 100, 100, 0, 0, 100, 100)
+    const d = x.getImageData(0, 0, 100, 100).data
+    let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 1] > d[i] + 30 && d[i + 1] > d[i + 2] + 20) n++
+    return n / 10_000
+  }, shot)
+}
+
+test('green is really on the map under the security policy the site is served with', async ({ page }) => {
+  const policy = /Content-Security-Policy: (.*)/.exec(readFileSync('public/_headers', 'utf8'))![1]
+  // The dev server needs inline scripts; everything else is the live policy.
+  const live = policy.split('; ').filter((rule) => !/^(script-src|default-src|style-src)/.test(rule)).join('; ')
+  await page.route((url) => url.pathname === '/', async (route) => {
+    const res = await route.fetch()
+    await route.fulfill({ response: res, headers: { ...res.headers(), 'content-security-policy': live } })
+  })
+  const refused: string[] = []
+  page.on('console', (m) => { if (/Content Security Policy/.test(m.text())) refused.push(m.text()) })
+  await open(page, 'all trees')
+  await lens(page, 'Green').click()
+  await expect.poll(() => greenOnScreen(page)).toBeGreaterThan(0.9)
+  expect(refused).toEqual([])
+})
+
+test('asking again works once the source is back', async ({ page }) => {
+  await open(page, 'down')
+  await lens(page, 'Green').click()
+  const again = page.locator('.split-pane').first().getByRole('button', { name: 'Try again' })
+  await expect(again).toBeVisible()
+  await page.unroute(/planetarycomputer/)
+  await page.route(/planetarycomputer/, async (r) => r.fulfill({ contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: Buffer.from(await page.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = c.height = 260
+    const x = c.getContext('2d')!; x.fillStyle = 'rgb(0,100,0)'; x.fillRect(0, 0, 260, 260)
+    return c.toDataURL().split(',')[1]
+  }), 'base64') }))
+  await again.click()
+  await expect.poll(async () => (await values(page))[0]).toBe('100%')
+})
+
+test('buildings of another source never stand in for the ones that did not come', async ({ page }) => {
+  let own = 0
+  page.on('request', (r) => { if (/bkk-buildings/.test(r.url())) own++ })
+  await open(page, 'all trees')
+  await page.goto('/?city=bangkok&lens=esri-imagery', { waitUntil: 'domcontentloaded' })
+  await lens(page, 'Figure-ground').click()
+  await expect(page.locator('.split-pane-heights').first()).toHaveText(/Nothing is drawn/)
+  await lens(page, '3D').click()
+  await page.waitForTimeout(1500)
+  expect(own).toBe(0)
+})
+
+const paneSize = async (page: Page) => page.evaluate(() => {
+  const pane = document.querySelector('.split-pane')!.getBoundingClientRect()
+  return { width: pane.width, height: pane.height }
+})
+test('eight maps on a tablet each keep room for a map', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await open(page, 'all trees')
+  await page.getByRole('button', { name: '8×' }).click()
+  await lens(page, 'Green').click()
+  await expect.poll(async () => (await values(page))[0]).toBe('100%')
+  const { height } = await paneSize(page)
+  expect(height).toBeGreaterThanOrEqual(320)
+  expect(await page.locator('.split-grid').evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
 })
