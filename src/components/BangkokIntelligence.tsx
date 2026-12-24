@@ -789,7 +789,7 @@ export const BangkokIntelligence = memo(function BangkokIntelligence() {
           <div className="ki-block-note">
             Strongest: {strong?.label ?? '—'} ({strong?.value ?? '—'}).
             Weakest: {weak?.label ?? '—'} ({weak?.value ?? '—'}).
-            Integrated sources: {B.liveSources}/{B.totalSources}. Runtime health is shown separately; Thaiwater remains catalogued but paused until a stable station endpoint is verified.
+            Integrated sources: {B.liveSources}/{B.totalSources}. Runtime health is shown separately; Thaiwater water quality is still paused.
           </div>
         </div>
       )}

@@ -29,7 +29,8 @@ import { fetchAir4ThaiGeoJSON } from '../../data/air4thai'
 import { fetchEarthquakeGeoJSON } from '../../data/tmd-earthquake'
 import { fetchOsmEmergency, fetchOsmEducation, takeOsmDegradedNotice } from '../../data/osm-pois'
 import { useToastStore } from '../../store/toastStore'
-import { fetchWaterQualityGeoJSON, fetchWaterLevelGeoJSON } from '../../data/thaiwater'
+import { fetchWaterQualityGeoJSON } from '../../data/thaiwater'
+import { fetchCanalGeoJSON } from '../../data/bma-canals'
 import { fetchTrafficIncidentGeoJSON, fetchBangkokTrafficFlow, tomtomKeyAvailable } from '../../data/tomtom-traffic'
 import { fetchAirbnbGeoJSON } from '../../data/airbnb'
 import { PM25_COLORS, AQI_COLORS } from '../../config/bangkok-layers'
@@ -155,6 +156,10 @@ export function useBangkokLayers(
             if (id === 'itic-incidents' && !state.wiredPopups.has('itic-incidents')) {
               state.popups.push(wireIticPopup(map))
               state.wiredPopups.add('itic-incidents')
+            }
+            if (id === 'water-level' && !state.wiredPopups.has('water-level')) {
+              state.popups.push(wireCanalPopup(map))
+              state.wiredPopups.add('water-level')
             }
             if (id === 'traffy-issues' && !state.wiredPopups.has('traffy')) {
               state.popups.push(wireTraffyPopup(map))
@@ -1028,6 +1033,29 @@ function wireIticPopup(map: MapLibre): MapLibrePopup {
   return popup
 }
 
+function wireCanalPopup(map: MapLibre): MapLibrePopup {
+  const popup = new Popup({ closeButton: true, closeOnClick: true, className: 'city-popup' })
+  const metres = (v: unknown) => (v == null ? 'none' : `${Number(v).toFixed(2)} m`)
+  map.on('click', 'ly-water-level', (e) => {
+    const f = e.features?.[0]
+    if (!f || f.geometry.type !== 'Point') return
+    const p = f.properties ?? {}
+    const read = new Date(Number(p.readAt))
+    const when = Number.isNaN(read.getTime()) ? 'unknown' : read.toLocaleString('en-GB', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+    popup.setLngLat((f.geometry.coordinates as [number, number]).slice() as [number, number]).setHTML(`
+      <div class="popup-pm25">
+        <div class="popup-station">${escape(String(p.name))}${p.nameTH ? ` · ${escape(String(p.nameTH))}` : ''}</div>
+        <div class="popup-row"><span class="popup-val" style="color:${escape(String(p.color))}">${p.status === 'silent' ? 'No current reading' : metres(p.level)}</span></div>
+        <div class="popup-row popup-meta"><span class="popup-label">ABOVE SEA LEVEL</span><span>alert ${metres(p.warning)}, critical ${metres(p.critical)}</span></div>
+        <div class="popup-row popup-meta"><span class="popup-label">LAST HEARD</span><span>${when}</span></div>
+        <div class="popup-row popup-meta"><span class="popup-label">SOURCE</span><span>Bangkok drainage department</span></div>
+      </div>`).addTo(map)
+  })
+  map.on('mouseenter', 'ly-water-level', () => { map.getCanvas().style.cursor = 'pointer' })
+  map.on('mouseleave', 'ly-water-level', () => { map.getCanvas().style.cursor = '' })
+  return popup
+}
+
 async function addTraffyIssues(map: MapLibre) {
   const data = await fetchTraffyGeoJSON(500)
   // Clustering dramatically reduces GPU geometry count when zoomed out.
@@ -1257,7 +1285,7 @@ async function addWaterQuality(map: MapLibre) {
 }
 
 async function addWaterLevel(map: MapLibre) {
-  const data = await fetchWaterLevelGeoJSON()
+  const data = await fetchCanalGeoJSON()
   map.addSource('src-water-level', { type: 'geojson', data, generateId: true })
   map.addLayer({
     id: 'ly-water-level',
@@ -1265,7 +1293,7 @@ async function addWaterLevel(map: MapLibre) {
     source: 'src-water-level',
     paint: {
       'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 5, 14, 12],
-      'circle-color': ['coalesce', ['get', 'color'], '#4caf50'],
+      'circle-color': ['coalesce', ['get', 'color'], '#9e9e9e'],
       'circle-stroke-color': '#0a0a0a',
       'circle-stroke-width': 1.5,
       'circle-opacity': 0.9,

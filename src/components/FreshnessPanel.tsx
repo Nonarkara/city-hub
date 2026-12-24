@@ -47,7 +47,7 @@ const FEEDS: FeedDescriptor[] = [
   { key: 'tmd/earthquakes',               label: 'EARTHQUAKES',     source: 'TMD'         },
   { key: 'osm/pois-bangkok',              label: 'OSM POIS',        source: 'OSM'         },
   { key: 'thaiwater/quality',             label: 'WATER QUALITY',   source: 'Thaiwater'   },
-  { key: 'thaiwater/levels',              label: 'WATER LEVELS',    source: 'Thaiwater'   },
+  { key: 'bma/canals',                    label: 'WATER LEVELS',    source: 'BMA'         },
   { key: 'tomtom/bangkok-flow',           label: 'TRAFFIC FLOW',    source: 'TomTom'      },
   { key: 'tomtom/bangkok-incidents',      label: 'TRAFFIC INCIDENTS', source: 'TomTom'    },
   { key: 'airbnb/bangkok-listings',       label: 'AIRBNB DENSITY',  source: 'InsideAirbnb' },

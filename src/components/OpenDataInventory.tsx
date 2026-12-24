@@ -26,7 +26,7 @@ const CITY_SOURCES: Record<string, DataSource[]> = {
     { name: 'Traffy Fondue',  org: 'NECTEC',                                url: 'https://www.traffy.in.th',         language: 'TH',    status: 'active',     notes: '1.3M+ citizen reports' },
     { name: 'BMA Open Data',  org: 'Bangkok Metropolitan Admin',            url: 'https://data.bangkok.go.th',       language: 'TH',    status: 'active',     notes: '1,431 datasets' },
     { name: 'TMD',            org: 'Thai Meteorological Department',        url: 'https://www.tmd.go.th',            language: 'EN/TH', status: 'active',     notes: '7-day forecast, earthquakes' },
-    { name: 'Thaiwater',      org: 'Hydro-Informatics Institute',           url: 'https://www.thaiwater.net',        language: 'EN/TH', status: 'available',  notes: 'Portal verified; public station API needs a stable integration endpoint' },
+    { name: 'Thaiwater',      org: 'Hydro-Informatics Institute',           url: 'https://www.thaiwater.net',        language: 'EN/TH', status: 'available',  notes: 'Water quality paused; canal levels come straight from the city' },
     { name: 'data.go.th',     org: 'Digital Government Development Agency', url: 'https://data.go.th',               language: 'EN/TH', status: 'active',     notes: 'National open-data portal' },
     { name: 'DEQP',           org: 'Department of Environmental Quality',   url: 'https://www.deqp.go.th',           language: 'TH',    status: 'available',  notes: 'Burning-season alerts (seasonal)' },
   ],

@@ -12,10 +12,9 @@ import { bangkokPm25Live, centralFloods, type Pm25Live } from '../data/gistda'
 import { bangkokWeather, fetchWeather, type CityWeather } from '../data/openmeteo'
 import { bangkokAQI, fetchAQI, type CityAQI } from '../data/openmeteo-aq'
 import { fetchTraffyStats, type TraffyStats } from '../data/traffy'
-import { fetchThaiwaterLevels, type WaterLevelStation } from '../data/thaiwater'
+import { fetchCanals, summariseCanals, type CanalSummary } from '../data/bma-canals'
 import { fetchAir4ThaiBangkok } from '../data/air4thai'
 import { FloodCascadePanel } from './FloodCascadePanel'
-import { useFloodComplaintCorrelation } from '../hooks/useFloodComplaintCorrelation'
 import { fetchAllASEAN, type CityAQI as ASEANCityAQI } from '../data/asean-aqi'
 import { computeVitals, pm25ToRisk, RISK_COLOR, type RiskLevel } from '../lib/risk'
 import { getSeasonalHazards } from '../lib/seasonal-context'
@@ -57,11 +56,10 @@ function BangkokVitals() {
   const [floodCount, setFloodCount] = useState<number | null>(null)
   const [aqi, setAqi]         = useState<CityAQI | null>(null)
   const [traffy, setTraffy]   = useState<TraffyStats | null>(null)
-  const [worstWater, setWorstWater]   = useState<WaterLevelStation | null>(null)
+  const [canals, setCanals]           = useState<CanalSummary | null>(null)
   const [pcdPm25, setPcdPm25]         = useState<{ avg: number; stations: number; worst: string } | null>(null)
   const [aseanRank, setAseanRank]     = useState<{ rank: number; total: number; best: string; worst: string } | null>(null)
   const seasonalHazards     = getSeasonalHazards('bangkok')
-  const floodCorrelation    = useFloodComplaintCorrelation()
 
   useEffect(() => {
     let cancelled = false
@@ -72,7 +70,7 @@ function BangkokVitals() {
         centralFloods().catch((): null => null),
         bangkokAQI().catch((): null => null),
         fetchTraffyStats().catch((): null => null),
-        fetchThaiwaterLevels().catch((): WaterLevelStation[] => []),
+        fetchCanals().then(summariseCanals).catch((): null => null),
         fetchAir4ThaiBangkok().catch((): null => null),
         fetchAllASEAN().catch((): ASEANCityAQI[] => []),
       ])
@@ -81,6 +79,7 @@ function BangkokVitals() {
       setWeather(w)
       setFloodCount(f ? f.features.length : null)
       setAqi(a)
+      setCanals(wl)
       if (t) setTraffy(t)
 
       // PCD Air4Thai — official Thai government station average
@@ -106,16 +105,6 @@ function BangkokVitals() {
           })
         }
       }
-      // Worst water level station (highest % of bank level)
-      const verifiedWater = wl.filter((station) => !station.isFallback)
-      if (verifiedWater.length > 0) {
-        const sorted = [...verifiedWater].sort((a, b) => {
-          const pctA = a.bankLevelM > 0 ? a.waterLevelM / a.bankLevelM : 0
-          const pctB = b.bankLevelM > 0 ? b.waterLevelM / b.bankLevelM : 0
-          return pctB - pctA
-        })
-        setWorstWater(sorted[0])
-      }
     }
     load()
     const t = setInterval(load, 5 * 60_000)
@@ -125,12 +114,8 @@ function BangkokVitals() {
   const vitals = computeVitals(pm25, weather, floodCount, aqi, traffy)
   const airTrend = computeAirTrend(pm25)
 
-  const waterPct = worstWater && worstWater.bankLevelM > 0
-    ? Math.round((worstWater.waterLevelM / worstWater.bankLevelM) * 100)
-    : null
-  const waterLevel: RiskLevel = waterPct !== null
-    ? (waterPct >= 90 ? 'critical' : waterPct >= 75 ? 'high' : waterPct >= 55 ? 'moderate' : 'good')
-    : 'good'
+  // One tidal gauge over its line is a warning, not a citywide emergency.
+  const canalLevel: RiskLevel | 'unknown' = !canals ? 'unknown' : canals.critical ? 'high' : canals.alert ? 'moderate' : 'good'
 
   const primaryHazard = seasonalHazards[0] ?? null
 
@@ -188,31 +173,20 @@ function BangkokVitals() {
         </div>
       )}
 
-      {/* Canal / water level vital */}
-      {worstWater && waterPct !== null && (
-        <div className="vital-row">
-          <RiskDot level={waterLevel} />
-          <div className="vital-main">
-            <span className="vital-label">WATER LEVEL</span>
-            <span className="vital-value" style={{ color: RISK_COLOR[waterLevel] }}>
-              {worstWater.waterLevelM.toFixed(2)}m
-              <span className="vital-unit"> / {worstWater.bankLevelM.toFixed(2)}m bank</span>
-            </span>
-          </div>
-          <span className="vital-sub">{worstWater.name} · {waterPct}%</span>
+      <div className="vital-row">
+        <RiskDot level={canalLevel} />
+        <div className="vital-main">
+          <span className="vital-label">CANALS</span>
+          <span className="vital-value" style={{ color: RISK_COLOR[canalLevel] }}>
+            {!canals ? '—' : canals.critical + canals.alert || 'NONE'}
+            {canals && <span className="vital-unit"> of {canals.reporting} gauges high</span>}
+          </span>
         </div>
-      )}
+        <span className="vital-sub">{!canals ? 'NO DATA' : canals.worst ? `${canals.worst.status}: ${canals.worst.name}` : `${canals.total - canals.reporting} silent`}</span>
+      </div>
 
       {/* GloFAS flood cascade — compact chip, only when risk > low */}
       <FloodCascadePanel compact />
-
-      {/* Traffy × canal level correlation — shows when elevated */}
-      {floodCorrelation?.isElevated && (
-        <div className={`vital-seasonal vital-seasonal--active`}>
-          <span className="vital-seasonal-label">FLOOD COMPLAINT FORECAST</span>
-          <span className="vital-seasonal-detail">{floodCorrelation.insight}</span>
-        </div>
-      )}
 
       {/* Seasonal hazard context */}
       {primaryHazard && primaryHazard.urgency !== 'clear' && (

@@ -27,7 +27,7 @@ import { forecastSeries, type ForecastResult } from '../lib/forecast'
 import { narrate, type NarrateResult } from '../lib/narrate'
 import { computeCorrelations, type CorrelationInsight } from '../lib/correlations'
 import { fetchBangkokTrafficFlow } from '../data/tomtom-traffic'
-import { fetchThaiwaterLevels } from '../data/thaiwater'
+import { fetchCanals, summariseCanals } from '../data/bma-canals'
 import { fetchAirbnbBangkok } from '../data/airbnb'
 import { fetchTmdEarthquakes } from '../data/tmd-earthquake'
 import { SLICPanel } from './SLICPanel'
@@ -510,7 +510,7 @@ function CorrelationBar({ insights }: { insights: CorrelationInsight[] }) {
       <div className="correlation-list">
         {insights.slice(0, 3).map((insight) => (
           <div key={insight.id} className={`correlation-chip correlation-chip--${insight.severity}`}>
-            <span className="correlation-confidence">{Math.round(insight.confidence * 100)}%</span>
+            {insight.confidence != null && <span className="correlation-confidence">{Math.round(insight.confidence * 100)}%</span>}
             <span className="correlation-headline">{insight.headline}</span>
             <span className="correlation-detail">{insight.detail}</span>
             <span className="correlation-sources">{insight.sources.join(' · ')}</span>
@@ -573,10 +573,10 @@ export function AlertPanel() {
       // Compute correlations asynchronously — non-blocking
       Promise.all([
         fetchBangkokTrafficFlow().catch((): [] => []),
-        fetchThaiwaterLevels().catch((): [] => []),
+        fetchCanals().then(summariseCanals).catch((): null => null),
         fetchAirbnbBangkok().catch((): [] => []),
         fetchTmdEarthquakes().catch((): [] => []),
-      ]).then(([trafficFlow, waterLevels, airbnbListings, earthquakes]) => {
+      ]).then(([trafficFlow, canals, airbnbListings, earthquakes]) => {
         if (cancelled) return
         const pm25Value = p?.pm25 ?? 0
         const civicActive = tg ? (tg.features.filter((f) => {
@@ -584,7 +584,7 @@ export function AlertPanel() {
           return state !== 'เสร็จสิ้น'
         }).length) : 0
         const floodCnt = Array.isArray(f?.features) ? f.features.length : 0
-        const insights = computeCorrelations(trafficFlow, waterLevels, airbnbListings, earthquakes, pm25Value, civicActive, floodCnt)
+        const insights = computeCorrelations(trafficFlow, canals, airbnbListings, earthquakes, pm25Value, civicActive, floodCnt)
         setCorrelations(insights)
       }).catch(() => {})
     }

@@ -9,7 +9,7 @@
 
 import { mean, bestLagCorrelation } from './stats'
 import type { TrafficFlowPoint } from '../data/tomtom-traffic'
-import type { WaterLevelStation } from '../data/thaiwater'
+import type { CanalSummary } from '../data/bma-canals'
 import type { AirbnbListing } from '../data/airbnb'
 import type { EarthquakeEvent } from '../data/tmd-earthquake'
 
@@ -19,7 +19,7 @@ export interface CorrelationInsight {
   headline: string
   detail: string
   sources: string[]
-  confidence: number // 0-1, real statistical confidence
+  confidence?: number // 0-1; absent for a plain reading, which has none
 }
 
 /** Build time series from traffic flow (hourly congestion averages) */
@@ -39,7 +39,7 @@ function trafficSeries(flow: TrafficFlowPoint[]): number[] {
 /** Compute cross-domain insights from live data using real statistics */
 export function computeCorrelations(
   trafficFlow: TrafficFlowPoint[],
-  waterLevels: WaterLevelStation[],
+  canals: CanalSummary | null,
   airbnbListings: AirbnbListing[],
   earthquakes: EarthquakeEvent[],
   pm25: number,
@@ -70,21 +70,16 @@ export function computeCorrelations(
     }
   }
 
-  // ── 2. Water level → Flood risk prediction ─────────────────────────────────
-  // Never derive insights from fabricated fallback readings (isFallback).
-  const criticalWater = waterLevels.filter((w) => !w.isFallback && (w.status === 'critical' || w.status === 'severe'))
-  if (criticalWater.length > 0) {
-    const worst = criticalWater.sort((a, b) => b.waterLevelM - a.waterLevelM)[0]
-    const pct = worst.bankLevelM > 0 ? (worst.waterLevelM / worst.bankLevelM) * 100 : 0
-    // Statistical confidence based on how close to 100% capacity
-    const confidence = Math.min(0.95, pct / 100)
+  // ── 2. Canals over the city's own critical level ───────────────────────────
+  // A reading, not a forecast: nothing here knows when or whether streets flood.
+  if (canals?.critical && canals.worst) {
+    const { worst } = canals
     insights.push({
-      id: 'water-level-flood-prediction',
-      severity: pct >= 100 ? 'high' : 'medium',
-      headline: `Canal levels near capacity — ${worst.nameTH || worst.name}`,
-      detail: `Water level at ${worst.waterLevelM.toFixed(2)}m (${pct.toFixed(0)}% of bank level). ${worst.rainfall24h && worst.rainfall24h > 20 ? `With ${worst.rainfall24h}mm rain in 24h, ` : ''}flooding is likely in adjacent low-lying areas within 2 hours.`,
-      sources: ['Thaiwater', 'Traffy'],
-      confidence,
+      id: 'canal-critical',
+      severity: 'medium',
+      headline: `${canals.critical} canal gauge${canals.critical === 1 ? '' : 's'} marked critical by the city`,
+      detail: `Furthest over: ${worst.name}, ${worst.level!.toFixed(2)} m above sea level${worst.critical === null ? '' : ` against a critical level of ${worst.critical.toFixed(2)} m`}. ${canals.reporting} of ${canals.total} gauges are reporting. This is a gauge reading, not a flood report.`,
+      sources: ['BMA'],
     })
   }
 
@@ -116,7 +111,8 @@ export function computeCorrelations(
   const hazardCount = [
     pm25 > 50,
     floodCount > 0,
-    criticalWater.length > 0,
+    // ponytail: three is a judgement, not a measured threshold; one gauge is one place.
+    (canals?.critical ?? 0) >= 3,
     trafficFlow.some((t) => t.congestionLevel > 0.6),
   ].filter(Boolean).length
 
@@ -127,8 +123,8 @@ export function computeCorrelations(
       id: 'multi-hazard-stacking',
       severity: 'high',
       headline: 'MULTI-HAZARD DAY — 3+ simultaneous stressors',
-      detail: `Bangkok is experiencing concurrent pressures: air quality (${pm25} µg/m³), ${floodCount > 0 ? 'active flooding, ' : ''}${criticalWater.length > 0 ? 'high canal levels, ' : ''}and traffic congestion. Resource allocation should prioritize vulnerable districts with elderly populations and limited green space.`,
-      sources: ['GISTDA', 'Thaiwater', 'TomTom'],
+      detail: `Bangkok is experiencing concurrent pressures: air quality (${pm25} µg/m³), ${floodCount > 0 ? 'active flooding, ' : ''}${(canals?.critical ?? 0) >= 3 ? 'high canal levels, ' : ''}and traffic congestion. Resource allocation should prioritize vulnerable districts with elderly populations and limited green space.`,
+      sources: ['GISTDA', 'BMA', 'TomTom'],
       confidence: Math.min(0.95, confidence),
     })
   }
@@ -147,30 +143,12 @@ export function computeCorrelations(
     })
   }
 
-  // ── 6. Water quality + flood risk ──────────────────────────────────────────
-  // Honest gate: only fire when a real (non-fallback) station is actually
-  // elevated — canal levels at warning+ during active flooding are a genuine
-  // contamination risk. Previously this was just `waterLevels.length > 0`.
-  const elevatedCanals = waterLevels.some(
-    (w) => !w.isFallback && (w.status === 'warning' || w.status === 'critical' || w.status === 'severe'),
-  )
-  if (floodCount > 0 && elevatedCanals) {
-    insights.push({
-      id: 'flood-water-quality',
-      severity: 'medium',
-      headline: 'Flooding may compromise water quality',
-      detail: 'Active flood zones combined with elevated canal levels suggest risk of contamination in flood-affected areas. Advise residents to avoid contact with floodwater and boil drinking water.',
-      sources: ['Thaiwater', 'GISTDA'],
-      confidence: 0.70,
-    })
-  }
-
   return insights.sort((a, b) => {
     const sevOrder = { high: 0, medium: 1, low: 2 }
     if (sevOrder[a.severity] !== sevOrder[b.severity]) {
       return sevOrder[a.severity] - sevOrder[b.severity]
     }
-    return b.confidence - a.confidence
+    return (b.confidence ?? 1) - (a.confidence ?? 1)
   })
 }
 

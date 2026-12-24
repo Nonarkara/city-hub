@@ -26,6 +26,7 @@
  *   /owm/*          → OpenWeatherMap 3.0    (key injected server-side)
  *   /firms/*        → NASA FIRMS fire data
  *   /traffy/*       → Traffy Fondue civic issues
+ *   /bma-canals     → Bangkok canal gauges (drainage department)
  *   /gdelt/*        → GDELT news/sentiment API
  *   /forecast       → TimeFM / Gemini / Holt-Winters forecasting
  *   /narrate        → Gemini situation narration
@@ -109,7 +110,9 @@ function isRateLimited(ip: string): boolean {
   return bucket.count > RATE_LIMIT_PER_MINUTE
 }
 
-const TARGETS: Record<string, { origin: string; cacheSeconds: number }> = {
+const TARGETS: Record<string, { origin: string; cacheSeconds: number; post?: string }> = {
+  // The drainage department's own gauge list. It only answers a POST; the body is ignored.
+  'bma-canals':    { origin: 'https://weather.bangkok.go.th/water/PageMap/GoogleMap', cacheSeconds: 120, post: 'payload=x' },
   'data-go-th':    { origin: 'https://data.go.th/api/3/action',     cacheSeconds: 300 },
   'data-bma':      { origin: 'https://data.bangkok.go.th/api/3/action', cacheSeconds: 300 },
   'tmd':           { origin: 'https://data.tmd.go.th/api',          cacheSeconds: 600 },
@@ -211,7 +214,7 @@ export default {
     if (!target) return jsonCors({ error: `Unknown target: ${targetKey}` }, 400, cors)
 
     const path     = (m[2] ?? '').replace(/^\//, '')
-    const upstream = new URL(target.origin + '/' + path + url.search)
+    const upstream = new URL(target.post ? target.origin : target.origin + '/' + path + url.search)
 
     // ── Server-side key injection ─────────────────────────────────────────────
     // API keys for these services live in Worker secrets, never in the SPA bundle.
@@ -241,7 +244,8 @@ export default {
         upstreamHeaders['X-API-Key'] = env.OPENAQ_KEY
       }
 
-      const upstreamRes = await fetch(upstream.toString(), { headers: upstreamHeaders })
+      if (target.post) upstreamHeaders['Content-Type'] = 'application/x-www-form-urlencoded'
+      const upstreamRes = await fetch(upstream.toString(), { headers: upstreamHeaders, ...(target.post ? { method: 'POST', body: target.post } : {}) })
 
       return new Response(upstreamRes.body, {
         status: upstreamRes.status,
