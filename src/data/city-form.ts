@@ -1,0 +1,327 @@
+/**
+ * City form: the same square of ground in any city, measured the same way.
+ *
+ * Two open sources cover the whole world:
+ *   buildings   Overture Maps (OpenStreetMap plus machine-traced outlines)
+ *   land cover  ESA WorldCover 2021, from satellite, 10 m squares
+ *
+ * Mapped parks are not used for green: they measure how thoroughly volunteers
+ * have drawn a city. Central Yala has six of them and thousands of trees.
+ *
+ * Conservation law: the picture is the figure.
+ *   built share = area of the shapes drawn black / area of the window
+ *   green + other land + water + unread = 100% of the window
+ *
+ * Checked 24 Dec 2026 by filling the same outlines on a 2 m grid with separate
+ * code: Kranj 19.8% against 19.9 here, Ljubljana 25.8 against 26.2. The rest is
+ * outlines that overlap each other, which are counted twice.
+ */
+import type { CityConfig } from '../config/cities'
+import { cachedFetch } from '../lib/cached-fetch'
+import type { BuildingCoverage, HeightSource } from '../lib/city-3d'
+import { timeoutSignal } from '../lib/request-timeout'
+
+/** Side of the measured square, centred on the city centre. */
+export const FORM_WINDOW_M = 2000
+/** Green this far outside still counts for a building near the edge. */
+const REACH_M = 300
+const PIXEL_M = 10
+export const METRES_PER_FLOOR = 3
+/** Half a hectare, in 10 m pixels. */
+const PATCH_PIXELS = 50
+const TILE_ZOOM = 14
+const M_PER_DEG = 111_320
+const DAY = 86_400_000
+
+type Point = { x: number; y: number }
+type Rect = { x0: number; y0: number; x1: number; y1: number }
+
+/** A square of `side` metres around a point, in degrees. */
+export function squareAround([lng, lat]: [number, number], side: number) {
+  const dy = side / 2 / M_PER_DEG
+  const dx = dy / Math.cos((lat * Math.PI) / 180)
+  return { west: lng - dx, south: lat - dy, east: lng + dx, north: lat + dy }
+}
+
+/** Cut a ring to a rectangle. Pieces of one building in neighbouring tiles then
+ *  meet exactly, so nothing is counted twice. */
+export function clipRing(ring: Point[], r: Rect): Point[] {
+  const sides: Array<[(p: Point) => boolean, (a: Point, b: Point) => Point]> = [
+    [(p) => p.x >= r.x0, (a, b) => ({ x: r.x0, y: a.y + ((b.y - a.y) * (r.x0 - a.x)) / (b.x - a.x) })],
+    [(p) => p.x <= r.x1, (a, b) => ({ x: r.x1, y: a.y + ((b.y - a.y) * (r.x1 - a.x)) / (b.x - a.x) })],
+    [(p) => p.y >= r.y0, (a, b) => ({ y: r.y0, x: a.x + ((b.x - a.x) * (r.y0 - a.y)) / (b.y - a.y) })],
+    [(p) => p.y <= r.y1, (a, b) => ({ y: r.y1, x: a.x + ((b.x - a.x) * (r.y1 - a.y)) / (b.y - a.y) })],
+  ]
+  let out = ring
+  for (const [inside, cross] of sides) {
+    const from = out
+    out = []
+    from.forEach((p, i) => {
+      const prev = from[(i + from.length - 1) % from.length]
+      if (inside(p) !== inside(prev)) out.push(cross(prev, p))
+      if (inside(p)) out.push(p)
+    })
+  }
+  return out
+}
+
+const signedArea = (ring: Point[]) => ring.reduce((sum, p, i) => {
+  const q = ring[(i + 1) % ring.length]
+  return sum + p.x * q.y - q.x * p.y
+}, 0) / 2
+
+/** One building, or part of one, as a tile holds it. Rings in tile units. */
+export interface RawShape { props: Record<string, unknown>; rings: Point[][]; part: boolean }
+export interface RawTile { x: number; y: number; extent: number; shapes: RawShape[] }
+
+export interface FormBuildings {
+  /** What figure-ground draws. */
+  footprints: GeoJSON.FeatureCollection
+  /** What 3D draws: `h` only where somebody recorded or estimated it. */
+  solids: GeoJSON.FeatureCollection
+  builtPct: number
+  count: number
+  perKm2: number
+  /** Footprint of the middle building, m². Buildings cut by the edge are left out. */
+  medianM2: number | null
+  /** Share of outlines a machine traced from satellite images. */
+  tracedPct: number
+  centres: Array<[number, number]>
+  coverage: BuildingCoverage
+}
+
+const MACHINE = /Microsoft|Google/
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null)
+
+function heightOf(p: Record<string, unknown>): { h?: number; src?: HeightSource; base?: number; by: string } {
+  const geometryBy = String(p['@geometry_source'] ?? 'Overture Maps')
+  const height = num(p.height), floors = num(p.num_floors)
+  const base = num(p.min_height) ?? (num(p.min_floor) ?? 0) * METRES_PER_FLOOR
+  if (height !== null) {
+    const by = String(p['@height_source'] ?? geometryBy)
+    return { h: height, src: MACHINE.test(by) ? 'estimated' : 'height', base, by }
+  }
+  if (floors !== null) return { h: floors * METRES_PER_FLOOR, src: 'floors', base, by: geometryBy }
+  return { by: geometryBy }
+}
+
+export function measureBuildings(tiles: RawTile[], centre: [number, number], release: string): FormBuildings {
+  const win = squareAround(centre, FORM_WINDOW_M)
+  const n = 2 ** TILE_ZOOM
+  const toX = (lng: number) => ((lng + 180) / 360) * n
+  const toY = (lat: number) => ((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n
+  const toLng = (x: number) => (x / n) * 360 - 180
+  const toLat = (y: number) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n))) * 180) / Math.PI
+  const tileM = (40_075_016.686 * Math.cos((centre[1] * Math.PI) / 180)) / n
+
+  const footprints: GeoJSON.Feature[] = []
+  const whole = new Map<string, { area: number; cut: boolean; cx: number; cy: number; traced: boolean; height: ReturnType<typeof heightOf> }>()
+  const solids: Array<{ id: string; parent?: string; feature: GeoJSON.Feature }> = []
+  const modelled = new Set<string>()
+  let built = 0
+
+  for (const tile of tiles) {
+    const e = tile.extent
+    const own: Rect = { x0: 0, y0: 0, x1: e, y1: e }
+    const view: Rect = {
+      x0: Math.max(0, (toX(win.west) - tile.x) * e), x1: Math.min(e, (toX(win.east) - tile.x) * e),
+      y0: Math.max(0, (toY(win.north) - tile.y) * e), y1: Math.min(e, (toY(win.south) - tile.y) * e),
+    }
+    if (view.x0 >= view.x1 || view.y0 >= view.y1) continue
+    const m2 = (tileM / e) ** 2
+    for (const { props, rings, part } of tile.shapes) {
+      if (props.is_underground === true) continue
+      const cut = rings.map((ring) => clipRing(ring, view)).filter((ring) => ring.length > 2)
+      if (!cut.length) continue
+      // Tile rule: outer rings turn one way, holes the other. Group each outer
+      // ring with the holes that follow it.
+      const polygons: Point[][][] = []
+      for (const ring of cut) (signedArea(ring) > 0 || !polygons.length ? polygons[polygons.push([]) - 1] : polygons[polygons.length - 1]).push(ring)
+      const geometry: GeoJSON.MultiPolygon = {
+        type: 'MultiPolygon',
+        coordinates: polygons.map((poly) => poly.map((ring) => [...ring, ring[0]].map((p) => [toLng(tile.x + p.x / e), toLat(tile.y + p.y / e)]))),
+      }
+      const id = String(props.id)
+      const height = heightOf(props)
+      if (part) {
+        if (height.h === undefined) continue
+        const parent = String(props.building_id)
+        modelled.add(parent)
+        solids.push({ id, parent, feature: { type: 'Feature', geometry, properties: height } })
+        continue
+      }
+      const area = cut.reduce((sum, ring) => sum + signedArea(ring), 0) * m2
+      const full = rings.reduce((sum, ring) => sum + signedArea(clipRing(ring, own)), 0) * m2
+      built += area
+      footprints.push({ type: 'Feature', geometry, properties: {} })
+      solids.push({ id, feature: { type: 'Feature', geometry, properties: { ...height, name: props['@name'] } } })
+      const c = cut[0].reduce((s, p) => ({ x: s.x + p.x / cut[0].length, y: s.y + p.y / cut[0].length }), { x: 0, y: 0 })
+      const seen = whole.get(id)
+      if (seen) { seen.area += area; seen.cut ||= full - area > 0.5 }
+      else whole.set(id, { area, cut: full - area > 0.5, cx: toLng(tile.x + c.x / e), cy: toLat(tile.y + c.y / e), traced: MACHINE.test(String(props['@geometry_source'])), height })
+    }
+  }
+
+  const all = [...whole.values()]
+  const areas = all.filter((b) => !b.cut).map((b) => b.area).sort((a, b) => a - b)
+  const having = (src: HeightSource) => all.filter((b) => b.height.src === src).length
+  return {
+    footprints: { type: 'FeatureCollection', features: footprints },
+    // A building modelled in parts is drawn from its parts, not twice.
+    solids: { type: 'FeatureCollection', features: solids.filter((s) => s.parent || !modelled.has(s.id)).map((s) => s.feature) },
+    builtPct: (built / FORM_WINDOW_M ** 2) * 100,
+    count: all.length,
+    perKm2: all.length / (FORM_WINDOW_M / 1000) ** 2,
+    medianM2: areas.length ? areas[Math.floor(areas.length / 2)] : null,
+    tracedPct: all.length ? (all.filter((b) => b.traced).length / all.length) * 100 : 0,
+    centres: all.map((b) => [b.cx, b.cy]),
+    coverage: {
+      total: all.length, height: having('height'), floors: having('floors'), satellite: 0, estimated: having('estimated'),
+      unknown: all.filter((b) => b.height.h === undefined).length, osmDate: release,
+    },
+  }
+}
+
+/** The newest release still online. Overture deletes old ones after 60 days, so
+ *  a release written into this file would stop working by itself. */
+async function openBuildings() {
+  const { PMTiles } = await import('pmtiles')
+  const res = await fetch('https://stac.overturemaps.org/catalog.json', { signal: timeoutSignal(15_000) })
+  if (!res.ok) throw new Error(`Overture catalogue ${res.status}`)
+  const catalog = await res.json() as { links?: Array<{ rel: string; href: string }> }
+  const releases = (catalog.links ?? []).flatMap((l) => (l.rel === 'child' ? l.href.match(/\d{4}-\d{2}-\d{2}\.\d+/) ?? [] : [])).sort().reverse()
+  for (const release of releases.slice(0, 2)) {
+    const archive = new PMTiles(`https://overturemaps-extras-us-west-2.s3.amazonaws.com/tiles/${release}/buildings.pmtiles`)
+    try { await archive.getHeader(); return { archive, release: release.slice(0, 10) } } catch { /* listed before its tiles were up: use the one before */ }
+  }
+  throw new Error('No Overture release online')
+}
+
+export function fetchFormBuildings(city: Pick<CityConfig, 'center'>): Promise<FormBuildings> {
+  return cachedFetch(`form/buildings/${city.center.join()}`, async () => {
+    const [{ archive, release }, { VectorTile }, { PbfReader }] = await Promise.all([
+      cachedFetch('form/overture', openBuildings, DAY), import('@mapbox/vector-tile'), import('pbf'),
+    ])
+    const win = squareAround(city.center, FORM_WINDOW_M)
+    const n = 2 ** TILE_ZOOM
+    const col = (lng: number) => Math.floor(((lng + 180) / 360) * n)
+    const row = (lat: number) => Math.floor(((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n)
+    const wanted: Array<[number, number]> = []
+    for (let x = col(win.west); x <= col(win.east); x++) for (let y = row(win.north); y <= row(win.south); y++) wanted.push([x, y])
+    const tiles = await Promise.all(wanted.map(async ([x, y]): Promise<RawTile> => {
+      const data = await archive.getZxy(TILE_ZOOM, x, y, timeoutSignal(45_000))
+      const layers = data ? new VectorTile(new PbfReader(new Uint8Array(data.data))).layers : {}
+      const shapes: RawShape[] = []
+      for (const [name, part] of [['building', false], ['building_part', true]] as const) {
+        const layer = layers[name]
+        for (let i = 0; i < (layer?.length ?? 0); i++) {
+          const f = layer.feature(i)
+          if (f.type === 3) shapes.push({ props: f.properties, rings: f.loadGeometry().map((ring) => ring.slice(0, -1)), part })
+        }
+      }
+      return { x, y, extent: layers.building?.extent ?? 4096, shapes }
+    }))
+    const form = measureBuildings(tiles, city.center, release)
+    // An empty square in a city centre is a hole in the data, not a field.
+    if (form.count === 0) throw new Error('No buildings in this square')
+    return form
+  }, DAY)
+}
+
+// ── Land cover ──────────────────────────────────────────────────────────────
+
+export type Cover = 'tree' | 'low' | 'crop' | 'built' | 'bare' | 'water' | 'unread'
+/** ESA's own legend colours, which is how the server answers. */
+const LEGEND: Record<string, Cover> = {
+  '0,100,0': 'tree', '0,207,117': 'tree', '255,187,34': 'low', '255,255,76': 'low', '0,150,160': 'low', '250,230,160': 'low',
+  '240,150,255': 'crop', '250,0,0': 'built', '180,180,180': 'bare', '240,240,240': 'bare', '0,100,200': 'water',
+}
+
+export interface FormGreen {
+  greenPct: number
+  treePct: number
+  waterPct: number
+  cover: Cover[]
+  /** Pixels across, the 300 m margin included. */
+  size: number
+  /** True where a green patch of half a hectare or more is within 300 m. */
+  near: (lng: number, lat: number) => boolean
+}
+
+export function measureCover(rgba: Uint8ClampedArray, size: number, centre: [number, number]): FormGreen {
+  const cover = Array.from({ length: size * size }, (_, i): Cover =>
+    (rgba[i * 4 + 3] === 0 ? 'unread' : LEGEND[`${rgba[i * 4]},${rgba[i * 4 + 1]},${rgba[i * 4 + 2]}`] ?? 'unread'))
+  const margin = Math.round(REACH_M / PIXEL_M)
+  const inner = cover.filter((_, i) => {
+    const x = i % size, y = Math.floor(i / size)
+    return x >= margin && x < size - margin && y >= margin && y < size - margin
+  })
+  const share = (...kinds: Cover[]) => (inner.filter((c) => kinds.includes(c)).length / inner.length) * 100
+  if (share('unread') > 1) throw new Error('Land cover: part of this square was not read')
+
+  // Patches: green pixels that touch, side to side.
+  const green = cover.map((c) => c === 'tree' || c === 'low')
+  const large = new Uint8Array(size * size)
+  const seen = new Uint8Array(size * size)
+  for (let start = 0; start < green.length; start++) {
+    if (!green[start] || seen[start]) continue
+    const patch = [start]
+    seen[start] = 1
+    for (let k = 0; k < patch.length; k++) {
+      const i = patch[k], x = i % size
+      for (const j of [x > 0 ? i - 1 : -1, x < size - 1 ? i + 1 : -1, i - size, i + size]) {
+        if (j >= 0 && j < green.length && green[j] && !seen[j]) { seen[j] = 1; patch.push(j) }
+      }
+    }
+    if (patch.length >= PATCH_PIXELS) for (const i of patch) large[i] = 1
+  }
+  // Running totals along each row, so "any green between here and there" is one subtraction.
+  const run = new Int32Array((size + 1) * size)
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) run[y * (size + 1) + x + 1] = run[y * (size + 1) + x] + large[y * size + x]
+  const box = squareAround(centre, size * PIXEL_M)
+  const near = (lng: number, lat: number) => {
+    const px = Math.floor(((lng - box.west) / (box.east - box.west)) * size), py = Math.floor(((box.north - lat) / (box.north - box.south)) * size)
+    for (let dy = -margin; dy <= margin; dy++) {
+      const y = py + dy
+      if (y < 0 || y >= size) continue
+      const w = Math.floor(Math.sqrt(margin * margin - dy * dy))
+      const a = Math.max(0, px - w), b = Math.min(size, px + w + 1)
+      if (b > a && run[y * (size + 1) + b] > run[y * (size + 1) + a]) return true
+    }
+    return false
+  }
+  return { greenPct: share('tree', 'low'), treePct: share('tree'), waterPct: share('water'), cover, size, near }
+}
+
+/** WorldCover is cut into sheets of three degrees, named by their south-west
+ *  corner. Warsaw sits across the edge of two. */
+export function coverUrls(centre: [number, number]): string[] {
+  const side = FORM_WINDOW_M + 2 * REACH_M
+  const { west, south, east, north } = squareAround(centre, side)
+  const name = (v: number, pos: string, neg: string, width: number) => {
+    const corner = Math.floor(v / 3) * 3
+    return `${corner < 0 ? neg : pos}${String(Math.abs(corner)).padStart(width, '0')}`
+  }
+  const px = side / PIXEL_M
+  const sheets = new Set([south, north].flatMap((lat) => [west, east].map((lng) => name(lat, 'N', 'S', 2) + name(lng, 'E', 'W', 3))))
+  return [...sheets].map((sheet) => `https://planetarycomputer.microsoft.com/api/data/v1/item/bbox/${west},${south},${east},${north}/${px}x${px}.png`
+    + `?collection=esa-worldcover&item=ESA_WorldCover_10m_2021_v200_${sheet}&assets=map&colormap_name=esa-worldcover&resampling=nearest`)
+}
+
+export function fetchFormGreen(city: Pick<CityConfig, 'center'>): Promise<FormGreen> {
+  return cachedFetch(`form/green/${city.center.join()}`, async () => {
+    const size = (FORM_WINDOW_M + 2 * REACH_M) / PIXEL_M
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = size
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+    // Each sheet is clear where it has no ground, so they stack into one. A
+    // sheet that fails leaves its part clear, and measureCover refuses that.
+    const sheets = await Promise.allSettled(coverUrls(city.center).map(async (url) => {
+      const res = await fetch(url, { signal: timeoutSignal(30_000) })
+      if (!res.ok) throw new Error(`Land cover ${res.status}`)
+      return createImageBitmap(await res.blob(), { colorSpaceConversion: 'none' })
+    }))
+    for (const sheet of sheets) if (sheet.status === 'fulfilled') ctx.drawImage(sheet.value, 0, 0)
+    return measureCover(ctx.getImageData(0, 0, size, size).data, size, city.center)
+  }, DAY)
+}

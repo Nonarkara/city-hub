@@ -27,6 +27,8 @@ import { CityFormPanel } from './CityFormPanel'
 import { CITY_ELEMENTS, fetchCityImage, type CityElement, type CityImage } from '../data/city-image'
 import { freshnessLabel } from '../lib/freshness'
 import { BUILDINGS_FROM_ZOOM, coverageLine, keepCity3D, wireBuildingPopup } from '../lib/city-3d'
+import { FORM_WINDOW_M, fetchFormBuildings, fetchFormGreen, type FormBuildings, type FormGreen } from '../data/city-form'
+import { keepForm, type FormLens } from '../lib/form-layers'
 import { CLOSEST_MPP, finestScale, fromGround, metresPerPixel, toGround, WIDEST_MPP, zoomForScale, type CameraView, type GroundView } from '../lib/linked-camera'
 import { pearson } from '../lib/stats'
 import { populationDensityPerKm2 } from '../lib/city-facts'
@@ -42,10 +44,13 @@ const OURS = { ours: true }
 const COARSE_LENS_MPP = 60
 /** Side of the study window in data/city-image.ts (studyBounds). */
 const STUDY_WINDOW_M = 4000
-/** Metres per pixel that fit the study window in this map with a margin. */
-const studyScale = (map: MapLibreMap) => {
+/** Metres per pixel that fit a study window in this map with a margin. */
+const studyScale = (map: MapLibreMap, side: number) => {
   const { clientWidth, clientHeight } = map.getContainer()
-  return STUDY_WINDOW_M / Math.max(1, Math.min(clientWidth, clientHeight) - 56)
+  // The measured square is the figure itself: clear of the numbers above it and
+  // the line below it, or eight small maps show it with its edges covered.
+  const covered = side === FORM_WINDOW_M ? 2 * 84 : 56
+  return side / Math.max(1, Math.min(clientWidth - 56, clientHeight - covered))
 }
 // MAX_PANES = 8 (enforced via panel-count button presets: 2 / 4 / 6 / 8)
 const MIN_PANES = 2
@@ -293,11 +298,67 @@ const feedEnvelope = (fetchedAt: number | null | undefined, ttlMs: number): stri
   )
 }
 
+/** Undefined while it loads, null when the source had no answer. */
+interface CityForm { buildings?: FormBuildings | null; green?: FormGreen | null }
+
+function useCityForm(city: CityConfig, wantBuildings: boolean, wantGreen: boolean): CityForm {
+  const [form, setForm] = useState<{ key: string } & CityForm>({ key: '' })
+  const key = city.center.join()
+  useEffect(() => {
+    let live = true
+    const keep = (part: CityForm) => { if (live) setForm((f) => ({ ...(f.key === key ? f : { key }), ...part })) }
+    if (wantBuildings) fetchFormBuildings(city).then((buildings) => keep({ buildings }), () => keep({ buildings: null }))
+    if (wantGreen) fetchFormGreen(city).then((green) => keep({ green }), () => keep({ green: null }))
+    return () => { live = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, wantBuildings, wantGreen])
+  return form.key === key ? form : {}
+}
+
+const pct = (v: number) => `${v < 10 ? v.toFixed(1) : Math.round(v)}%`
+
+/** What the drawing measures, above the drawing. */
+function FormDock({ city, lens, form: { buildings: b, green: g } }: { city: CityConfig; lens: FormLens; form: CityForm }) {
+  const say = <T,>(from: T | null | undefined, value: (from: T) => string) => (from === undefined ? '…' : from === null ? '—' : value(from))
+  const near = b && g ? b.centres.filter(([lng, lat]) => g.near(lng, lat)).length / b.centres.length : b === null || g === null ? null : undefined
+  const rows: Array<[string, string, string]> = lens === 'figure' ? [
+    ['Built on', say(b, (v) => pct(v.builtPct)), 'of area'],
+    ['Buildings', say(b, (v) => Math.round(v.perKm2).toLocaleString('en')), 'per km²'],
+    ['Typical', say(b, (v) => (v.medianM2 === null ? '—' : `${Math.round(v.medianM2)} m²`)), 'footprint'],
+    ['Green', say(g, (v) => pct(v.greenPct)), 'of area'],
+  ] : [
+    ['Green', say(g, (v) => pct(v.greenPct)), 'of area'],
+    ['Trees', say(g, (v) => pct(v.treePct)), 'of area'],
+    ['Near green', say(near, (v) => pct(v * 100)), 'buildings'],
+    ['Water', say(g, (v) => pct(v.waterPct)), 'of area'],
+  ]
+  return (
+    <div className="split-pane-stats" aria-label={`${city.name} measured form`}>
+      <strong className="split-pane-city">{city.name}</strong>
+      {rows.map(([label, value, unit]) => (
+        <div key={label} className="split-pane-stat">
+          <span className="split-pane-stat-label">{label}</span>
+          <span className="split-pane-stat-value">{value}</span>
+          <span className="split-pane-stat-envelope">{unit}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** One line on the map: where the drawing comes from and what it leaves out. */
+function formLine(lens: FormLens, { buildings: b, green: g }: CityForm): string {
+  if (lens === 'green') return g === undefined ? 'Reading the satellite land cover…' : g === null ? 'No land cover data came back. Nothing is drawn.'
+    : 'Dark: trees. Light: grass, shrubs, gardens. Near: within 300 m of half a hectare of green. ESA, 2021.'
+  return b === undefined ? 'Reading building outlines…' : b === null ? 'No building outlines came back. Nothing is drawn.'
+    : `Central 2 × 2 km.${b.tracedPct >= 1 ? ` ${Math.round(b.tracedPct)}% traced by machine.` : ''} Overture Maps, ${new Date(b.coverage.osmDate).toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' })}.`
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Single map pane
 // ─────────────────────────────────────────────────────────────────────────────
 function CompareMapPane({
-  state, onChange, onRemove, onExplore, cities, tokenAvailable, index, canRemove, trafficOn, live, liveLoading, cityElement, isPrimary,
+  state, onChange, onRemove, onExplore, cities, tokenAvailable, index, canRemove, trafficOn, live, liveLoading, cityElement, formLens, isPrimary,
   view3d, viewFor, onHome, onCity, onMap,
 }: {
   state:          PaneState
@@ -312,6 +373,7 @@ function CompareMapPane({
   live:           CompareSnapshot | null
   liveLoading:    boolean
   cityElement:    CityElement | null
+  formLens:       FormLens | null
   isPrimary:      boolean
   view3d:         boolean
   /** The camera for `city` now: the shared view when linked, else its own
@@ -332,7 +394,7 @@ function CompareMapPane({
   const trafficOnRef = useRef(trafficOn)
   // Whether the pane is currently zoomed into a study window rather than the
   // city view. Used to put the camera back when City image is switched off.
-  const wasCityElement = useRef(false)
+  const wasStudy = useRef<number | null>(null)
   const coarse = useRef(isTemporalBasemap(state.basemap))
   const [image, setImage] = useState<CityImage | null>(null)
   const [imageError, setImageError] = useState(false)
@@ -347,6 +409,9 @@ function CompareMapPane({
 
   const city = cities.find((c) => c.id === state.cityId) ?? cities[0]
   const temporal = isTemporalBasemap(state.basemap)
+  const study = cityElement ? STUDY_WINDOW_M : formLens ? FORM_WINDOW_M : null
+  const form = useCityForm(city, !!formLens || (view3d && !city.buildings3dUrl), !!formLens)
+  const outlines = formLens || !city.buildings3dUrl ? form.buildings : undefined
   const imageFeatures = image?.collection.features.filter((feature) => feature.properties?.kind === cityElement) ?? []
 
   useEffect(() => {
@@ -524,7 +589,7 @@ function CompareMapPane({
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
-    if (cityElement) {
+    if (study) {
       // Keep the basemap. This used to replace the whole style with a flat
       // background so the OSM proxies stood alone as evidence. That bought
       // nothing legible — and when a read failed it left half the screen as an
@@ -533,12 +598,12 @@ function CompareMapPane({
       // is real, labelled context rather than a claim about the city image.
       // Frame the 4 km study window on entering; after that the view is the
       // reader's, across lenses and city changes alike.
-      if (!wasCityElement.current) onHome(state.id, studyScale(map))
-      wasCityElement.current = true
+      if (wasStudy.current !== study) onHome(state.id, studyScale(map, study))
+      wasStudy.current = study
       return
     }
-    const leavingStudyWindow = wasCityElement.current
-    wasCityElement.current = false
+    const leavingStudyWindow = wasStudy.current !== null
+    wasStudy.current = null
     const bmChanged = curBasemap.current !== state.basemap
     const dtChanged = curDate.current !== state.date
     // Reload the basemap only when it actually changed. Leaving a study window
@@ -552,21 +617,27 @@ function CompareMapPane({
     // street imagery and a coarse NASA lens, which are legible at different scales.
     if (leavingStudyWindow || temporal !== coarse.current) onHome(state.id, temporal ? COARSE_LENS_MPP : undefined)
     coarse.current = temporal
-  }, [state.basemap, state.date, cityElement, city.id])
+  }, [state.basemap, state.date, study, city.id])
 
   useEffect(() => {
     const map = mapRef.current
     if (!map || curCity.current === state.cityId) return
     curCity.current = state.cityId
-    onCity(state.id, cityElement ? studyScale(map) : temporal ? COARSE_LENS_MPP : undefined)
+    onCity(state.id, study ? studyScale(map, study) : temporal ? COARSE_LENS_MPP : undefined)
   }, [state.cityId, city.center, city.zoom])
 
   // The same 3D scene the single-city view uses.
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
-    return keepCity3D(map, view3d ? city : null)
-  }, [view3d, city])
+    return keepCity3D(map, view3d ? city : null, true, outlines)
+  }, [view3d, city, outlines])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !formLens) return
+    return keepForm(map, formLens, city.center, form.buildings ?? null, form.green ?? null)
+  }, [formLens, city, form.buildings, form.green, view3d])
 
   return (
     <div className="split-pane">
@@ -575,7 +646,7 @@ function CompareMapPane({
       {/* Pane index badge */}
       <div className="split-pane-badge">{index + 1}</div>
 
-      {!cityElement && <PaneMetricDock city={city} live={live} loading={liveLoading} />}
+      {formLens ? <FormDock city={city} lens={formLens} form={form} /> : !cityElement && <PaneMetricDock city={city} live={live} loading={liveLoading} />}
       {cityElement && <div className={`city-image-caption ${captionOpen ? '' : 'city-image-caption--collapsed'}`} aria-live="polite">
         <strong>{city.name}</strong>
         <button type="button" className="city-image-caption-toggle" onClick={() => setCaptionOpen((v) => !v)} aria-expanded={captionOpen} aria-label={captionOpen ? `Collapse ${city.name} notes` : `Expand ${city.name} notes`}>{captionOpen ? '−' : '+'}</button>
@@ -643,7 +714,8 @@ function CompareMapPane({
         {image && <small>OSM reference · retrieved {freshnessLabel(image.fetchedAt)}{image.sourceTime ? ` · source ${image.sourceTime.slice(0, 10)}` : ' · source date unavailable'}</small>}
       </div>}
 
-      {view3d && !cityElement && <p className="split-pane-heights">{near ? coverageLine(city) : 'Zoom in to see buildings.'}</p>}
+      {formLens ? <p className="split-pane-heights split-pane-heights--form">{view3d && outlines ? coverageLine(city, outlines) : formLine(formLens, form)}</p>
+        : view3d && !cityElement && <p className="split-pane-heights">{!city.buildings3dUrl && outlines === undefined ? 'Reading building outlines…' : !near && !outlines ? 'Zoom in to see buildings.' : coverageLine(city, outlines)}</p>}
 
       {/* Close button — only shown when canRemove */}
       {canRemove && (
@@ -672,7 +744,7 @@ function CompareMapPane({
           ))}
         </select>
 
-        {!cityElement && <select
+        {!study && <select
           className="split-select"
           value={state.basemap}
           onChange={(e) => onChange({ ...state, basemap: e.target.value as BasemapId })}
@@ -693,7 +765,7 @@ function CompareMapPane({
           ))}
         </select>}
 
-        {temporal && !cityElement && (
+        {temporal && !study && (
           <div className="split-pane-date">
             <input
               className="split-date-range"
@@ -756,6 +828,8 @@ export function SplitCompare() {
   const [explorerCityId, setExplorerCityId] = useState<string | null>(null)
   const [refreshTick, setRefreshTick] = useState(0)
   const [cityElement, setCityElement] = useState<CityElement | null>(null)
+  const [formLens, setFormLens] = useState<FormLens | null>(null)
+  const pickForm = (lens: FormLens) => { setCityElement(null); setFormLens(formLens === lens ? null : lens) }
   useEffect(() => {
     const timer = setInterval(() => setRefreshTick((tick) => tick + 1), 10 * 60_000)
     return () => clearInterval(timer)
@@ -1022,11 +1096,13 @@ export function SplitCompare() {
   return (
     <div className="split-compare">
       <div className="city-image-nav">
-        <button type="button" className="city-image-mode" aria-pressed={cityElement !== null} onClick={() => setCityElement(cityElement ? null : 'paths')}>City image</button>
+        <button type="button" className="city-image-mode" aria-pressed={cityElement !== null} onClick={() => { setFormLens(null); setCityElement(cityElement ? null : 'paths') }}>City image</button>
+        <button type="button" className="city-image-mode" aria-pressed={formLens === 'figure'} title="Buildings black, everything else blank: the same 2 × 2 km of every city" onClick={() => pickForm('figure')}>Figure-ground</button>
+        <button type="button" className="city-image-mode" aria-pressed={formLens === 'green'} title="Trees, grass and shrubs as satellites see them, measured the same way in every city" onClick={() => pickForm('green')}>Green</button>
         {cityElement ? <>
           <nav aria-label="Lynch city elements">{CITY_ELEMENTS.map((element) => <button type="button" key={element.id} aria-pressed={cityElement === element.id} onClick={() => setCityElement(element.id)}>{element.label}</button>)}</nav>
           <span className="city-image-scale">Approx. 4 × 4 km study windows</span>
-        </> : <span className="city-image-intro">Compare the places people move through, recognise and remember.</span>}
+        </> : <span className="city-image-intro">{formLens ? 'The same 2 × 2 km of every city, measured the same way.' : 'Compare the places people move through, recognise and remember.'}</span>}
         <div className="view-modes" role="group" aria-label="View">
           <button type="button" className="city-image-mode" aria-pressed={linked} title="Every map covers the same distance on the ground, and they move together" onClick={() => {
             setLinked(!linked)
@@ -1062,6 +1138,7 @@ export function SplitCompare() {
             live={liveByCity[pane.cityId] ?? null}
             liveLoading={liveLoading}
             cityElement={cityElement}
+            formLens={formLens}
             isPrimary={i === 0}
             view3d={view3d}
             viewFor={viewFor}
@@ -1076,7 +1153,7 @@ export function SplitCompare() {
         setSplitOpen(false)
         useUIStore.getState().setPlanOpen(true)
       }} />}
-      {!explorerCity && notesOpen && (
+      {!explorerCity && !formLens && notesOpen && (
         <aside className="split-notes" aria-label="Comparison notes">
           <div className="split-analysis-bar" aria-label="City metric relationship model">
             <span className="split-analysis-title">RELATIONSHIP</span>
@@ -1172,13 +1249,13 @@ export function SplitCompare() {
           >▦ TRAFFIC</button>
         )}
 
-        <button
+        {!formLens && <button
           type="button"
           className={`split-count-btn split-notes-btn ${notesOpen ? 'split-count-btn--active' : ''}`}
           onClick={() => setNotesOpen((v) => !v)}
           aria-pressed={notesOpen}
           title="Show or hide the comparison notes (N) · บันทึก · 注释"
-        >NOTES</button>
+        >NOTES</button>}
 
         <button
           className="split-toolbar-btn split-toolbar-btn--exit"

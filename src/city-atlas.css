@@ -68,6 +68,9 @@
 /* Above the scale bar and growing upward, so a second line covers neither it
    nor the credits. */
 .split-pane-heights { position: absolute; left: 0; bottom: 70px; z-index: 1; max-width: 100%; margin: 0; padding: 4px 12px; background: var(--cmp-glass); color: var(--fg); font: 12px/1.4 var(--font-body); }
+.split-pane-heights--form { bottom: 38px; max-width: calc(100% - 44px); }
+/* The square is the scale here: it is 2 km across, and the line says so. */
+.split-pane-map:has(~ .split-pane-heights--form) .maplibregl-ctrl-scale { display: none; }
 .maplibregl-ctrl-scale { border-color: var(--fg); background: rgba(4, 6, 11, 0.7); color: var(--fg); font: 10px var(--font-mono); }
 /* The credits stay beside the scale bar, never over it */
 .split-compare .maplibregl-ctrl-bottom-right { max-width: calc(100% - 112px); }
@@ -126,7 +129,8 @@
 .split-compare .split-count-btn, .split-compare .split-toolbar-btn { border: 0; background: none; color: var(--cmp-quiet); min-height: 36px; min-width: 0; padding: 0 10px; transition: color 160ms ease, box-shadow 160ms ease; }
 .split-compare .split-count-btn:hover, .split-compare .split-toolbar-btn:hover { color: var(--fg); }
 .split-compare .split-count-btn--active { color: var(--amber); box-shadow: inset 0 -2px var(--amber); }
-.split-compare .split-notes-btn { margin-left: auto; }
+.split-compare .split-notes-btn, .split-compare .split-panel-count ~ .split-toolbar-btn--exit { margin-left: auto; }
+.split-compare .split-notes-btn + .split-toolbar-btn--exit { margin-left: 0; }
 .split-compare .split-toolbar-btn--exit:hover { color: #e5484d; }
 
 /* Explorer workbench keeps its own panel but on the shared ground */
@@ -151,6 +155,7 @@
   .city-image-nav { padding: 0 6px; gap: 0; flex-wrap: wrap; }
   .city-image-nav nav { width: 100%; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .city-image-nav nav button { padding: 0 2px; letter-spacing: 0.04em; }
+  .city-image-nav .city-image-mode { padding: 0 5px; letter-spacing: 0; }
   .city-image-intro { display: none; }
   .view-modes, .city-image-scale + .view-modes { margin-left: auto; gap: 8px; }
   .view-modes .city-image-mode { min-height: 40px; min-width: 44px; }

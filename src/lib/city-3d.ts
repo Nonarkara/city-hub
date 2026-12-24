@@ -10,6 +10,7 @@
  */
 import { Popup, type GeoJSONSource, type Map as MapLibreMap, type MapLayerMouseEvent } from 'maplibre-gl'
 import type { CityConfig } from '../config/cities'
+import { METRES_PER_FLOOR } from '../data/city-form'
 import coverage from '../config/building-coverage.json'
 
 const TERRAIN = 'terrain-dem'
@@ -18,41 +19,54 @@ const SOLID = 'ly-city-3d'
 const FLAT = 'ly-city-3d-flat'
 const OUTLINE = 'ly-city-3d-outline'
 const SCENE = [SOLID, OUTLINE, FLAT]
+/** The lowest layer of the scene: a sheet drawn under this leaves 3D standing. */
+export const SCENE_FLOOR = FLAT
 
-export type HeightSource = 'height' | 'floors' | 'satellite'
+export type HeightSource = 'height' | 'floors' | 'satellite' | 'estimated'
 
 export interface BuildingCoverage {
   total: number
   height: number
   floors: number
   satellite: number
+  /** Machine estimates that came with the outline (Overture Maps). */
+  estimated?: number
   unknown: number
   osmDate: string
 }
 
-export const METRES_PER_FLOOR = 3
 export const BUILDINGS_FROM_ZOOM = 13
+/** A 2 km square is few enough buildings to draw from further out. The same
+ *  scale is a lower zoom in Canberra than in Bangkok, so 13 left it flat. */
+const OUTLINES_FROM_ZOOM = 11
 
 export function buildingCoverage(cityId: string): BuildingCoverage | null {
   return (coverage as Record<string, BuildingCoverage>)[cityId] ?? null
 }
 
+/** Outlines fetched for one square of a city. Given, they win over the city's
+ *  own file, so that every map in a comparison is built from the same source. */
+export interface Outlines { solids: GeoJSON.FeatureCollection; coverage: BuildingCoverage }
+
 /** What the reader is looking at: how many heights somebody recorded, how many
  *  are estimates, how many are unknown, and how old the record is. */
-export function coverageLine(city: Pick<CityConfig, 'id' | 'name'>): string {
-  const c = buildingCoverage(city.id)
-  if (!c) return `Terrain only. No building file for ${city.name} yet.`
+export function coverageLine(city: Pick<CityConfig, 'id' | 'name'>, outlines?: Outlines | null): string {
+  const c = outlines?.coverage ?? buildingCoverage(city.id)
+  if (!c) return `Terrain only. No buildings for ${city.name}.`
+  const guessed = c.satellite + (c.estimated ?? 0)
   const n = (v: number) => v.toLocaleString('en')
   const date = new Date(c.osmDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
-  return `Building heights: ${n(c.height + c.floors)} recorded, ${c.satellite ? `${n(c.satellite)} estimated from satellite, ` : ''}${n(c.unknown)} unknown and drawn flat. OpenStreetMap, ${date}.`
+  return `Building heights: ${n(c.height + c.floors)} recorded, ${guessed ? `${n(guessed)} estimated from satellite, ` : ''}${n(c.unknown)} unknown and drawn flat. ${outlines ? 'Central 2 × 2 km. Overture Maps' : 'OpenStreetMap'}, ${date}.`
 }
 
-export function describeHeight(props: { h?: number; src?: HeightSource }): { value: string; source: string } {
-  if (props.h == null || !props.src) return { value: 'Height unknown', source: 'Outline from OpenStreetMap, which has no height for it.' }
+export function describeHeight(props: { h?: number; src?: HeightSource; by?: string }): { value: string; source: string } {
+  const by = props.by ?? 'OpenStreetMap'
+  if (props.h == null || !props.src) return { value: 'Height unknown', source: `Outline from ${by}, which has no height for it.` }
   const value = `${Math.round(props.h)} m`
   switch (props.src) {
-    case 'height': return { value, source: 'Height recorded in OpenStreetMap.' }
-    case 'floors': return { value: `about ${value}`, source: `${+(props.h / METRES_PER_FLOOR).toFixed(1)} floors in OpenStreetMap, at ${METRES_PER_FLOOR} m each.` }
+    case 'height': return { value, source: `Height recorded in ${by}.` }
+    case 'floors': return { value: `about ${value}`, source: `${+(props.h / METRES_PER_FLOOR).toFixed(1)} floors in ${by}, at ${METRES_PER_FLOOR} m each.` }
+    case 'estimated': return { value: `about ${value}`, source: `Estimated from satellite images. ${by}.` }
     // Checked in December 2026 against 2,512 Bangkok buildings with a recorded
     // height or floor count: out by about 3 m below 13 m tall and 13 to 15 m
     // between 50 and 100 m. It cannot see past 99 m, so towers read low.
@@ -64,7 +78,7 @@ export function describeHeight(props: { h?: number; src?: HeightSource }): { val
 
 /** Add, update or remove the 3D scene. Idempotent, and safe to call mid-swap:
  *  returns false when the style is not ready, so the caller can retry. */
-export function applyCity3D(map: MapLibreMap, city: CityConfig | null, buildings = true): boolean {
+export function applyCity3D(map: MapLibreMap, city: CityConfig | null, buildings = true, outlines?: Outlines | null): boolean {
   try {
     if (!city) {
       map.setTerrain(null)
@@ -93,21 +107,23 @@ export function applyCity3D(map: MapLibreMap, city: CityConfig | null, buildings
     // Another city's buildings go entirely, credits included: setData would
     // keep the first city's attribution line.
     const existing = map.getSource(BUILDINGS) as GeoJSONSource | undefined
-    if (existing && existing.serialize().data !== city.buildings3dUrl) {
+    const data = outlines?.solids ?? city.buildings3dUrl
+    if (existing && existing.serialize().data !== data) {
       for (const id of SCENE) if (map.getLayer(id)) map.removeLayer(id)
       map.removeSource(BUILDINGS)
     }
-    if (!city.buildings3dUrl) return true
+    if (!data) return true
+    const minzoom = outlines ? OUTLINES_FROM_ZOOM : BUILDINGS_FROM_ZOOM
     if (!map.getSource(BUILDINGS)) {
       map.addSource(BUILDINGS, {
         type: 'geojson',
-        data: city.buildings3dUrl,
-        attribution: `© OpenStreetMap contributors${buildingCoverage(city.id)?.satellite ? ' · Google Open Buildings 2.5D' : ''}`,
+        data,
+        attribution: `© OpenStreetMap contributors${outlines ? ' · Overture Maps' : buildingCoverage(city.id)?.satellite ? ' · Google Open Buildings 2.5D' : ''}`,
       })
     }
     if (!map.getLayer(FLAT)) {
       map.addLayer({
-        id: FLAT, type: 'fill', source: BUILDINGS, minzoom: BUILDINGS_FROM_ZOOM,
+        id: FLAT, type: 'fill', source: BUILDINGS, minzoom,
         filter: ['!', ['has', 'h']],
         paint: { 'fill-color': '#dbe4ee', 'fill-opacity': 0.16 },
       })
@@ -116,14 +132,14 @@ export function applyCity3D(map: MapLibreMap, city: CityConfig | null, buildings
     // note under the map was pointing at nothing.
     if (!map.getLayer(OUTLINE)) {
       map.addLayer({
-        id: OUTLINE, type: 'line', source: BUILDINGS, minzoom: BUILDINGS_FROM_ZOOM,
+        id: OUTLINE, type: 'line', source: BUILDINGS, minzoom,
         filter: ['!', ['has', 'h']],
         paint: { 'line-color': '#ffffff', 'line-opacity': 0.8, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 0.4, 16, 1.4] },
       })
     }
     if (!map.getLayer(SOLID)) {
       map.addLayer({
-        id: SOLID, type: 'fill-extrusion', source: BUILDINGS, minzoom: BUILDINGS_FROM_ZOOM,
+        id: SOLID, type: 'fill-extrusion', source: BUILDINGS, minzoom,
         filter: ['has', 'h'],
         paint: {
           'fill-extrusion-height': ['get', 'h'],
@@ -147,8 +163,8 @@ export function applyCity3D(map: MapLibreMap, city: CityConfig | null, buildings
 /** Keep the scene applied for as long as the caller wants it. `style.load`
  *  covers basemap swaps; `idle` covers a call made while the style was busy.
  *  (`once('load')` does not: it never fires again after the first load.) */
-export function keepCity3D(map: MapLibreMap, city: CityConfig | null, buildings = true): () => void {
-  const apply = () => { if (!applyCity3D(map, city, buildings)) map.once('idle', apply) }
+export function keepCity3D(map: MapLibreMap, city: CityConfig | null, buildings = true, outlines?: Outlines | null): () => void {
+  const apply = () => { if (!applyCity3D(map, city, buildings, outlines)) map.once('idle', apply) }
   apply()
   map.on('style.load', apply)
   return () => { map.off('style.load', apply); map.off('idle', apply) }
@@ -158,7 +174,7 @@ export function keepCity3D(map: MapLibreMap, city: CityConfig | null, buildings 
 export function wireBuildingPopup(map: MapLibreMap): () => void {
   let popup: Popup | null = null
   const onClick = (e: MapLayerMouseEvent) => {
-    const props = e.features?.[0]?.properties as { h?: number; src?: HeightSource; name?: string; id?: number } | undefined
+    const props = e.features?.[0]?.properties as { h?: number; src?: HeightSource; by?: string; name?: string; id?: number } | undefined
     if (!props) return
     const { value, source } = describeHeight(props)
     // Built as nodes: names come from OpenStreetMap, which anyone can edit.

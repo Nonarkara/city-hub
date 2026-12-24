@@ -12,7 +12,7 @@ import { PRODUCT_VERSION } from '../lib/city-reading'
 const SOURCES = [
   'NASA GIBS', 'USGS', 'Open-Meteo', 'WAQI', 'OpenAQ',
   'GISTDA', 'BMA', 'Traffy Fondue', 'TMD', 'GDELT',
-  'NASA FIRMS', 'RainViewer', 'OpenStreetMap',
+  'NASA FIRMS', 'RainViewer', 'OpenStreetMap', 'Overture Maps', 'ESA WorldCover',
 ]
 
 export function AboutModal() {
@@ -143,7 +143,12 @@ export function AboutModal() {
             data proxied through a single Cloudflare Worker. The open data sources listed
             above remain the property of their respective providers and are used under
             their public terms. Map labels and searched places use OpenStreetMap data
-            © OpenStreetMap contributors, with labels served by CARTO.
+            © OpenStreetMap contributors, with labels served by CARTO. Building outlines in
+            Figure-ground, Green and 3D are © OpenStreetMap contributors and Overture Maps
+            Foundation, some of them traced by Microsoft and Google from satellite images.
+            Green is © ESA WorldCover project 2021, containing modified Copernicus Sentinel
+            data, served by Microsoft Planetary Computer. It counts trees, grass and shrubs
+            in 10 m squares, private gardens included; small street trees are missed.
           </p>
         </div>
 
