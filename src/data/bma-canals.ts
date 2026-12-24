@@ -65,14 +65,15 @@ export function parseCanals(rows: unknown, now = Date.now()): CanalGauge[] {
 
 export interface CanalSummary { total: number; reporting: number; alert: number; critical: number; worst: CanalGauge | null }
 
-/** Null when too few gauges answer to speak for the city: that is a gap. */
+/** Null when too few gauges answer to call the city calm: that is a gap. */
 export function summariseCanals(gauges: CanalGauge[]): CanalSummary | null {
   const heard = gauges.filter((g) => g.status !== 'silent')
-  // ponytail: three in four is a judgement. About nine in ten report on a normal day.
-  if (heard.length === 0 || heard.length < gauges.length * 0.75) return null
   const over = (g: CanalGauge) => (g.critical === null || g.level === null ? -Infinity : g.level - g.critical)
   const flagged = heard.filter((g) => g.status !== 'normal')
     .sort((a, b) => Number(b.status === 'critical') - Number(a.status === 'critical') || over(b) - over(a))
+  // Too few answers cannot say all is well, but a warning is a warning: gauges
+  // fail in storms. ponytail: three in four is a judgement; nine in ten is normal.
+  if (!flagged.length && heard.length < gauges.length * 0.75 || !heard.length) return null
   return {
     total: gauges.length, reporting: heard.length,
     alert: flagged.filter((g) => g.status === 'alert').length,

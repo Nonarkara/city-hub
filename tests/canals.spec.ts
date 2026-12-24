@@ -23,6 +23,8 @@ test('every gauge is counted once, and too few answers is no answer', () => {
   expect(s).toMatchObject({ total: 4, reporting: 3, alert: 1, critical: 1 })
   expect(s.worst!.name).toBe('Worst')
   expect(summariseCanals(read({}, { wl_in: null }, { wl_in: null }))).toBeNull()
+  // Silence must not hide the one gauge that is shouting.
+  expect(summariseCanals(read({ txtStatus_en: 'Critical', wl_in: 0.7 }, { wl_in: null }, { wl_in: null }))).toMatchObject({ critical: 1, reporting: 1 })
   for (const reply of [null, {}, [], 'x', [{ water_code: 'a' }]]) expect(() => parseCanals(reply, NOW)).toThrow()
 })
 
