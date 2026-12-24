@@ -114,8 +114,8 @@ function BangkokVitals() {
   const vitals = computeVitals(pm25, weather, floodCount, aqi, traffy)
   const airTrend = computeAirTrend(pm25)
 
-  // One tidal gauge over its line is a warning, not a citywide emergency.
-  const canalLevel: RiskLevel | 'unknown' = !canals ? 'unknown' : canals.critical ? 'high' : canals.alert ? 'moderate' : 'good'
+  // The same colours as the dots on the map: the city's red is red here too.
+  const canalLevel: RiskLevel | 'unknown' = !canals ? 'unknown' : canals.critical ? 'critical' : canals.alert ? 'high' : 'good'
 
   const primaryHazard = seasonalHazards[0] ?? null
 
@@ -182,7 +182,7 @@ function BangkokVitals() {
             {canals && <span className="vital-unit"> of {canals.reporting} gauges high</span>}
           </span>
         </div>
-        <span className="vital-sub">{!canals ? 'NO DATA' : canals.worst ? `${canals.worst.status}: ${canals.worst.name}` : `${canals.total - canals.reporting} silent`}</span>
+        <span className="vital-sub">{!canals ? 'NO DATA' : canals.worst ? `${canals.worst.status}: ${canals.worst.name.split(',')[0]}` : `${canals.total - canals.reporting} silent`}</span>
       </div>
 
       {/* GloFAS flood cascade — compact chip, only when risk > low */}

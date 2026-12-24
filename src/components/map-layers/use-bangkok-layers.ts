@@ -30,7 +30,7 @@ import { fetchEarthquakeGeoJSON } from '../../data/tmd-earthquake'
 import { fetchOsmEmergency, fetchOsmEducation, takeOsmDegradedNotice } from '../../data/osm-pois'
 import { useToastStore } from '../../store/toastStore'
 import { fetchWaterQualityGeoJSON } from '../../data/thaiwater'
-import { fetchCanalGeoJSON } from '../../data/bma-canals'
+import { asOf, canalGeoJSON, fetchCanals } from '../../data/bma-canals'
 import { fetchTrafficIncidentGeoJSON, fetchBangkokTrafficFlow, tomtomKeyAvailable } from '../../data/tomtom-traffic'
 import { fetchAirbnbGeoJSON } from '../../data/airbnb'
 import { PM25_COLORS, AQI_COLORS } from '../../config/bangkok-layers'
@@ -1045,7 +1045,7 @@ function wireCanalPopup(map: MapLibre): MapLibrePopup {
     popup.setLngLat((f.geometry.coordinates as [number, number]).slice() as [number, number]).setHTML(`
       <div class="popup-pm25">
         <div class="popup-station">${escape(String(p.name))}${p.nameTH ? ` · ${escape(String(p.nameTH))}` : ''}</div>
-        <div class="popup-row"><span class="popup-val" style="color:${escape(String(p.color))}">${p.status === 'silent' ? 'No current reading' : metres(p.level)}</span></div>
+        <div class="popup-row"><span class="popup-val" style="color:${escape(String(p.color))}">${p.status === 'silent' ? 'No current reading' : `${metres(p.level)}, ${escape(String(p.status))}`}</span></div>
         <div class="popup-row popup-meta"><span class="popup-label">ABOVE SEA LEVEL</span><span>alert ${metres(p.warning)}, critical ${metres(p.critical)}</span></div>
         <div class="popup-row popup-meta"><span class="popup-label">LAST HEARD</span><span>${when}</span></div>
         <div class="popup-row popup-meta"><span class="popup-label">SOURCE</span><span>Bangkok drainage department</span></div>
@@ -1285,8 +1285,17 @@ async function addWaterQuality(map: MapLibre) {
 }
 
 async function addWaterLevel(map: MapLibre) {
-  const data = await fetchCanalGeoJSON()
-  map.addSource('src-water-level', { type: 'geojson', data, generateId: true })
+  let gauges = await fetchCanals()
+  map.addSource('src-water-level', { type: 'geojson', data: canalGeoJSON(gauges), generateId: true })
+  // Dots left alone would keep this minute's colours all day. With no fresh
+  // answer the old readings age out and turn grey.
+  const source = map.getSource('src-water-level') as import('maplibre-gl').GeoJSONSource
+  const current = () => { try { return map.getSource('src-water-level') === source } catch { return false } }
+  const timer = setInterval(async () => {
+    if (!current()) { clearInterval(timer); return }
+    gauges = await fetchCanals().catch(() => asOf(gauges))
+    if (current()) source.setData(canalGeoJSON(gauges))
+  }, 5 * 60_000)
   map.addLayer({
     id: 'ly-water-level',
     type: 'circle',

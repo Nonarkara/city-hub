@@ -748,7 +748,7 @@ export function AlertPanel() {
             <span className="footer-aphorism-en">— the data has gaps. the city still moves.</span>
           </div>
           <div className="footer-sources">
-            live · gistda · tmd · open-meteo · traffy · gdelt · nasa · bma · air4thai · thaiwater · tomtom · osm
+            live · gistda · tmd · open-meteo · traffy · gdelt · nasa · bma · air4thai · tomtom · osm
           </div>
           <div className="footer-sources">
             predictive · gemini 2.5 · holt-winters · correlation engine

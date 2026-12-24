@@ -253,7 +253,8 @@ export default {
         headers: {
           ...cors,
           'Content-Type': upstreamRes.headers.get('Content-Type') ?? 'application/json',
-          'Cache-Control': `public, max-age=${target.cacheSeconds}`,
+          // A failure kept for minutes outlasts the fault that caused it.
+          'Cache-Control': upstreamRes.ok ? `public, max-age=${target.cacheSeconds}` : 'no-store',
         },
       })
     } catch (err) {

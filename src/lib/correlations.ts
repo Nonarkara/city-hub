@@ -78,7 +78,9 @@ export function computeCorrelations(
       id: 'canal-critical',
       severity: 'medium',
       headline: `${canals.critical} canal gauge${canals.critical === 1 ? '' : 's'} marked critical by the city`,
-      detail: `Furthest over: ${worst.name}, ${worst.level!.toFixed(2)} m above sea level${worst.critical === null ? '' : ` against a critical level of ${worst.critical.toFixed(2)} m`}. ${canals.reporting} of ${canals.total} gauges are reporting. This is a gauge reading, not a flood report.`,
+      // The city also flags a gauge on readings we do not carry, so quote its
+      // limit only when this reading is past it.
+      detail: `Including ${worst.name}, ${worst.level!.toFixed(2)} m above sea level${worst.critical !== null && worst.level! >= worst.critical ? ` against a critical level of ${worst.critical.toFixed(2)} m` : ''}. ${canals.reporting} of ${canals.total} gauges are reporting. This is a gauge reading, not a flood report.`,
       sources: ['BMA'],
     })
   }
@@ -108,24 +110,21 @@ export function computeCorrelations(
   }
 
   // ── 4. Multi-hazard stacking ───────────────────────────────────────────────
-  const hazardCount = [
-    pm25 > 50,
-    floodCount > 0,
+  const hazards = [
+    pm25 > 50 && { say: `PM2.5 at ${pm25} µg/m³`, from: 'GISTDA' },
+    floodCount > 0 && { say: 'flooding seen from satellite', from: 'GISTDA' },
     // ponytail: three is a judgement, not a measured threshold; one gauge is one place.
-    (canals?.critical ?? 0) >= 3,
-    trafficFlow.some((t) => t.congestionLevel > 0.6),
-  ].filter(Boolean).length
+    (canals?.critical ?? 0) >= 3 && { say: `${canals!.critical} canal gauges marked critical`, from: 'BMA' },
+    trafficFlow.some((t) => t.congestionLevel > 0.6) && { say: 'heavy traffic', from: 'TomTom' },
+  ].filter((h) => !!h)
 
-  if (hazardCount >= 3) {
-    // Confidence increases with number of simultaneous hazards
-    const confidence = 0.7 + (hazardCount - 3) * 0.08
+  if (hazards.length >= 3) {
     insights.push({
       id: 'multi-hazard-stacking',
       severity: 'high',
-      headline: 'MULTI-HAZARD DAY — 3+ simultaneous stressors',
-      detail: `Bangkok is experiencing concurrent pressures: air quality (${pm25} µg/m³), ${floodCount > 0 ? 'active flooding, ' : ''}${(canals?.critical ?? 0) >= 3 ? 'high canal levels, ' : ''}and traffic congestion. Resource allocation should prioritize vulnerable districts with elderly populations and limited green space.`,
-      sources: ['GISTDA', 'BMA', 'TomTom'],
-      confidence: Math.min(0.95, confidence),
+      headline: `MULTI-HAZARD DAY — ${hazards.length} at once`,
+      detail: `Reported now: ${hazards.map((h) => h.say).join(', ')}.`,
+      sources: [...new Set(hazards.map((h) => h.from))],
     })
   }
 

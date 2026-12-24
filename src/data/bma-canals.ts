@@ -35,6 +35,10 @@ const PROXY = import.meta.env?.VITE_PROXY_URL as string | undefined
 const QUIET_MS = 60 * 60_000
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > -90 ? v : null)
 
+/** A reading ages after it is fetched, so this runs on every use, not once. */
+export const asOf = (gauges: CanalGauge[], now = Date.now()): CanalGauge[] => gauges.map((g) =>
+  (now - g.readAt < QUIET_MS && g.readAt - now < 15 * 60_000 ? g : { ...g, status: 'silent', level: null }))
+
 export function parseCanals(rows: unknown, now = Date.now()): CanalGauge[] {
   if (!Array.isArray(rows)) throw new Error('Canal feed: not a list')
   const gauges = (rows as Record<string, unknown>[]).flatMap((r): CanalGauge[] => {
@@ -43,8 +47,7 @@ export function parseCanals(rows: unknown, now = Date.now()): CanalGauge[] {
     const readAt = Date.parse(String(r.site_timestampEN).replace(/\//g, '-').replace(' ', 'T') + ':00+07:00')
     const level = num(r.wl_in)
     const said = ({ Normal: 'normal', Alert: 'alert', Critical: 'critical' } as const)[String(r.txtStatus_en)]
-    const current = now - readAt < QUIET_MS && readAt - now < 15 * 60_000
-    const heard = !!said && level !== null && current
+    const heard = !!said && level !== null
     return [{
       id: String(r.water_code),
       name: String(r.water_shortname_en || r.water_name_en || r.water_code),
@@ -57,7 +60,7 @@ export function parseCanals(rows: unknown, now = Date.now()): CanalGauge[] {
     }]
   })
   if (gauges.length === 0) throw new Error('Canal feed: no gauges')
-  return gauges
+  return asOf(gauges, now)
 }
 
 export interface CanalSummary { total: number; reporting: number; alert: number; critical: number; worst: CanalGauge | null }
@@ -65,7 +68,8 @@ export interface CanalSummary { total: number; reporting: number; alert: number;
 /** Null when too few gauges answer to speak for the city: that is a gap. */
 export function summariseCanals(gauges: CanalGauge[]): CanalSummary | null {
   const heard = gauges.filter((g) => g.status !== 'silent')
-  if (heard.length < gauges.length / 2 || heard.length === 0) return null
+  // ponytail: three in four is a judgement. About nine in ten report on a normal day.
+  if (heard.length === 0 || heard.length < gauges.length * 0.75) return null
   const over = (g: CanalGauge) => (g.critical === null || g.level === null ? -Infinity : g.level - g.critical)
   const flagged = heard.filter((g) => g.status !== 'normal')
     .sort((a, b) => Number(b.status === 'critical') - Number(a.status === 'critical') || over(b) - over(a))
@@ -77,21 +81,21 @@ export function summariseCanals(gauges: CanalGauge[]): CanalSummary | null {
   }
 }
 
-export function fetchCanals(): Promise<CanalGauge[]> {
-  return cachedFetch('bma/canals', async () => {
-    if (!PROXY) throw new Error('Canal feed needs the proxy')
-    const res = await fetch(`${PROXY}/bma-canals`, { signal: timeoutSignal(15_000) })
+export async function fetchCanals(proxy = PROXY): Promise<CanalGauge[]> {
+  return asOf(await cachedFetch('bma/canals', async () => {
+    if (!proxy) throw new Error('Canal feed needs the proxy')
+    const res = await fetch(`${proxy}/bma-canals`, { signal: timeoutSignal(15_000) })
     if (!res.ok) throw new Error(`Canal feed ${res.status}`)
     return parseCanals(await res.json())
-  }, 5 * 60_000, QUIET_MS)
+  }, 5 * 60_000, QUIET_MS))
 }
 
 export const CANAL_COLOR: Record<CanalStatus, string> = { normal: '#8bc34a', alert: '#fb8c00', critical: '#e53935', silent: '#9e9e9e' }
 
-export async function fetchCanalGeoJSON(): Promise<GeoJSON.FeatureCollection> {
+export function canalGeoJSON(gauges: CanalGauge[]): GeoJSON.FeatureCollection {
   return {
     type: 'FeatureCollection',
-    features: (await fetchCanals()).map((g) => ({
+    features: gauges.map((g) => ({
       type: 'Feature', geometry: { type: 'Point', coordinates: [g.lng, g.lat] },
       properties: { ...g, color: CANAL_COLOR[g.status] },
     })),

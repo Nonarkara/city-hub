@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { parseCanals, summariseCanals } from '../src/data/bma-canals'
+import { asOf, CANAL_COLOR, canalGeoJSON, fetchCanals, parseCanals, summariseCanals } from '../src/data/bma-canals'
 import { computeCorrelations } from '../src/lib/correlations'
 
 const NOW = Date.parse('2026-12-24T08:35:00+07:00')
@@ -33,4 +33,32 @@ test('a high canal is reported as a reading, never as a flood forecast', () => {
   expect(said[0].detail).toContain('not a flood report')
   expect(JSON.stringify(said)).not.toMatch(/likely|within|expected|hours/)
   expect(computeCorrelations([], null, [], [], 0, 0, 0)).toEqual([])
+})
+
+test('a kept reading goes grey when it is an hour old, even with the feed down', async () => {
+  const realFetch = globalThis.fetch, realNow = Date.now
+  try {
+    Date.now = () => NOW
+    globalThis.fetch = async () => new Response(JSON.stringify([row({})]))
+    expect((await fetchCanals('https://proxy.test'))[0].status).toBe('normal')
+    globalThis.fetch = async () => { throw new Error('down') }
+    Date.now = () => NOW + 50 * 60_000
+    expect((await fetchCanals('https://proxy.test'))[0].status).toBe('normal')
+    Date.now = () => NOW + 58 * 60_000 // read at 08:30, so 63 minutes old
+    expect((await fetchCanals('https://proxy.test'))[0]).toMatchObject({ status: 'silent', level: null })
+  } finally { globalThis.fetch = realFetch; Date.now = realNow }
+})
+
+test('silent is grey on the map', () => {
+  const [dot] = canalGeoJSON(asOf(read({}), NOW + 3_600_000)).features
+  expect(dot.properties).toMatchObject({ status: 'silent', level: null, color: CANAL_COLOR.silent })
+  const [r, g, b] = CANAL_COLOR.silent.match(/[0-9a-f]{2}/g)!
+  expect(r === g && g === b).toBe(true)
+})
+
+test('a multi-hazard card names only what was reported', () => {
+  const s = summariseCanals(read(...[1, 2, 3].map((n) => ({ water_code: `C${n}`, txtStatus_en: 'Critical', wl_in: 0.7 }))))
+  const card = computeCorrelations([], s, [], [], 60, 0, 2).find((i) => i.id === 'multi-hazard-stacking')!
+  expect(card.detail).toBe('Reported now: PM2.5 at 60 µg/m³, flooding seen from satellite, 3 canal gauges marked critical.')
+  expect(card.confidence).toBeUndefined()
 })
