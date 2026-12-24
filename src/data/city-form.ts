@@ -208,13 +208,13 @@ async function openOverture(theme: string) {
   const store = 'https://overturemaps-extras-us-west-2.s3.amazonaws.com'
   // Asked of the store that holds the tiles. Overture's own catalogue is one more
   // server that can refuse: it answered 429 for hours on 24 Dec 2026.
-  const res = await fetch(`${store}/?list-type=2&prefix=tiles/&delimiter=/`, { signal: timeoutSignal(15_000) })
+  const res = await fetch(`${store}/?list-type=2&prefix=tiles/&delimiter=/`, { signal: timeoutSignal(45_000) })
   if (!res.ok) throw new Error(`Overture releases ${res.status}`)
   const releases = [...new Set((await res.text()).match(/\d{4}-\d{2}-\d{2}\.\d+/g) ?? [])].sort().reverse()
   for (const release of releases.slice(0, 2)) {
     const archive = new PMTiles(`${store}/tiles/${release}/${theme}.pmtiles`)
     // getHeader takes no signal, and a stalled line would leave "Reading…" up for good.
-    const late = new Promise<never>((_, reject) => { setTimeout(() => reject(new Error('timeout')), 20_000) })
+    const late = new Promise<never>((_, reject) => { setTimeout(() => reject(new Error('timeout')), 45_000) })
     try { await Promise.race([archive.getHeader(), late]); return { archive, release: release.slice(0, 10) } } catch { /* listed before its tiles were up: use the one before */ }
   }
   throw new Error('No Overture release online')

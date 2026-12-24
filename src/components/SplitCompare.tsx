@@ -320,7 +320,10 @@ function useCityForm(city: CityConfig, lens: FormLens | null, solids: boolean): 
     const keep = (part: CityForm) => { if (live) setForm((f) => ({ ...(f.key === key ? f : { key }), ...part })) }
     // What failed before is being asked for again: say so, not that it failed.
     setForm((f) => ({ ...f, buildings: f.buildings ?? undefined, green: f.green ?? undefined, walk: f.walk ?? undefined, stops: f.stops ?? undefined }))
-    if (lens || solids) fetchFormBuildings(city).then((buildings) => keep({ buildings }), () => keep({ buildings: null }))
+    // Under Movement the streets are the answer: they get the line to themselves
+    // first, and the buildings behind them follow.
+    const first = lens === 'move' ? fetchCityWalk(city).catch(() => {}) : Promise.resolve()
+    if (lens || solids) first.then(() => fetchFormBuildings(city)).then((buildings) => keep({ buildings }), () => keep({ buildings: null }))
     if (lens === 'move') {
       fetchCityWalk(city).then((walk) => keep({ walk }), () => keep({ walk: null }))
       fetchCityStops(city).then((stops) => keep({ stops }), () => keep({ stops: null }))
