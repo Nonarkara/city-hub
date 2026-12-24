@@ -20,12 +20,14 @@ test('vehicles in the square are counted, and their speed is measured from two r
       .map(([lng, y, id]) => `3,T6,${Math.round(lng * 1e6)},${Math.round(y * 1e6)},,137,${id},Z,21,Kopli`).join('\n')
   })
   await expect(stat(page, 3)).toHaveText(/Transit6now/i)
+  // A speed needs a full minute of watching: move the clock on, not the test.
+  await page.clock.setSystemTime(Date.now() + 70_000)
   await expect(stat(page, 3)).toHaveText(/Transit6\d+ km\/h now/i, { timeout: 25_000 })
 })
 
 test('no feed, a silent feed and no streets each say so, and none is a zero', async ({ page }) => {
   await open(page, 'tallinn', () => null)
-  await expect(stat(page, 3)).toHaveText(/Transit—feed not answering/i)
+  await expect(stat(page, 3)).toHaveText(/Transit—feed not working/i)
   await expect(stat(page, 0)).toHaveText(/In 10 min—/i)
   await expect(stat(page, 2)).toHaveText(/Stops—/i)
   await expect(page.locator('.split-pane').nth(1).locator('.split-pane-stat').nth(3)).toHaveText(/Live—no open feed/i) // Kranj

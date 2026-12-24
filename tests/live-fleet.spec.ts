@@ -30,7 +30,7 @@ test('Vilnius gives the time as seconds since local midnight, also just past mid
   expect(() => readVilnius('a,b\n1,2', now)).toThrow()
 })
 
-test('Tallinn: millionths of a degree, longitude first', () => {
+test('Tallinn: millionths of a degree, longitude first, and as old as the file', () => {
   expect(readTallinn('3,T6,24762260,59433570,,137,503,Z,21,Suur-Paala', now)).toEqual([{ id: '3-503', lng: 24.76226, lat: 59.43357, at: now }])
 })
 
@@ -41,13 +41,16 @@ test('a feed that has stopped is a failure, not an empty city', () => {
 })
 
 test('speed counts the stops, leaves out what is parked, and waits for enough vehicles', () => {
-  const read = (k: number) => [0, 1, 2, 3, 4].map((v) => at(`v${v}`, k === 2 ? 100 : k * 100, k * 20)).concat(at('parked', 0, k * 20))
+  // 100 m in the first half minute, then a stop, then 100 m more.
+  const read = (k: number) => [0, 1, 2, 3, 4].map((v) => at(`v${v}`, [0, 100, 100, 200][k], k * 30)).concat(at('parked', 0, k * 30))
   let tracks = follow(new Map(), read(0))
   expect(pace(tracks.values())).toBeNull()
   tracks = follow(tracks, read(1))
-  expect(pace(tracks.values())!).toBeCloseTo(18, 1) // 100 m in 20 s
-  tracks = follow(tracks, read(2)) // twenty seconds at a stop
-  expect(pace(tracks.values())!).toBeCloseTo(9, 1)
+  expect(pace(tracks.values())).toBeNull() // half a minute is too short to tell a red light from a depot
+  tracks = follow(tracks, read(2))
+  expect(pace(tracks.values())!).toBeCloseTo(6, 1) // 100 m in a minute
+  tracks = follow(tracks, read(3))
+  expect(pace(tracks.values())!).toBeCloseTo(8, 1)
   expect(pace([...tracks.values()].slice(0, 4))).toBeNull()
 })
 
@@ -58,7 +61,12 @@ test('a jump across town starts a new track, and a vehicle that leaves is forgot
 })
 
 test('taxis without names are never joined into journeys', () => {
-  const read = (time: string, lng: number) => readTaxis({ features: [{ geometry: { coordinates: [[lng, 1.29]] }, properties: { timestamp: time } }] })
+  const read = (time: string, lng: number) => readTaxis({ features: [{ geometry: { coordinates: Array.from({ length: 1000 }, (): [number, number] => [lng, 1.29]) }, properties: { timestamp: time } }] })
   const tracks = follow(follow(new Map(), read('2026-12-24T11:39:00+08:00', 103.85)), read('2026-12-24T11:40:00+08:00', 103.852))
-  expect([...tracks.values()].map((t) => t.length)).toEqual([1])
+  expect(tracks.size).toBe(1000)
+  expect([...tracks.values()].every((t) => t.length === 1)).toBe(true)
+})
+
+test('a taxi reading with most of the island missing is a broken feed, not an empty street', () => {
+  expect(() => readTaxis({ features: [{ geometry: { coordinates: Array.from({ length: 154 }, (): [number, number] => [103.7, 1.31]) }, properties: { timestamp: '2026-12-24T12:54:44+08:00' } }] })).toThrow()
 })

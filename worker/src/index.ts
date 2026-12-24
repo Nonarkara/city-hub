@@ -251,7 +251,9 @@ export default {
       }
 
       if (target.post) upstreamHeaders['Content-Type'] = 'application/x-www-form-urlencoded'
-      const upstreamRes = await fetch(upstream.toString(), { headers: upstreamHeaders, ...(target.post ? { method: 'POST', body: target.post } : {}) })
+      const upstreamRes = await fetch(upstream.toString(), { headers: upstreamHeaders, ...(target.post ? { method: 'POST', body: target.post } : {}),
+        // A city's own server is asked once for everyone, not once per viewer.
+        ...(target.exact ? { cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': target.cacheSeconds, '300-599': 0 } } } : {}) })
 
       return new Response(upstreamRes.body, {
         status: upstreamRes.status,
@@ -259,6 +261,8 @@ export default {
         headers: {
           ...cors,
           'Content-Type': upstreamRes.headers.get('Content-Type') ?? 'application/json',
+          // When the source wrote the file: some have no other sign of their age.
+          ...(upstreamRes.headers.has('Last-Modified') ? { 'Last-Modified': upstreamRes.headers.get('Last-Modified')! } : {}),
           // A failure kept for minutes outlasts the fault that caused it.
           'Cache-Control': upstreamRes.ok ? `public, max-age=${target.cacheSeconds}` : 'no-store',
         },

@@ -22,6 +22,10 @@ export const WALK_M_PER_MIN = 80
 export const MAX_MINUTES = 12
 /** From the street to a door or a bench: as far as ground counts as reached. */
 const OFF_STREET_M = 50
+/** Posts closer than this are one place to board: a bus station is not twenty stops. */
+const ONE_STOP_M = 60
+/** How far a walk is followed for the detour, well past the last minute shown. */
+const FARTHEST_M = 4000
 const CELL_M = 10
 const PIECE_M = 15
 const DAY = 86_400_000
@@ -39,7 +43,8 @@ export interface CityWalk {
   start: [number, number]
   /** Share of the straight-line circle reached, by minute; index 0 is unused. */
   reach: number[]
-  /** Metres walked per metre of straight line, for the middle street 300 m out or more. */
+  /** Metres walked per metre of straight line, for the middle one of all streets
+   *  300 to 960 m out, in time or not: a long way round must not leave itself out. */
   detour: number | null
   release: string
 }
@@ -106,7 +111,8 @@ export function measureWalk(tiles: RawStreets[], centre: [number, number], relea
         // Where the tile edge cuts a street, its two halves are sewn together.
         for (const [end, d] of [[0, 0], [line.length - 1, length(m)]] as const) {
           const q = line[end]
-          if (q.x > 0 && q.y > 0 && q.x < e && q.y < e) continue
+          // Not `=== 0`: a cut end can land a hair off the edge.
+          if (q.x > 1e-6 && q.y > 1e-6 && q.x < e - 1e-6 && q.y < e - 1e-6) continue
           const known = cuts.get(street.id) ?? []
           let id = known.find((k) => gap(at[k], m[end]) < 3)
           if (id === undefined) { id = node(m[end]); cuts.set(street.id, [...known, id]) }
@@ -147,13 +153,13 @@ export function measureWalk(tiles: RawStreets[], centre: [number, number], relea
   // by a shorter way goes back in, so the answer is exact.
   const walked = new Float64Array(at.length).fill(Infinity)
   const farthest = MAX_MINUTES * WALK_M_PER_MIN
-  const buckets: number[][] = Array.from({ length: farthest + 1 }, () => [])
+  const buckets: number[][] = Array.from({ length: FARTHEST_M + 1 }, () => [])
   walked[start] = 0
   buckets[0].push(start)
   for (const bucket of buckets) for (let k = 0; k < bucket.length; k++) {
     for (const { to, m } of links[bucket[k]]) {
       const d = walked[bucket[k]] + m
-      if (d < walked[to] && d <= farthest) { walked[to] = d; buckets[Math.floor(d)].push(to) }
+      if (d < walked[to] && d <= FARTHEST_M) { walked[to] = d; buckets[Math.floor(d)].push(to) }
     }
   }
 
@@ -173,9 +179,9 @@ export function measureWalk(tiles: RawStreets[], centre: [number, number], relea
       const t = far <= farthest ? Math.ceil((far / WALK_M_PER_MIN) * 4) / 4 : -1
       const same = byTime.get(t)
       if (same) same.push(piece.map(degrees)); else byTime.set(t, [piece.map(degrees)])
-      if (t < 0) continue
       const straight = gap(mid, from)
-      if (straight >= 300) ratios.push(far / straight)
+      if (straight >= 300 && straight <= farthest) ratios.push(far / straight)
+      if (t < 0) continue
       const reach = OFF_STREET_M / CELL_M
       const col = Math.floor((mid.x + half) / CELL_M), row = Math.floor((mid.y + half) / CELL_M)
       for (let y = Math.max(0, row - reach); y <= Math.min(across - 1, row + reach); y++) for (let x = Math.max(0, col - reach); x <= Math.min(across - 1, col + reach); x++) {
@@ -194,11 +200,12 @@ export function measureWalk(tiles: RawStreets[], centre: [number, number], relea
     return ground ? (got / ground) * 100 : 0
   })
   ratios.sort((a, b) => a - b)
+  const middle = ratios[Math.floor(ratios.length / 2)]
   const collect = (lines: GeoJSON.Position[][], properties: object): GeoJSON.Feature => ({ type: 'Feature', properties, geometry: { type: 'MultiLineString', coordinates: lines } })
   return {
     streets: { type: 'FeatureCollection', features: [...byTime].map(([t, lines]) => collect(lines, t < 0 ? {} : { t })) },
     rails: { type: 'FeatureCollection', features: rails.length ? [collect(rails, {})] : [] },
-    start: degrees(from), reach, detour: ratios.length ? ratios[Math.floor(ratios.length / 2)] : null, release,
+    start: degrees(from), reach, detour: Number.isFinite(middle) ? middle : null, release,
   }
 }
 
@@ -267,6 +274,17 @@ export function fetchCityWalk(city: Pick<CityConfig, 'center'>): Promise<CityWal
   }, DAY)
 }
 
+/** One point per place to board, the same distance rule in every city. The point
+ *  kept is one that was mapped, never an average of several. */
+export function boardingPlaces(points: GeoJSON.Feature<GeoJSON.Point>[]): GeoJSON.Feature<GeoJSON.Point>[] {
+  const kept: GeoJSON.Feature<GeoJSON.Point>[] = []
+  for (const f of [...points].sort((a, b) => Number(b.properties?.big) - Number(a.properties?.big))) {
+    const [lng, lat] = f.geometry.coordinates, wide = Math.cos((lat * Math.PI) / 180)
+    if (!kept.some(({ geometry: { coordinates: [x, y] } }) => Math.hypot((x - lng) * wide, y - lat) * 111_320 < ONE_STOP_M)) kept.push(f)
+  }
+  return kept
+}
+
 export interface CityStops { points: GeoJSON.FeatureCollection; count: number }
 
 /** Stops and stations volunteers have mapped, from OpenFreeMap's copy of
@@ -295,8 +313,7 @@ export function fetchCityStops(city: Pick<CityConfig, 'center'>): Promise<CitySt
       }
       return out
     })).flat()
-    // Neighbouring tiles repeat what lies on their shared edge.
-    const once = [...new Map(found.map((f) => [f.geometry.coordinates.map((v) => v.toFixed(5)).join(), f])).values()]
+    const once = boardingPlaces(found)
     return { points: { type: 'FeatureCollection', features: once }, count: once.length }
   }, DAY)
 }

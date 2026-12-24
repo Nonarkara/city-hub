@@ -353,7 +353,9 @@ function useFleet(cityId: string, on: boolean): Live | null {
     }
     ask()
     const timer = setInterval(ask, 15_000)
-    return () => { open = false; clearInterval(timer) }
+    // Back from another tab: what is on screen is old, so ask at once.
+    document.addEventListener('visibilitychange', ask)
+    return () => { open = false; clearInterval(timer); document.removeEventListener('visibilitychange', ask) }
   }, [cityId, has])
   return !has ? null : live.id === cityId ? live : NO_TRACKS
 }
@@ -369,7 +371,7 @@ function liveRow(city: CityConfig, live: Live | null): [string, string, string] 
   if (!live) return ['Live', '—', 'no open feed']
   const { kind } = FLEETS[city.id]
   const label = { transit: 'Transit', bikes: 'Bikes', taxis: 'Free taxis' }[kind]
-  if (live.failed) return [label, '—', 'feed not answering']
+  if (live.failed) return [label, '—', 'feed not working']
   if (!live.tracks.size) return [label, '…', 'now']
   const here = inSquare(city, live.tracks)
   // No dock in this square is not the same as no bike left in one.
@@ -390,7 +392,7 @@ function FormDock({ city, lens, form: { buildings: b, green: g, walk: w, stops: 
     ['Typical', say(b, (v) => (v.medianM2 === null ? '—' : `${Math.round(v.medianM2)} m²`)), 'footprint'],
     ['Green', say(g, (v) => pct(v.greenPct)), 'of area'],
   ] : lens === 'move' ? [
-    [`In ${minutes} min`, say(w, (v) => pct(v.reach[minutes])), 'of the ring'],
+    [`In ${minutes} min`, say(w, (v) => pct(v.reach[minutes])), 'ring filled'],
     ['Detour', say(w, (v) => (v.detour === null ? '—' : `×${v.detour.toFixed(2)}`)), 'vs straight'],
     ['Stops', say(s, (v) => v.count.toLocaleString('en')), 'mapped'],
     liveRow(city, live),
@@ -418,9 +420,9 @@ function FormDock({ city, lens, form: { buildings: b, green: g, walk: w, stops: 
 function formLine(lens: FormLens, { buildings: b, green: g, walk: w }: CityForm, tilted: boolean, city: CityConfig, live: Live | null): string {
   const heights = tilted && b ? ` Heights for ${(b.count - b.coverage.unknown).toLocaleString('en')} of ${b.count.toLocaleString('en')} buildings${b.coverage.estimated ? `, ${b.coverage.estimated.toLocaleString('en')} of them estimated` : ''}, the rest flat.` : ''
   if (lens === 'move') {
-    const black = live && !live.failed ? { transit: ' Black: buses and trams.', bikes: ' Black: bikes to hire.', taxis: ' Black: free taxis.' }[FLEETS[city.id].kind] : ''
+    const black = live && !live.failed ? { transit: ' Black: buses, trams.', bikes: ' Black: bikes to hire.', taxis: ' Black: free taxis.' }[FLEETS[city.id].kind] : ''
     return (w === undefined ? 'Reading the street network…' : w === null ? 'No street network came back.'
-      : `Amber: on foot at 4.8 km/h. Ring: straight line.${black} OpenStreetMap, Overture.`) + heights
+      : `Amber: reached on foot. Ring: with nothing in the way. White: stops.${black}`) + heights
   }
   if (lens === 'green') return (g === undefined ? 'Reading the satellite land cover…' : g === null ? 'No land cover data came back.'
     : b === null ? 'Dark: trees. Light: grass, shrubs. ESA 2021. No building outlines.'
@@ -727,8 +729,8 @@ function CompareMapPane({
     if (!map) return
     // Under a lens the outlines measured here are the only ones shown: the city's
     // own file covers other ground, and the numbers above would not be its numbers.
-    return keepCity3D(map, !view3d ? null : formLens ? { ...city, buildings3dUrl: undefined } : city, true, outlines)
-  }, [view3d, city, outlines, !!formLens])
+    return keepCity3D(map, !view3d ? null : formLens ? { ...city, buildings3dUrl: undefined } : city, true, outlines, formLens === 'move')
+  }, [view3d, city, outlines, !!formLens, formLens === 'move'])
 
   useEffect(() => refit.current(), [view3d])
 
@@ -1236,11 +1238,11 @@ export function SplitCompare() {
           <button type="button" className="city-image-mode" aria-label="Walk" onClick={() => { setMinutes(1); setWalking(true) }} title="Set off from every centre at once"><span aria-hidden="true">▶</span> Walk</button>
           <div className="walk-ruler">
             {Array.from({ length: MAX_MINUTES }, (_, i) => i + 1).map((m) => (
-              <span key={m} aria-hidden="true" data-on={m <= minutes} style={m <= minutes ? { background: walkInk(m), color: m < 5 ? '#fff' : '#04060b' } : undefined}>{m}</span>
+              <span key={m} aria-hidden="true" data-on={m <= minutes} style={m <= minutes ? { background: walkInk(m), color: m < 9 ? '#fff' : '#04060b' } : undefined}>{m}</span>
             ))}
             <input type="range" min={1} max={MAX_MINUTES} value={minutes} aria-label="Minutes on foot" aria-valuetext={`${minutes} minutes, ${minutes * WALK_M_PER_MIN} metres`} onChange={(e) => { setWalking(false); setMinutes(Number(e.target.value)) }} />
           </div>
-          <output>min, {minutes * WALK_M_PER_MIN} m</output>
+          <output>min<span className="nav-long">, {minutes * WALK_M_PER_MIN} m</span></output>
         </div> : <span className="city-image-intro">{formLens ? 'The same 2 × 2 km of every city, measured the same way.' : 'Compare the places people move through, recognise and remember.'}</span>}
         <div className="view-modes" role="group" aria-label="View">
           <button type="button" className="city-image-mode" aria-pressed={linked} title="Every map covers the same distance on the ground, and they move together" onClick={() => {

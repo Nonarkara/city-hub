@@ -33,6 +33,7 @@
 
 /* ── Top lens bar: one slim line ─────────────────────────────────────── */
 .city-image-nav { display: flex; align-items: center; min-height: 36px; gap: 14px; padding: 0 12px; border-bottom: 1px solid var(--line); background: var(--cmp-panel); flex-shrink: 0; }
+.city-image-mode, .walk-minutes output { white-space: nowrap; }
 .city-image-mode { min-height: 36px; border: 0; background: none; color: var(--amber); padding: 0 6px; }
 .city-image-mode[aria-pressed="true"] { box-shadow: inset 0 -2px var(--amber); }
 .city-image-nav nav { display: flex; gap: 2px; }
@@ -162,7 +163,7 @@
 
 @media (max-width: 1100px) {
   .split-compare { --cmp-rail: 272px; }
-  .city-image-scale { display: none; }
+  .city-image-scale, .nav-long { display: none; }
 }
 /* Phones: maps stack, the rail becomes a bottom sheet (atlas-panel 45vh rule) */
 @media (max-width: 767px) {
@@ -178,13 +179,11 @@
   .view-modes .city-image-mode { min-height: 40px; min-width: 44px; }
   /* The five elements go below; the view buttons stay on the first row. */
   .city-image-nav nav { order: 1; }
-  .nav-long { display: none; }
   /* Its own row, shared with the view buttons: two rows in all, at any width. */
   .walk-minutes { flex: 1 1 calc(100% - 146px); min-width: 0; }
   .walk-ruler { flex: 1; width: auto; min-width: 0; }
   .walk-ruler span:not(:nth-child(5n)) { font-size: 0; } /* twelve figures do not fit; every step stays */
   .walk-minutes { gap: 4px; font-size: 11px; }
-  .walk-minutes output { display: none; } /* the figures below say it: IN 10 MIN */
   .split-compare .split-grid { grid-auto-rows: 62dvh; }
   .split-compare .split-toolbar { gap: 0; padding: 0 4px; }
   .split-compare .split-toolbar-title { display: none; }

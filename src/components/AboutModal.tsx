@@ -153,6 +153,8 @@ export function AboutModal() {
             PID and Golemio (Prague), Sofia Traffic, TPBI (Bucharest), ZTM and mkuran.pl
             (Warsaw), Tallinn Transport, stops.lt (Vilnius), LTA and data.gov.sg (Singapore
             taxis), and CityBikes for Bicing, MOL Bubi, BicikeLJ and Bike Brasília.
+            Everyone walks at 4.8 km/h; ground within 50 m of a street counts as reached;
+            hills and waiting to cross are left out. Stops less than 60 m apart count as one.
             Green is © ESA WorldCover project 2021, containing modified Copernicus Sentinel
             data, served by Microsoft Planetary Computer. It counts trees, grass and shrubs
             in 10 m squares, private gardens included; small street trees are missed.

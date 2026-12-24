@@ -8,7 +8,7 @@
  * scripts/bake-city-buildings.py writes this contract; tests/city-3d.spec.ts
  * holds the shipped files to it.
  */
-import { Popup, type GeoJSONSource, type Map as MapLibreMap, type MapLayerMouseEvent } from 'maplibre-gl'
+import { type ExpressionSpecification, Popup, type GeoJSONSource, type Map as MapLibreMap, type MapLayerMouseEvent } from 'maplibre-gl'
 import type { CityConfig } from '../config/cities'
 import { METRES_PER_FLOOR } from '../data/city-form'
 import coverage from '../config/building-coverage.json'
@@ -76,9 +76,11 @@ export function describeHeight(props: { h?: number; src?: HeightSource; by?: str
   }
 }
 
+const BY_HEIGHT: ExpressionSpecification = ['interpolate', ['linear'], ['get', 'h'], 4, '#5a6577', 12, '#7d8797', 25, '#a08a5c', 60, '#c8902f', 150, '#f99d1b']
+
 /** Add, update or remove the 3D scene. Idempotent, and safe to call mid-swap:
  *  returns false when the style is not ready, so the caller can retry. */
-export function applyCity3D(map: MapLibreMap, city: CityConfig | null, buildings = true, outlines?: Outlines | null): boolean {
+export function applyCity3D(map: MapLibreMap, city: CityConfig | null, buildings = true, outlines?: Outlines | null, plain = false): boolean {
   try {
     if (!city) {
       map.setTerrain(null)
@@ -145,14 +147,13 @@ export function applyCity3D(map: MapLibreMap, city: CityConfig | null, buildings
           'fill-extrusion-height': ['get', 'h'],
           'fill-extrusion-base': ['coalesce', ['get', 'base'], 0],
           'fill-extrusion-vertical-gradient': true,
-          'fill-extrusion-color': [
-            'interpolate', ['linear'], ['get', 'h'],
-            4, '#5a6577', 12, '#7d8797', 25, '#a08a5c', 60, '#c8902f', 150, '#f99d1b',
-          ],
+          'fill-extrusion-color': BY_HEIGHT,
           'fill-extrusion-opacity': 0.94,
         },
       })
     }
+    // Under the walk, amber means streets reached in time and nothing else.
+    map.setPaintProperty(SOLID, 'fill-extrusion-color', plain ? '#a9a7a0' : BY_HEIGHT)
     for (const id of SCENE) map.setLayoutProperty(id, 'visibility', buildings ? 'visible' : 'none')
     return true
   } catch {
@@ -163,8 +164,8 @@ export function applyCity3D(map: MapLibreMap, city: CityConfig | null, buildings
 /** Keep the scene applied for as long as the caller wants it. `style.load`
  *  covers basemap swaps; `idle` covers a call made while the style was busy.
  *  (`once('load')` does not: it never fires again after the first load.) */
-export function keepCity3D(map: MapLibreMap, city: CityConfig | null, buildings = true, outlines?: Outlines | null): () => void {
-  const apply = () => { if (!applyCity3D(map, city, buildings, outlines)) map.once('idle', apply) }
+export function keepCity3D(map: MapLibreMap, city: CityConfig | null, buildings = true, outlines?: Outlines | null, plain = false): () => void {
+  const apply = () => { if (!applyCity3D(map, city, buildings, outlines, plain)) map.once('idle', apply) }
   apply()
   map.on('style.load', apply)
   return () => { map.off('style.load', apply); map.off('idle', apply) }

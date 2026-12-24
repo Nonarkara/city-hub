@@ -49,18 +49,27 @@ export function readVilnius(text: string, now = Date.now()): Mover[] {
   return rows.map((r) => ({ id: r[id], lng: Number(r[lng]) / 1e6, lat: Number(r[lat]) / 1e6, at: now - ((clock - Number(r[time]) + 86_400 + 60) % 86_400 - 60) * 1000 }))
 }
 
-/** Tallinn: kind, line, longitude, latitude, …, vehicle number. No time is given. */
-export const readTallinn = (text: string, now = Date.now()): Mover[] => text.trim().split('\n').map((line) => line.split(','))
-  .map((r) => ({ id: `${r[0]}-${r[6]}`, lng: Number(r[2]) / 1e6, lat: Number(r[3]) / 1e6, at: now }))
+/** Tallinn: kind, line, longitude, latitude, …, vehicle number. The lines carry
+ *  no time, so each gets the time the city wrote the file. */
+export const readTallinn = (text: string, written: number): Mover[] => text.trim().split('\n').map((line) => line.split(','))
+  .map((r) => ({ id: `${r[0]}-${r[6]}`, lng: Number(r[2]) / 1e6, lat: Number(r[3]) / 1e6, at: written }))
 
 interface TaxiFeed { features: Array<{ geometry: { coordinates: Array<[number, number]> }; properties: { timestamp: string } }> }
 /** The feed lists places, not taxis: the tenth one now is not the tenth one a
- *  minute ago. So each reading gets names of its own, and no two are joined. */
-export const readTaxis = ({ features: [f] }: TaxiFeed): Mover[] =>
-  f.geometry.coordinates.map(([lng, lat], i) => ({ id: `${f.properties.timestamp} ${i}`, lng, lat, at: Date.parse(f.properties.timestamp) }))
+ *  minute ago. So each reading gets names of its own, and no two are joined.
+ *
+ *  Several times a day most of the island drops out of it at once: 2,107 taxis
+ *  at 12:44 and 154 at 12:49 on 24 December 2026, still marked "healthy". Whole
+ *  readings that day had 1,600 or more, broken ones under 500. */
+const WHOLE_ISLAND = 1000
+export function readTaxis({ features: [f] }: TaxiFeed): Mover[] {
+  if (f.geometry.coordinates.length < WHOLE_ISLAND) throw new Error('Taxi feed is missing most of the island')
+  return f.geometry.coordinates.map(([lng, lat], i) => ({ id: `${f.properties.timestamp} ${i}`, lng, lat, at: Date.parse(f.properties.timestamp) }))
+}
 const docks: Reader = async (res) => {
   const { network } = (await res.json()) as { network: { stations: Array<{ id: string; longitude: number; latitude: number; timestamp: string; free_bikes: number | null }> } }
-  return network.stations.map((s) => ({ id: s.id, lng: s.longitude, lat: s.latitude, at: Date.parse(s.timestamp.replace(/\+00:00Z$/, 'Z')), bikes: s.free_bikes ?? 0 }))
+  // A dock that does not say how many bikes it has is left out, not called empty.
+  return network.stations.flatMap((s) => s.free_bikes === null ? [] : [{ id: s.id, lng: s.longitude, lat: s.latitude, at: Date.parse(s.timestamp.replace(/\+00:00Z$/, 'Z')), bikes: s.free_bikes }])
 }
 const bikes = (network: string, credit: string) => ({ kind: 'bikes' as const, url: `https://api.citybik.es/v2/networks/${network}`, read: docks, credit: `${credit}, CityBikes` })
 
@@ -70,7 +79,7 @@ export const FLEETS: Record<string, { kind: Fleet['kind']; url: string; read: Re
   // These four send no permission for other websites to read them, so our proxy asks.
   bucharest: { kind: 'transit', url: `${PROXY}/fleet-bucharest`, read: gtfs, credit: 'TPBI' },
   warsaw: { kind: 'transit', url: `${PROXY}/fleet-warsaw`, read: gtfs, credit: 'ZTM, mkuran.pl' },
-  tallinn: { kind: 'transit', url: `${PROXY}/fleet-tallinn`, read: async (res) => readTallinn(await res.text()), credit: 'Tallinn Transport' },
+  tallinn: { kind: 'transit', url: `${PROXY}/fleet-tallinn`, read: async (res) => readTallinn(await res.text(), Date.parse(res.headers.get('last-modified') ?? '') || Date.now()), credit: 'Tallinn Transport' },
   vilnius: { kind: 'transit', url: `${PROXY}/fleet-vilnius`, read: async (res) => readVilnius(await res.text()), credit: 'stops.lt' },
   singapore: { kind: 'taxis', url: 'https://api.data.gov.sg/v1/transport/taxi-availability', read: async (res) => readTaxis((await res.json()) as TaxiFeed), credit: 'LTA, data.gov.sg' },
   barcelona: bikes('bicing', 'Bicing'),
@@ -117,16 +126,18 @@ export function follow(tracks: Map<string, Track>, movers: Mover[]): Map<string,
 }
 
 /** Speed as a passenger feels it, stops and red lights included, in km/h: all
- *  the ground covered over all the time taken. Vehicles that never moved are
- *  parked, not slow. Null until at least five have been seen moving. */
+ *  the ground covered over all the time taken. Only vehicles followed for a full
+ *  minute count: in a shorter look, a tram at a red light passes for a parked one
+ *  and the rest look fast. Null until five of them have moved. */
 export function pace(tracks: Iterable<Track>): number | null {
   let ground = 0, seconds = 0, moving = 0
   for (const track of tracks) {
     const far = track.reduce((sum, f, i) => (i ? sum + metres(track[i - 1], f) : 0), 0)
-    if (far < 30) continue
+    const time = (track[track.length - 1].at - track[0].at) / 1000
+    if (time < 60 || far < 30) continue
     moving++
     ground += far
-    seconds += (track[track.length - 1].at - track[0].at) / 1000
+    seconds += time
   }
-  return moving >= 5 && seconds > 0 ? (ground / seconds) * 3.6 : null
+  return moving >= 5 ? (ground / seconds) * 3.6 : null
 }

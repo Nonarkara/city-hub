@@ -30,12 +30,18 @@ export interface FormParts { buildings?: FormBuildings | null; green?: FormGreen
 /** What changes while the lens is open. */
 export interface FormNow { minutes: number; tracks: Iterable<Track> }
 
+/** Full size on two maps, smaller where eight share the screen and the dots would
+ *  hide the streets under them. */
+const DOT = ['case', ['has', 'bikes'], ['min', 8, ['+', 2, ['*', 0.9, ['sqrt', ['coalesce', ['get', 'bikes'], 0]]]]], 5]
+const dotSize = ['interpolate', ['linear'], ['zoom'], 12.5, ['*', 0.5, DOT], 14, DOT] as unknown as DataDrivenPropertyValueSpecification<number>
+
 const empty: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
 const point = (coordinates: GeoJSON.Position, properties = {}): GeoJSON.Feature => ({ type: 'Feature', properties, geometry: { type: 'Point', coordinates } })
 
-/** Dark where you arrive first, bright where you arrive last. The ruler that sets
+/** Dark where you arrive first, bright where you arrive last, but never so bright
+ *  that the edge of the walk fades into the paper. The ruler that sets
  *  the minutes is painted from the same three colours, so it is also the key. */
-const WALK_INK: Array<[number, string]> = [[0, '#6b3500'], [5, '#b86800'], [12, '#f59e0b']]
+const WALK_INK: Array<[number, string]> = [[0, '#4d2600'], [5, '#945200'], [12, '#cc7700']]
 export function walkInk(minute: number): string {
   const to = Math.max(1, WALK_INK.findIndex(([m]) => m >= minute))
   const [[m0, a], [m1, b]] = [WALK_INK[to - 1], WALK_INK[to]]
@@ -43,7 +49,7 @@ export function walkInk(minute: number): string {
 }
 /** Grey where you do not arrive in time. */
 const streetInk = (minutes: number): DataDrivenPropertyValueSpecification<string> => ['case', ['<=', ['coalesce', ['get', 't'], 99], minutes],
-  ['interpolate', ['linear'], ['get', 't'], ...WALK_INK.flat()] as unknown as string, '#c9c7bf']
+  ['interpolate', ['linear'], ['get', 't'], ...WALK_INK.flat()] as unknown as string, '#d6d4cc']
 
 /** The walk in a straight line: what these minutes would reach with nothing in the way. */
 function ring([lng, lat]: [number, number], minutes: number): GeoJSON.Feature {
@@ -96,7 +102,7 @@ export function keepForm(map: MapLibreMap, lens: FormLens, center: [number, numb
       if (walk) {
         map.addSource('form-rails', { type: 'geojson', data: walk.rails })
         map.addLayer({ id: 'ly-form-rails', type: 'line', source: 'form-rails', paint: { 'line-color': '#04060b', 'line-width': 1, 'line-opacity': 0.55, 'line-dasharray': [5, 3] } }, under)
-        map.addSource('form-streets', { type: 'geojson', data: walk.streets, attribution: `${osm} · Overture Maps` })
+        map.addSource('form-streets', { type: 'geojson', data: walk.streets, attribution: `${osm} · Overture Maps ${walk.release}` })
         map.addLayer({ id: 'ly-form-streets', type: 'line', source: 'form-streets', layout: { 'line-cap': 'round' }, paint: { 'line-color': streetInk(now.current.minutes), 'line-width': ['interpolate', ['exponential', 2], ['zoom'], 12, 0.7, 15, 2.4, 18, 14] } }, under)
         map.addSource('form-ring', { type: 'geojson', data: ring(walk.start, now.current.minutes) })
         map.addLayer({ id: 'ly-form-ring', type: 'line', source: 'form-ring', paint: { 'line-color': '#04060b', 'line-width': 1.5, 'line-dasharray': [3, 3] } }, under)
@@ -107,11 +113,11 @@ export function keepForm(map: MapLibreMap, lens: FormLens, center: [number, numb
       }
       if (walk) {
         map.addSource('form-start', { type: 'geojson', data: point(walk.start) })
-        map.addLayer({ id: 'ly-form-start', type: 'circle', source: 'form-start', paint: { 'circle-radius': 5, 'circle-color': '#6b3500', 'circle-stroke-color': '#f5f5f0', 'circle-stroke-width': 2 } }, under)
+        map.addLayer({ id: 'ly-form-start', type: 'circle', source: 'form-start', paint: { 'circle-radius': 5, 'circle-color': WALK_INK[0][1], 'circle-stroke-color': '#f5f5f0', 'circle-stroke-width': 2 } }, under)
       }
       map.addSource('form-fleet', { type: 'geojson', data: empty, ...(credit ? { attribution: credit } : {}) })
       map.addLayer({ id: 'ly-form-trails', type: 'line', source: 'form-fleet', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#04060b', 'line-width': 3, 'line-opacity': 0.45 } }, under)
-      map.addLayer({ id: 'ly-form-fleet', type: 'circle', source: 'form-fleet', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': ['case', ['has', 'bikes'], ['min', 8, ['+', 2, ['*', 0.9, ['sqrt', ['coalesce', ['get', 'bikes'], 0]]]]], 5], 'circle-color': '#04060b', 'circle-stroke-color': '#f5f5f0', 'circle-stroke-width': 1.5 } }, under)
+      map.addLayer({ id: 'ly-form-fleet', type: 'circle', source: 'form-fleet', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': dotSize, 'circle-color': '#04060b', 'circle-stroke-color': '#f5f5f0', 'circle-stroke-width': 1.5 } }, under)
       updateMove(map, walk, now.current)
     }
     const { west, south, east, north } = squareAround(center, FORM_WINDOW_M)

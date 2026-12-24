@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { cutLine, MAX_MINUTES, measureWalk, walkable, type RawStreets } from '../src/data/city-walk'
+import { boardingPlaces, cutLine, MAX_MINUTES, measureWalk, walkable, type RawStreets } from '../src/data/city-walk'
 
 const CENTRE: [number, number] = [2.17, 41.39]
 const N = 2 ** 14, E = 4096
@@ -62,6 +62,37 @@ test('one long street keeps its length across the edge of a map tile', () => {
   const times = walk.streets.features.map((f) => f.properties!.t as number | undefined).filter((t) => t !== undefined)
   expect(Math.max(...times)).toBeGreaterThan(11.5)
   expect(walk.detour!).toBeCloseTo(1, 1)
+})
+
+test('a street stays whole when its cut lands a hair off the tile edge', () => {
+  // From a centre 800 units inside a tile, west over its edge at x = 0.
+  const x = Math.floor(X), y = Math.floor(Y), a = { x: 800, y: Math.round((Y - y) * E) }
+  const centre: [number, number] = [((x + a.x / E) / N) * 360 - 180, CENTRE[1]]
+  let hairs = 0
+  for (let k = 0; k < 300; k++) {
+    const b = { x: -701 - k, y: a.y + 90 }
+    const end = cutLine([a, b], E)[0][1].x
+    if (end <= 0 || end > 1e-6) continue // exactly on the edge: nothing to prove
+    hairs++
+    const half = (dx: number): RawStreets => {
+      const [p, q] = [a, b].map((o) => ({ x: o.x - dx * E, y: o.y }))
+      return { x: x + dx, y, extent: E, joints: new Map([['a', p], ['b', q]]), streets: [{ id: 's', rail: false, joints: ['a', 'b'], line: [p, q] }] }
+    }
+    const walk = measureWalk([half(0), half(-1)], centre, 'r')
+    expect(walk.streets.features.every((f) => f.properties!.t !== undefined), `b.x ${b.x}`).toBe(true)
+  }
+  expect(hairs).toBeGreaterThan(0)
+})
+
+test('a long way round counts in the detour, even past the last minute', () => {
+  // Straight up to 960 m west; the east side is only reached over a 1.2 km loop.
+  const walk = measureWalk(city([{ line: [[0, 0], [-400, 0]] }, { line: [[0, 0], [0, -600], [310, -600], [310, 0], [310, 900], [350, 900], [350, -590]] }]), CENTRE, 'r')
+  expect(walk.detour!).toBeGreaterThan(2)
+})
+
+test('the bays of one bus station are one place to board, and the station is the one kept', () => {
+  const stop = (east: number, big = false): GeoJSON.Feature<GeoJSON.Point> => ({ type: 'Feature', properties: { big }, geometry: { type: 'Point', coordinates: [east / 111_320, 0] } })
+  expect(boardingPlaces([stop(0), stop(12), stop(24, true), stop(200)]).map((f) => Math.round(f.geometry.coordinates[0] * 111_320))).toEqual([24, 200])
 })
 
 test('one-way for cars is not one-way for people; closed to walkers is closed', () => {
