@@ -102,7 +102,8 @@ test('green is really on the map under the security policy the site is served wi
   page.on('console', (m) => { if (/Content Security Policy/.test(m.text())) refused.push(m.text()) })
   await open(page, 'all trees')
   await lens(page, 'Green').click()
-  await expect.poll(() => greenOnScreen(page)).toBeGreaterThan(0.9)
+  // Each try screenshots the pane; tiles fade in, so 5 s is too tight under load.
+  await expect.poll(() => greenOnScreen(page), { timeout: 20_000 }).toBeGreaterThan(0.9)
   expect(refused).toEqual([])
 })
 
