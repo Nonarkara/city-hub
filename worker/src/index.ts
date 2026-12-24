@@ -253,6 +253,8 @@ export default {
       if (target.post) upstreamHeaders['Content-Type'] = 'application/x-www-form-urlencoded'
       const upstreamRes = await fetch(upstream.toString(), { headers: upstreamHeaders, ...(target.post ? { method: 'POST', body: target.post } : {}),
         // A city's own server is asked once for everyone, not once per viewer.
+        // ponytail: not Bucharest's, which is on Cloudflare itself, where this cache
+        // does not apply; the browser's own 10 s still does. Share it here if it grows.
         ...(target.exact ? { cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': target.cacheSeconds, '300-599': 0 } } } : {}) })
 
       return new Response(upstreamRes.body, {

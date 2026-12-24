@@ -59,9 +59,12 @@ interface TaxiFeed { features: Array<{ geometry: { coordinates: Array<[number, n
  *  minute ago. So each reading gets names of its own, and no two are joined.
  *
  *  Several times a day most of the island drops out of it at once: 2,107 taxis
- *  at 12:44 and 154 at 12:49 on 24 December 2026, still marked "healthy". Whole
- *  readings that day had 1,600 or more, broken ones under 500. */
-const WHOLE_ISLAND = 1000
+ *  at 12:44 and 154 at 12:49 on 24 December 2026, still marked "healthy". In five
+ *  days of its archive the lowest whole reading was 1,589; broken ones ran up to
+ *  1,494, and one to 1,663.
+ *  ponytail: a floor, so a reading that lost half of a busy hour still passes.
+ *  Compare with the last good reading if that proves to matter. */
+const WHOLE_ISLAND = 1500
 export function readTaxis({ features: [f] }: TaxiFeed): Mover[] {
   if (f.geometry.coordinates.length < WHOLE_ISLAND) throw new Error('Taxi feed is missing most of the island')
   return f.geometry.coordinates.map(([lng, lat], i) => ({ id: `${f.properties.timestamp} ${i}`, lng, lat, at: Date.parse(f.properties.timestamp) }))
@@ -79,7 +82,7 @@ export const FLEETS: Record<string, { kind: Fleet['kind']; url: string; read: Re
   // These four send no permission for other websites to read them, so our proxy asks.
   bucharest: { kind: 'transit', url: `${PROXY}/fleet-bucharest`, read: gtfs, credit: 'TPBI' },
   warsaw: { kind: 'transit', url: `${PROXY}/fleet-warsaw`, read: gtfs, credit: 'ZTM, mkuran.pl' },
-  tallinn: { kind: 'transit', url: `${PROXY}/fleet-tallinn`, read: async (res) => readTallinn(await res.text(), Date.parse(res.headers.get('last-modified') ?? '') || Date.now()), credit: 'Tallinn Transport' },
+  tallinn: { kind: 'transit', url: `${PROXY}/fleet-tallinn`, read: async (res) => readTallinn(await res.text(), Date.parse(res.headers.get('last-modified') ?? '')), credit: 'Tallinn Transport' },
   vilnius: { kind: 'transit', url: `${PROXY}/fleet-vilnius`, read: async (res) => readVilnius(await res.text()), credit: 'stops.lt' },
   singapore: { kind: 'taxis', url: 'https://api.data.gov.sg/v1/transport/taxi-availability', read: async (res) => readTaxis((await res.json()) as TaxiFeed), credit: 'LTA, data.gov.sg' },
   barcelona: bikes('bicing', 'Bicing'),

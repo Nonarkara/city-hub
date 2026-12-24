@@ -32,7 +32,7 @@
 }
 
 /* ── Top lens bar: one slim line ─────────────────────────────────────── */
-.city-image-nav { display: flex; align-items: center; min-height: 36px; gap: 14px; padding: 0 12px; border-bottom: 1px solid var(--line); background: var(--cmp-panel); flex-shrink: 0; }
+.city-image-nav { display: flex; flex-wrap: wrap; /* a second row before a lost button */ align-items: center; min-height: 36px; gap: 14px; padding: 0 12px; border-bottom: 1px solid var(--line); background: var(--cmp-panel); flex-shrink: 0; }
 .city-image-mode, .walk-minutes output { white-space: nowrap; }
 .city-image-mode { min-height: 36px; border: 0; background: none; color: var(--amber); padding: 0 6px; }
 .city-image-mode[aria-pressed="true"] { box-shadow: inset 0 -2px var(--amber); }
@@ -52,6 +52,7 @@
 .walk-ruler input::-webkit-slider-thumb { appearance: none; width: calc(100cqw / 12); height: 40px; }
 .walk-ruler input::-moz-range-thumb { width: calc(100cqw / 12); height: 40px; border: 0; }
 .walk-ruler:focus-within:has(:focus-visible) { outline: 2px solid var(--amber); outline-offset: 2px; }
+.city-image-intro { flex: 1 1 200px; }
 .city-image-intro, .city-image-scale { color: var(--cmp-quiet); font-size: 12px; }
 .city-image-scale { margin-left: auto; white-space: nowrap; font-family: var(--font-mono); font-size: 10px; }
 .view-modes { margin-left: auto; display: flex; gap: 4px; }
@@ -163,6 +164,8 @@
 
 @media (max-width: 1100px) {
   .split-compare { --cmp-rail: 272px; }
+}
+@media (max-width: 1180px) {
   .city-image-scale, .nav-long { display: none; }
 }
 /* Phones: maps stack, the rail becomes a bottom sheet (atlas-panel 45vh rule) */
@@ -170,18 +173,17 @@
   .split-compare .twin-map-workspace { flex-direction: column; position: relative; }
   .split-notes { flex: 0 0 auto; width: 100%; max-height: 42dvh; border-left: 0; border-top: 1px solid var(--line); animation-name: splitNotesUp; }
   @keyframes splitNotesUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-  .city-image-nav { padding: 0 6px; gap: 0; flex-wrap: wrap; }
+  .city-image-nav { padding: 0 6px; gap: 0; }
   .city-image-nav nav { width: 100%; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .city-image-nav nav button { padding: 0 2px; letter-spacing: 0.04em; }
-  .city-image-nav .city-image-mode { padding: 0 5px; letter-spacing: 0; }
+  .city-image-nav .city-image-mode { padding: 0 4px; letter-spacing: 0; }
   .city-image-intro { display: none; }
-  .view-modes, .city-image-scale + .view-modes { margin-left: auto; gap: 8px; }
-  .walk-minutes + .view-modes { gap: 0; } /* the ruler needs the room; the buttons keep their size */
+  .view-modes, .city-image-scale + .view-modes { margin-left: auto; gap: 0; } /* one row even in the wider letters shown until the web font arrives */
   .view-modes .city-image-mode { min-height: 40px; min-width: 44px; }
   /* The five elements go below; the view buttons stay on the first row. */
   .city-image-nav nav { order: 1; }
   /* Its own row, shared with the view buttons: two rows in all, at any width. */
-  .walk-minutes { flex: 1 1 calc(100% - 134px); min-width: 0; }
+  .walk-minutes { flex: 1 1 calc(100% - 150px); min-width: 0; }
   .walk-ruler { flex: 1; width: auto; min-width: 0; }
   .walk-ruler span:not(:nth-child(5n)) { font-size: 0; } /* twelve figures do not fit; every step stays */
   .walk-minutes { gap: 4px; font-size: 11px; }

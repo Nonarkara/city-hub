@@ -61,12 +61,12 @@ test('a jump across town starts a new track, and a vehicle that leaves is forgot
 })
 
 test('taxis without names are never joined into journeys', () => {
-  const read = (time: string, lng: number) => readTaxis({ features: [{ geometry: { coordinates: Array.from({ length: 1000 }, (): [number, number] => [lng, 1.29]) }, properties: { timestamp: time } }] })
+  const read = (time: string, lng: number) => readTaxis({ features: [{ geometry: { coordinates: Array.from({ length: 1500 }, (): [number, number] => [lng, 1.29]) }, properties: { timestamp: time } }] })
   const tracks = follow(follow(new Map(), read('2026-12-24T11:39:00+08:00', 103.85)), read('2026-12-24T11:40:00+08:00', 103.852))
-  expect(tracks.size).toBe(1000)
+  expect(tracks.size).toBe(1500)
   expect([...tracks.values()].every((t) => t.length === 1)).toBe(true)
 })
 
 test('a taxi reading with most of the island missing is a broken feed, not an empty street', () => {
-  expect(() => readTaxis({ features: [{ geometry: { coordinates: Array.from({ length: 154 }, (): [number, number] => [103.7, 1.31]) }, properties: { timestamp: '2026-12-24T12:54:44+08:00' } }] })).toThrow()
+  expect(() => readTaxis({ features: [{ geometry: { coordinates: Array.from({ length: 1494 }, (): [number, number] => [103.7, 1.31]) }, properties: { timestamp: '2026-12-24T12:54:44+08:00' } }] })).toThrow()
 })

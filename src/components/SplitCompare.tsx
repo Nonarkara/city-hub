@@ -377,7 +377,7 @@ function liveRow(city: CityConfig, live: Live | null): [string, string, string] 
   // No dock in this square is not the same as no bike left in one.
   if (kind === 'bikes') return here.length ? [label, here.reduce((sum, t) => sum + (t[t.length - 1].bikes ?? 0), 0).toLocaleString('en'), 'docked now'] : [label, '—', 'no docks here']
   const speed = kind === 'transit' ? pace(here) : null
-  return [label, here.length.toLocaleString('en'), speed === null ? 'now' : `${Math.round(speed)} km/h now`]
+  return [label, here.length.toLocaleString('en'), speed === null ? 'reported now' : `${Math.round(speed)} km/h now`]
 }
 
 const pct = (v: number) => `${v < 10 ? v.toFixed(1) : Math.round(v)}%`
@@ -394,7 +394,7 @@ function FormDock({ city, lens, form: { buildings: b, green: g, walk: w, stops: 
   ] : lens === 'move' ? [
     [`In ${minutes} min`, say(w, (v) => pct(v.reach[minutes])), 'ring filled'],
     ['Detour', say(w, (v) => (v.detour === null ? '—' : `×${v.detour.toFixed(2)}`)), 'vs straight'],
-    ['Stops', say(s, (v) => v.count.toLocaleString('en')), 'mapped'],
+    ['Stops', say(s, (v) => v.count.toLocaleString('en')), 'places mapped'],
     liveRow(city, live),
   ] : [
     ['Green', say(g, (v) => pct(v.greenPct)), 'of area'],
