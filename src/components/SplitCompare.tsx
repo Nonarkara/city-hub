@@ -27,8 +27,10 @@ import { CityFormPanel } from './CityFormPanel'
 import { CITY_ELEMENTS, fetchCityImage, type CityElement, type CityImage } from '../data/city-image'
 import { freshnessLabel } from '../lib/freshness'
 import { BUILDINGS_FROM_ZOOM, coverageLine, keepCity3D, wireBuildingPopup } from '../lib/city-3d'
-import { FORM_WINDOW_M, fetchFormBuildings, fetchFormGreen, type FormBuildings, type FormGreen } from '../data/city-form'
-import { keepForm, type FormLens } from '../lib/form-layers'
+import { FORM_WINDOW_M, fetchFormBuildings, fetchFormGreen, squareAround, type FormBuildings, type FormGreen } from '../data/city-form'
+import { fetchCityStops, fetchCityWalk, MAX_MINUTES, WALK_M_PER_MIN, type CityStops, type CityWalk } from '../data/city-walk'
+import { fetchFleet, FLEETS, follow, pace, type Track } from '../data/live-fleet'
+import { keepForm, updateMove, walkInk, type FormLens, type FormNow } from '../lib/form-layers'
 import { CLOSEST_MPP, finestScale, fromGround, metresPerPixel, toGround, WIDEST_MPP, zoomForScale, type CameraView, type GroundView } from '../lib/linked-camera'
 import { pearson } from '../lib/stats'
 import { populationDensityPerKm2 } from '../lib/city-facts'
@@ -307,7 +309,7 @@ const feedEnvelope = (fetchedAt: number | null | undefined, ttlMs: number): stri
 }
 
 /** Undefined while it loads, null when the source had no answer. */
-interface CityForm { buildings?: FormBuildings | null; green?: FormGreen | null }
+interface CityForm { buildings?: FormBuildings | null; green?: FormGreen | null; walk?: CityWalk | null; stops?: CityStops | null }
 
 function useCityForm(city: CityConfig, lens: FormLens | null, solids: boolean): CityForm & { retry: () => void } {
   const [form, setForm] = useState<{ key: string } & CityForm>({ key: '' })
@@ -317,9 +319,12 @@ function useCityForm(city: CityConfig, lens: FormLens | null, solids: boolean): 
     let live = true
     const keep = (part: CityForm) => { if (live) setForm((f) => ({ ...(f.key === key ? f : { key }), ...part })) }
     // What failed before is being asked for again: say so, not that it failed.
-    setForm((f) => ({ ...f, buildings: f.buildings ?? undefined, green: f.green ?? undefined }))
+    setForm((f) => ({ ...f, buildings: f.buildings ?? undefined, green: f.green ?? undefined, walk: f.walk ?? undefined, stops: f.stops ?? undefined }))
     if (lens || solids) fetchFormBuildings(city).then((buildings) => keep({ buildings }), () => keep({ buildings: null }))
-    if (lens) fetchFormGreen(city).then((green) => keep({ green }), () => keep({ green: null }))
+    if (lens === 'move') {
+      fetchCityWalk(city).then((walk) => keep({ walk }), () => keep({ walk: null }))
+      fetchCityStops(city).then((stops) => keep({ stops }), () => keep({ stops: null }))
+    } else if (lens) fetchFormGreen(city).then((green) => keep({ green }), () => keep({ green: null }))
     return () => { live = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
     // `lens` as such, not only whether there is one: what failed is asked for
@@ -328,10 +333,55 @@ function useCityForm(city: CityConfig, lens: FormLens | null, solids: boolean): 
   return { ...(form.key === key ? form : {}), retry: () => { setForm({ key: '' }); setAttempt(attempt + 1) } }
 }
 
+/** Live positions while someone is looking: `failed` when the city has a feed and
+ *  it does not answer. */
+interface Live { tracks: Map<string, Track>; failed: boolean }
+const NO_TRACKS: Live = { tracks: new Map(), failed: false }
+function useFleet(cityId: string, on: boolean): Live | null {
+  const [live, setLive] = useState<{ id: string } & Live>({ id: '', ...NO_TRACKS })
+  const has = on && cityId in FLEETS
+  useEffect(() => {
+    if (!has) return
+    let open = true
+    const ask = () => {
+      if (document.hidden) return
+      fetchFleet(cityId).then(
+        ({ movers }) => { if (open) setLive((l) => ({ id: cityId, failed: false, tracks: follow(l.id === cityId ? l.tracks : new Map(), movers) })) },
+        // Old positions are not where anything is now.
+        () => { if (open) setLive({ id: cityId, tracks: new Map(), failed: true }) },
+      )
+    }
+    ask()
+    const timer = setInterval(ask, 15_000)
+    return () => { open = false; clearInterval(timer) }
+  }, [cityId, has])
+  return !has ? null : live.id === cityId ? live : NO_TRACKS
+}
+
+/** Vehicles inside the measured square. */
+const inSquare = (city: CityConfig, tracks: Map<string, Track>) => {
+  const { west, south, east, north } = squareAround(city.center, FORM_WINDOW_M)
+  return [...tracks.values()].filter((t) => { const { lng, lat } = t[t.length - 1]; return lng >= west && lng <= east && lat >= south && lat <= north })
+}
+
+/** The fourth figure of the movement view: what the city publishes, or that it does not. */
+function liveRow(city: CityConfig, live: Live | null): [string, string, string] {
+  if (!live) return ['Live', '—', 'no open feed']
+  const { kind } = FLEETS[city.id]
+  const label = { transit: 'Transit', bikes: 'Bikes', taxis: 'Free taxis' }[kind]
+  if (live.failed) return [label, '—', 'feed not answering']
+  if (!live.tracks.size) return [label, '…', 'now']
+  const here = inSquare(city, live.tracks)
+  // No dock in this square is not the same as no bike left in one.
+  if (kind === 'bikes') return here.length ? [label, here.reduce((sum, t) => sum + (t[t.length - 1].bikes ?? 0), 0).toLocaleString('en'), 'docked now'] : [label, '—', 'no docks here']
+  const speed = kind === 'transit' ? pace(here) : null
+  return [label, here.length.toLocaleString('en'), speed === null ? 'now' : `${Math.round(speed)} km/h now`]
+}
+
 const pct = (v: number) => `${v < 10 ? v.toFixed(1) : Math.round(v)}%`
 
 /** What the drawing measures, above the drawing. */
-function FormDock({ city, lens, form: { buildings: b, green: g } }: { city: CityConfig; lens: FormLens; form: CityForm }) {
+function FormDock({ city, lens, form: { buildings: b, green: g, walk: w, stops: s }, minutes, live }: { city: CityConfig; lens: FormLens; form: CityForm; minutes: number; live: Live | null }) {
   const say = <T,>(from: T | null | undefined, value: (from: T) => string) => (from === undefined ? '…' : from === null ? '—' : value(from))
   const near = b && g ? b.centres.filter(([lng, lat]) => g.near(lng, lat)).length / b.centres.length : b === null || g === null ? null : undefined
   const rows: Array<[string, string, string]> = lens === 'figure' ? [
@@ -339,6 +389,11 @@ function FormDock({ city, lens, form: { buildings: b, green: g } }: { city: City
     ['Buildings', say(b, (v) => Math.round(v.perKm2).toLocaleString('en')), 'per km²'],
     ['Typical', say(b, (v) => (v.medianM2 === null ? '—' : `${Math.round(v.medianM2)} m²`)), 'footprint'],
     ['Green', say(g, (v) => pct(v.greenPct)), 'of area'],
+  ] : lens === 'move' ? [
+    [`In ${minutes} min`, say(w, (v) => pct(v.reach[minutes])), 'of the ring'],
+    ['Detour', say(w, (v) => (v.detour === null ? '—' : `×${v.detour.toFixed(2)}`)), 'vs straight'],
+    ['Stops', say(s, (v) => v.count.toLocaleString('en')), 'mapped'],
+    liveRow(city, live),
   ] : [
     ['Green', say(g, (v) => pct(v.greenPct)), 'of area'],
     ['Trees', say(g, (v) => pct(v.treePct)), 'of area'],
@@ -347,7 +402,7 @@ function FormDock({ city, lens, form: { buildings: b, green: g } }: { city: City
   ]
   return (
     <div className="split-pane-stats" aria-label={`${city.name} measured form`}>
-      <strong className="split-pane-city">{city.name}<small>central 2 × 2 km</small></strong>
+      <strong className="split-pane-city">{city.name}<small>central 2 × 2 km{lens === 'move' && `, ${new Date().toLocaleTimeString('en-GB', { timeZone: city.timezone, hour: '2-digit', minute: '2-digit' })} there`}</small></strong>
       {rows.map(([label, value, unit]) => (
         <div key={label} className="split-pane-stat">
           <span className="split-pane-stat-label">{label}</span>
@@ -360,8 +415,13 @@ function FormDock({ city, lens, form: { buildings: b, green: g } }: { city: City
 }
 
 /** One line on the map: where the drawing comes from and what it leaves out. */
-function formLine(lens: FormLens, { buildings: b, green: g }: CityForm, tilted: boolean): string {
+function formLine(lens: FormLens, { buildings: b, green: g, walk: w }: CityForm, tilted: boolean, city: CityConfig, live: Live | null): string {
   const heights = tilted && b ? ` Heights for ${(b.count - b.coverage.unknown).toLocaleString('en')} of ${b.count.toLocaleString('en')} buildings${b.coverage.estimated ? `, ${b.coverage.estimated.toLocaleString('en')} of them estimated` : ''}, the rest flat.` : ''
+  if (lens === 'move') {
+    const black = live && !live.failed ? { transit: ' Black: buses and trams.', bikes: ' Black: bikes to hire.', taxis: ' Black: free taxis.' }[FLEETS[city.id].kind] : ''
+    return (w === undefined ? 'Reading the street network…' : w === null ? 'No street network came back.'
+      : `Amber: on foot at 4.8 km/h. Ring: straight line.${black} OpenStreetMap, Overture.`) + heights
+  }
   if (lens === 'green') return (g === undefined ? 'Reading the satellite land cover…' : g === null ? 'No land cover data came back.'
     : b === null ? 'Dark: trees. Light: grass, shrubs. ESA 2021. No building outlines.'
       : 'Dark: trees. Light: grass, shrubs. Near: 300 m from 0.5 ha of green. ESA 2021, Overture Maps.') + heights
@@ -374,7 +434,7 @@ function formLine(lens: FormLens, { buildings: b, green: g }: CityForm, tilted: 
 // Single map pane
 // ─────────────────────────────────────────────────────────────────────────────
 function CompareMapPane({
-  state, onChange, onRemove, onExplore, cities, tokenAvailable, index, canRemove, trafficOn, live, liveLoading, cityElement, formLens, isPrimary,
+  state, onChange, onRemove, onExplore, cities, tokenAvailable, index, canRemove, trafficOn, live, liveLoading, cityElement, formLens, minutes, isPrimary,
   view3d, viewFor, onHome, onCity, onMap,
 }: {
   state:          PaneState
@@ -390,6 +450,7 @@ function CompareMapPane({
   liveLoading:    boolean
   cityElement:    CityElement | null
   formLens:       FormLens | null
+  minutes:        number
   isPrimary:      boolean
   view3d:         boolean
   /** The camera for `city` now: the shared view when linked, else its own
@@ -430,6 +491,9 @@ function CompareMapPane({
   const temporal = isTemporalBasemap(state.basemap)
   const study = cityElement ? STUDY_WINDOW_M : formLens ? FORM_WINDOW_M : null
   const form = useCityForm(city, formLens, view3d && !city.buildings3dUrl)
+  const fleet = useFleet(city.id, formLens === 'move')
+  const now = useRef<FormNow>({ minutes, tracks: [] })
+  now.current = { minutes, tracks: fleet ? inSquare(city, fleet.tracks) : [] }
   const outlines = formLens || !city.buildings3dUrl ? form.buildings : undefined
   // The square stays whole when the pane changes size or tilts, unless the
   // reader has moved the map: then it is theirs.
@@ -671,8 +735,13 @@ function CompareMapPane({
   useEffect(() => {
     const map = mapRef.current
     if (!map || !formLens) return
-    return keepForm(map, formLens, city.center, form.buildings ?? null, form.green ?? null)
-  }, [formLens, city, form.buildings, form.green, view3d])
+    return keepForm(map, formLens, city.center, { ...form, credit: FLEETS[city.id]?.credit }, now)
+  }, [formLens, city, form.buildings, form.green, form.walk, form.stops, view3d])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (map && formLens === 'move' && map.getSource('form-fleet')) updateMove(map, form.walk, now.current)
+  }, [minutes, fleet, formLens, form.walk])
 
   // The credits open by themselves when a map loads, over the square and over
   // the line that names the sources. Here they start folded behind the ⓘ.
@@ -693,7 +762,7 @@ function CompareMapPane({
       {/* Pane index badge */}
       <div className="split-pane-badge">{index + 1}</div>
 
-      {formLens ? <FormDock city={city} lens={formLens} form={form} /> : !cityElement && <PaneMetricDock city={city} live={live} loading={liveLoading} />}
+      {formLens ? <FormDock city={city} lens={formLens} form={form} minutes={minutes} live={fleet} /> : !cityElement && <PaneMetricDock city={city} live={live} loading={liveLoading} />}
       {cityElement && <div className={`city-image-caption ${captionOpen ? '' : 'city-image-caption--collapsed'}`} aria-live="polite">
         <strong>{city.name}</strong>
         <button type="button" className="city-image-caption-toggle" onClick={() => setCaptionOpen((v) => !v)} aria-expanded={captionOpen} aria-label={captionOpen ? `Collapse ${city.name} notes` : `Expand ${city.name} notes`}>{captionOpen ? '−' : '+'}</button>
@@ -762,10 +831,10 @@ function CompareMapPane({
       </div>}
 
       {(formLens || (view3d && !cityElement)) && <p className={`split-pane-heights ${formLens ? 'split-pane-heights--form' : ''}`}>
-        {formLens ? formLine(formLens, form, view3d)
+        {formLens ? formLine(formLens, form, view3d, city, fleet)
           : city.buildings3dUrl || outlines ? (near || outlines ? coverageLine(city, outlines) : 'Zoom in to see buildings.')
           : outlines === undefined ? 'Reading building outlines…' : 'No building outlines came back. Terrain only.'}
-        {((!city.buildings3dUrl || formLens) && form.buildings === null || formLens && form.green === null) && <button type="button" onClick={form.retry}>Try again</button>}
+        {((!city.buildings3dUrl || formLens) && form.buildings === null || (formLens === 'figure' || formLens === 'green') && form.green === null || formLens === 'move' && (form.walk === null || form.stops === null)) && <button type="button" onClick={form.retry}>Try again</button>}
       </p>}
 
       {/* Close button — only shown when canRemove */}
@@ -880,6 +949,15 @@ export function SplitCompare() {
   const [refreshTick, setRefreshTick] = useState(0)
   const [cityElement, setCityElement] = useState<CityElement | null>(null)
   const [formLens, setFormLens] = useState<FormLens | null>(null)
+  const [minutes, setMinutes] = useState(10)
+  // Everyone sets off at once, in every city: a minute of walking every third of a second.
+  const [walking, setWalking] = useState(false)
+  useEffect(() => {
+    if (!walking) return
+    if (minutes >= MAX_MINUTES || formLens !== 'move') { setWalking(false); return }
+    const step = setTimeout(() => setMinutes(minutes + 1), 330)
+    return () => clearTimeout(step)
+  }, [walking, minutes, formLens])
   const pickForm = (lens: FormLens) => { setCityElement(null); setFormLens(formLens === lens ? null : lens) }
   useEffect(() => {
     const timer = setInterval(() => setRefreshTick((tick) => tick + 1), 10 * 60_000)
@@ -1147,13 +1225,23 @@ export function SplitCompare() {
   return (
     <div className="split-compare">
       <div className="city-image-nav">
-        <button type="button" className="city-image-mode" aria-pressed={cityElement !== null} onClick={() => { setFormLens(null); setCityElement(cityElement ? null : 'paths') }}>City image</button>
-        <button type="button" className="city-image-mode" aria-pressed={formLens === 'figure'} title="Buildings black, everything else blank: the same 2 × 2 km of every city" onClick={() => pickForm('figure')}>Figure-ground</button>
+        <button type="button" className="city-image-mode" aria-pressed={cityElement !== null} onClick={() => { setFormLens(null); setCityElement(cityElement ? null : 'paths') }} aria-label="City image"><span className="nav-long">City </span>image</button>
+        <button type="button" className="city-image-mode" aria-label="Figure-ground" aria-pressed={formLens === 'figure'} title="Buildings black, everything else blank: the same 2 × 2 km of every city" onClick={() => pickForm('figure')}>Figure<span className="nav-long">-ground</span></button>
         <button type="button" className="city-image-mode" aria-pressed={formLens === 'green'} title="Trees, grass and shrubs as satellites see them, measured the same way in every city" onClick={() => pickForm('green')}>Green</button>
+        <button type="button" className="city-image-mode" aria-pressed={formLens === 'move'} title="How far you get on foot from the centre, and what is moving now where the city publishes it" onClick={() => pickForm('move')}>Movement</button>
         {cityElement ? <>
           <nav aria-label="Lynch city elements">{CITY_ELEMENTS.map((element) => <button type="button" key={element.id} aria-pressed={cityElement === element.id} onClick={() => setCityElement(element.id)}>{element.label}</button>)}</nav>
           <span className="city-image-scale">Approx. 4 × 4 km study windows</span>
-        </> : <span className="city-image-intro">{formLens ? 'The same 2 × 2 km of every city, measured the same way.' : 'Compare the places people move through, recognise and remember.'}</span>}
+        </> : formLens === 'move' ? <div className="walk-minutes">
+          <button type="button" className="city-image-mode" aria-label="Walk" onClick={() => { setMinutes(1); setWalking(true) }} title="Set off from every centre at once"><span aria-hidden="true">▶</span> Walk</button>
+          <div className="walk-ruler">
+            {Array.from({ length: MAX_MINUTES }, (_, i) => i + 1).map((m) => (
+              <span key={m} aria-hidden="true" data-on={m <= minutes} style={m <= minutes ? { background: walkInk(m), color: m < 5 ? '#fff' : '#04060b' } : undefined}>{m}</span>
+            ))}
+            <input type="range" min={1} max={MAX_MINUTES} value={minutes} aria-label="Minutes on foot" aria-valuetext={`${minutes} minutes, ${minutes * WALK_M_PER_MIN} metres`} onChange={(e) => { setWalking(false); setMinutes(Number(e.target.value)) }} />
+          </div>
+          <output>min, {minutes * WALK_M_PER_MIN} m</output>
+        </div> : <span className="city-image-intro">{formLens ? 'The same 2 × 2 km of every city, measured the same way.' : 'Compare the places people move through, recognise and remember.'}</span>}
         <div className="view-modes" role="group" aria-label="View">
           <button type="button" className="city-image-mode" aria-pressed={linked} title="Every map covers the same distance on the ground, and they move together" onClick={() => {
             setLinked(!linked)
@@ -1190,6 +1278,7 @@ export function SplitCompare() {
             liveLoading={liveLoading}
             cityElement={cityElement}
             formLens={formLens}
+            minutes={minutes}
             isPrimary={i === 0}
             view3d={view3d}
             viewFor={viewFor}

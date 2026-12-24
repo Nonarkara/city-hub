@@ -373,7 +373,7 @@ export const CITIES: CityConfig[] = [
     name: 'Brasília',
     nameLocal: 'Brasília',
     country: 'BR',
-    center: [-47.9292, -15.7801],
+    center: [-47.8828, -15.7940], // the Rodoviária, where the two axes cross; OpenStreetMap's city point
     zoom: 11,
     bbox: [-48.5, -16.5, -47.0, -14.5],
     timezone: 'America/Sao_Paulo',

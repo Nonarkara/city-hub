@@ -39,6 +39,18 @@
 .city-image-nav nav button { min-height: 36px; padding: 0 10px; border: 0; background: none; color: var(--cmp-quiet); transition: color 160ms ease, box-shadow 160ms ease; }
 .city-image-nav nav button:hover { color: var(--fg); }
 .city-image-nav nav button[aria-pressed="true"] { color: var(--fg); box-shadow: inset 0 -2px var(--amber); }
+.walk-minutes { display: flex; align-items: center; gap: 8px; color: var(--fg); font: 12px var(--font-mono); }
+/* A ruler, not a bare slider: each minute is a step you can see and press, in the
+   colour its streets have on the map. The range input lies over it unseen, for
+   dragging and for the keyboard; its thumb is one step wide so they line up. */
+.walk-ruler { position: relative; display: grid; grid-template-columns: repeat(12, 1fr); width: 300px; container-type: inline-size; border: 1px solid var(--line); }
+.walk-ruler span { display: grid; place-items: center; height: 22px; color: var(--cmp-quiet); }
+.walk-ruler span + span { border-left: 1px solid var(--line); }
+.walk-ruler input { position: absolute; inset: -9px 0; width: 100%; height: 40px; margin: 0; opacity: 0; cursor: pointer; appearance: none; }
+.walk-ruler input::-webkit-slider-runnable-track { height: 40px; }
+.walk-ruler input::-webkit-slider-thumb { appearance: none; width: calc(100cqw / 12); height: 40px; }
+.walk-ruler input::-moz-range-thumb { width: calc(100cqw / 12); height: 40px; border: 0; }
+.walk-ruler:focus-within:has(:focus-visible) { outline: 2px solid var(--amber); outline-offset: 2px; }
 .city-image-intro, .city-image-scale { color: var(--cmp-quiet); font-size: 12px; }
 .city-image-scale { margin-left: auto; white-space: nowrap; font-family: var(--font-mono); font-size: 10px; }
 .view-modes { margin-left: auto; display: flex; gap: 4px; }
@@ -166,6 +178,13 @@
   .view-modes .city-image-mode { min-height: 40px; min-width: 44px; }
   /* The five elements go below; the view buttons stay on the first row. */
   .city-image-nav nav { order: 1; }
+  .nav-long { display: none; }
+  /* Its own row, shared with the view buttons: two rows in all, at any width. */
+  .walk-minutes { flex: 1 1 calc(100% - 146px); min-width: 0; }
+  .walk-ruler { flex: 1; width: auto; min-width: 0; }
+  .walk-ruler span:not(:nth-child(5n)) { font-size: 0; } /* twelve figures do not fit; every step stays */
+  .walk-minutes { gap: 4px; font-size: 11px; }
+  .walk-minutes output { display: none; } /* the figures below say it: IN 10 MIN */
   .split-compare .split-grid { grid-auto-rows: 62dvh; }
   .split-compare .split-toolbar { gap: 0; padding: 0 4px; }
   .split-compare .split-toolbar-title { display: none; }

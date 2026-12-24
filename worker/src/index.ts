@@ -27,6 +27,7 @@
  *   /firms/*        → NASA FIRMS fire data
  *   /traffy/*       → Traffy Fondue civic issues
  *   /bma-canals     → Bangkok canal gauges (drainage department)
+ *   /fleet-*        → live buses and trams (Bucharest, Warsaw, Tallinn, Vilnius)
  *   /gdelt/*        → GDELT news/sentiment API
  *   /forecast       → TimeFM / Gemini / Holt-Winters forecasting
  *   /narrate        → Gemini situation narration
@@ -110,7 +111,12 @@ function isRateLimited(ip: string): boolean {
   return bucket.count > RATE_LIMIT_PER_MINUTE
 }
 
-const TARGETS: Record<string, { origin: string; cacheSeconds: number; post?: string }> = {
+const TARGETS: Record<string, { origin: string; cacheSeconds: number; post?: string; exact?: true }> = {
+  // Live vehicle positions of four cities, one fixed file each.
+  'fleet-bucharest': { origin: 'https://gtfs.tpbi.ro/api/gtfs-rt/vehiclePositions', cacheSeconds: 10, exact: true },
+  'fleet-warsaw':    { origin: 'https://mkuran.pl/gtfs/warsaw/vehicles.pb', cacheSeconds: 10, exact: true },
+  'fleet-tallinn':   { origin: 'https://transport.tallinn.ee/gps.txt', cacheSeconds: 10, exact: true },
+  'fleet-vilnius':   { origin: 'https://www.stops.lt/vilnius/gps_full.txt', cacheSeconds: 10, exact: true },
   // The drainage department's own gauge list. It only answers a POST; the body is ignored.
   'bma-canals':    { origin: 'https://weather.bangkok.go.th/water/PageMap/GoogleMap', cacheSeconds: 120, post: 'payload=x' },
   'data-go-th':    { origin: 'https://data.go.th/api/3/action',     cacheSeconds: 300 },
@@ -214,7 +220,7 @@ export default {
     if (!target) return jsonCors({ error: `Unknown target: ${targetKey}` }, 400, cors)
 
     const path     = (m[2] ?? '').replace(/^\//, '')
-    const upstream = new URL(target.post ? target.origin : target.origin + '/' + path + url.search)
+    const upstream = new URL(target.post || target.exact ? target.origin : target.origin + '/' + path + url.search)
 
     // ── Server-side key injection ─────────────────────────────────────────────
     // API keys for these services live in Worker secrets, never in the SPA bundle.

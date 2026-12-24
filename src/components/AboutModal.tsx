@@ -12,7 +12,7 @@ import { PRODUCT_VERSION } from '../lib/city-reading'
 const SOURCES = [
   'NASA GIBS', 'USGS', 'Open-Meteo', 'WAQI', 'OpenAQ',
   'GISTDA', 'BMA', 'Traffy Fondue', 'TMD', 'GDELT',
-  'NASA FIRMS', 'RainViewer', 'OpenStreetMap', 'Overture Maps', 'ESA WorldCover',
+  'NASA FIRMS', 'RainViewer', 'OpenStreetMap', 'Overture Maps', 'OpenFreeMap', 'CityBikes', 'ESA WorldCover',
 ]
 
 export function AboutModal() {
@@ -148,6 +148,11 @@ export function AboutModal() {
             Foundation, with data from Esri Community Maps and the Instituto Geográfico
             Nacional de España, some of them traced by Microsoft and Google from satellite
             images.
+            Movement measures walks on the street network of Overture Maps and shows stops
+            from OpenFreeMap, both © OpenStreetMap contributors. Live positions come from
+            PID and Golemio (Prague), Sofia Traffic, TPBI (Bucharest), ZTM and mkuran.pl
+            (Warsaw), Tallinn Transport, stops.lt (Vilnius), LTA and data.gov.sg (Singapore
+            taxis), and CityBikes for Bicing, MOL Bubi, BicikeLJ and Bike Brasília.
             Green is © ESA WorldCover project 2021, containing modified Copernicus Sentinel
             data, served by Microsoft Planetary Computer. It counts trees, grass and shrubs
             in 10 m squares, private gardens included; small street trees are missed.

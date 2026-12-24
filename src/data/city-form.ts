@@ -16,6 +16,7 @@
  * their areas do not add up to the ground they cover: Singapore came to 35.7%
  * that way and is 33.3%. The share is therefore read off a filled 2 m grid.
  */
+import type { VectorTileLayer } from '@mapbox/vector-tile'
 import type { CityConfig } from '../config/cities'
 import { cachedFetch, invalidateCache } from '../lib/cached-fetch'
 import type { BuildingCoverage, HeightSource } from '../lib/city-3d'
@@ -31,7 +32,7 @@ const GRID = FORM_WINDOW_M / 2
 export const METRES_PER_FLOOR = 3
 /** Half a hectare, in 10 m pixels. */
 const PATCH_PIXELS = 50
-const TILE_ZOOM = 14
+export const TILE_ZOOM = 14
 const M_PER_DEG = 111_320
 const DAY = 86_400_000
 
@@ -202,7 +203,7 @@ export function measureBuildings(tiles: RawTile[], centre: [number, number], rel
 
 /** The newest release still online. Overture deletes old ones after 60 days, so
  *  a release written into this file would stop working by itself. */
-async function openBuildings() {
+async function openOverture(theme: string) {
   const { PMTiles } = await import('pmtiles')
   const store = 'https://overturemaps-extras-us-west-2.s3.amazonaws.com'
   // Asked of the store that holds the tiles. Overture's own catalogue is one more
@@ -211,7 +212,7 @@ async function openBuildings() {
   if (!res.ok) throw new Error(`Overture releases ${res.status}`)
   const releases = [...new Set((await res.text()).match(/\d{4}-\d{2}-\d{2}\.\d+/g) ?? [])].sort().reverse()
   for (const release of releases.slice(0, 2)) {
-    const archive = new PMTiles(`${store}/tiles/${release}/buildings.pmtiles`)
+    const archive = new PMTiles(`${store}/tiles/${release}/${theme}.pmtiles`)
     // getHeader takes no signal, and a stalled line would leave "Reading…" up for good.
     const late = new Promise<never>((_, reject) => { setTimeout(() => reject(new Error('timeout')), 20_000) })
     try { await Promise.race([archive.getHeader(), late]); return { archive, release: release.slice(0, 10) } } catch { /* listed before its tiles were up: use the one before */ }
@@ -219,23 +220,38 @@ async function openBuildings() {
   throw new Error('No Overture release online')
 }
 
+export type TileLayers = Record<string, VectorTileLayer>
+
+/** Every map tile the measured square touches, opened. `read` answers nothing
+ *  where the source has no tile. */
+export async function readSquare<T>(center: [number, number], read: (x: number, y: number) => Promise<ArrayBuffer | undefined>, each: (layers: TileLayers, x: number, y: number) => T): Promise<T[]> {
+  const [{ VectorTile }, { PbfReader }] = await Promise.all([import('@mapbox/vector-tile'), import('pbf')])
+  const win = squareAround(center, FORM_WINDOW_M)
+  const n = 2 ** TILE_ZOOM
+  const col = (lng: number) => Math.floor(((lng + 180) / 360) * n)
+  const row = (lat: number) => Math.floor(((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n)
+  const wanted: Array<[number, number]> = []
+  for (let x = col(win.west); x <= col(win.east); x++) for (let y = row(win.north); y <= row(win.south); y++) wanted.push([x, y])
+  return Promise.all(wanted.map(async ([x, y]) => {
+    const data = await read(x, y)
+    return each(data ? new VectorTile(new PbfReader(new Uint8Array(data))).layers : {}, x, y)
+  }))
+}
+
+/** The same, from one theme of the newest Overture release. */
+export async function readOverture<T>(theme: string, center: [number, number], each: (layers: TileLayers, x: number, y: number) => T): Promise<{ tiles: T[]; release: string }> {
+  const key = `form/overture/${theme}`
+  const { archive, release } = await cachedFetch(key, () => openOverture(theme), DAY)
+  const tiles = await readSquare(center, async (x, y) => (await archive.getZxy(TILE_ZOOM, x, y, timeoutSignal(45_000)).catch((err: unknown) => {
+    invalidateCache(key) // the archive remembers a failed read; the next try needs a new one
+    throw err
+  }))?.data, each)
+  return { tiles, release }
+}
+
 export function fetchFormBuildings(city: Pick<CityConfig, 'center'>): Promise<FormBuildings> {
   return cachedFetch(`form/buildings/${city.center.join()}`, async () => {
-    const [{ archive, release }, { VectorTile }, { PbfReader }] = await Promise.all([
-      cachedFetch('form/overture', openBuildings, DAY), import('@mapbox/vector-tile'), import('pbf'),
-    ])
-    const win = squareAround(city.center, FORM_WINDOW_M)
-    const n = 2 ** TILE_ZOOM
-    const col = (lng: number) => Math.floor(((lng + 180) / 360) * n)
-    const row = (lat: number) => Math.floor(((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n)
-    const wanted: Array<[number, number]> = []
-    for (let x = col(win.west); x <= col(win.east); x++) for (let y = row(win.north); y <= row(win.south); y++) wanted.push([x, y])
-    const tiles = await Promise.all(wanted.map(async ([x, y]): Promise<RawTile> => {
-      const data = await archive.getZxy(TILE_ZOOM, x, y, timeoutSignal(45_000)).catch((err: unknown) => {
-        invalidateCache('form/overture') // the archive remembers a failed read; the next try needs a new one
-        throw err
-      })
-      const layers = data ? new VectorTile(new PbfReader(new Uint8Array(data.data))).layers : {}
+    const { tiles, release } = await readOverture('buildings', city.center, (layers, x, y): RawTile => {
       const shapes: RawShape[] = []
       for (const [name, part] of [['building', false], ['building_part', true]] as const) {
         const layer = layers[name]
@@ -245,7 +261,7 @@ export function fetchFormBuildings(city: Pick<CityConfig, 'center'>): Promise<Fo
         }
       }
       return { x, y, extent: layers.building?.extent ?? 4096, shapes }
-    }))
+    })
     const form = measureBuildings(tiles, city.center, release)
     // An empty square in a city centre is a hole in the data, not a field.
     if (form.count === 0) throw new Error('No buildings in this square')
