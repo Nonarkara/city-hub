@@ -1,5 +1,11 @@
 import { defineConfig, devices } from '@playwright/test'
 
+// A sibling worktree of this repo is also "City Hub", so the serve guard lets
+// its dev server through: on 24 Dec 2026 a whole run tested the other checkout.
+// Each worktree that runs the suite at the same time picks its own E2E_PORT.
+const port = process.env.E2E_PORT ?? '4183'
+process.env.E2E_BASE_URL ??= `http://127.0.0.1:${port}`
+
 export default defineConfig({
   testDir: './tests-e2e',
   // Each test boots a map, waits on the Overpass proxy and drives a real
@@ -12,7 +18,7 @@ export default defineConfig({
   workers: 1,
   reporter: 'line',
   use: {
-    baseURL: 'http://127.0.0.1:4183',
+    baseURL: `http://127.0.0.1:${port}`,
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
   },
@@ -22,8 +28,8 @@ export default defineConfig({
   // wrong application. See tests-e2e/serve-guard.ts.
   globalSetup: './tests-e2e/serve-guard.ts',
   webServer: {
-    command: 'npm run dev -- --host 127.0.0.1 --port 4183',
-    url: 'http://127.0.0.1:4183',
+    command: `npm run dev -- --host 127.0.0.1 --port ${port}`,
+    url: `http://127.0.0.1:${port}`,
     // Reuse is safe *because* of the guard above. `false` means a stale dev
     // server from a killed run blocks the suite from starting at all; `true`
     // with no identity check means another project's app is silently tested.

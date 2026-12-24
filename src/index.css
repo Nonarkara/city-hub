@@ -23,6 +23,10 @@
   --ink:          #181525;          /* Wada reading room ink */
   --bg:           #04060b;          /* Cockpit ground */
   --fg:           #f7f5ef;          /* Primary foreground */
+  /* Secondary text. Used ~100 times but never defined until 24 Dec 2026, so
+     inside <button> it fell back to the UA's black: leaderboard ranks and
+     counts read 1.0:1 on the cockpit ground. 0.62 keeps ≥4.5:1 on --bg. */
+  --fg-dim:       rgba(247, 245, 239, 0.62);
 
   /* Typography */
   --font-display: 'Archivo Narrow', 'Space Grotesk', system-ui, sans-serif;
@@ -2268,6 +2272,16 @@
   .topbar-insight-btn { display: none; }
   .topbar-split-btn { display: flex; margin-left: 0; }
   .data-chip-label { display: none; }
+  /* The cockpit header was 547px wide in a 390px phone: Research, the feed dot
+     and More sat off screen and could not be reached (audit 24 Dec 2026).
+     Research is in More on a phone, so its button goes, and More is an icon. */
+  .topbar .topbar-research-btn, .topbar .topbar-version, .topbar .topbar-zone-sep { display: none; }
+  .topbar .topbar-more-wrap .topbar-basemap-btn { width: 44px; padding: 0; justify-content: center; }
+  .topbar .topbar-more-wrap .topbar-basemap-label { font-size: 0; }
+  .topbar-more-wrap .topbar-basemap-label::after { content: '⋯'; font-size: 16px; line-height: 1; }
+  .topbar-basemap-label { white-space: nowrap; }
+  .topbar .basemap-wrap:not(.topbar-more-wrap) .topbar-basemap-label { font-size: 0; }
+  .topbar .basemap-wrap:not(.topbar-more-wrap) .topbar-basemap-label::after { content: 'Look'; font-size: 13px; }
 
   /* Each compare pane already owns its city and its lens, so the phone header
      drops those two pickers rather than clipping dashboard UI. It must NOT drop
@@ -2307,6 +2321,20 @@
     min-width: 0;
   }
   :root:has(.split-compare, .split-loading:not(.split-loading--error)) .topbar-brand-mark { flex-shrink: 0; }
+}
+
+@media (max-width: 420px) {
+  /* The mark stays; the words go. The city name gives way before any control
+     leaves the screen. */
+  .topbar { gap: 4px; }
+  .topbar .topbar-wordmark { font-size: 0; gap: 0; }
+  .topbar .md-hidden { flex: 0 1 auto; min-width: 0; }
+  .topbar .topbar-city-btn { min-width: 0; max-width: 100%; overflow: hidden; }
+  .topbar .topbar-split-btn, .topbar .basemap-wrap:not(.topbar-more-wrap) .topbar-basemap-btn { padding: 0 8px; }
+}
+@media (max-width: 360px) {
+  /* Feed health is still in More → Sources. */
+  .topbar .data-chip { display: none; }
 }
 
 /* Tablet (768–1024) — hide Cmd+K to save horizontal space for tabs */
