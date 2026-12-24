@@ -176,11 +176,12 @@
   .city-image-nav .city-image-mode { padding: 0 5px; letter-spacing: 0; }
   .city-image-intro { display: none; }
   .view-modes, .city-image-scale + .view-modes { margin-left: auto; gap: 8px; }
+  .walk-minutes + .view-modes { gap: 0; } /* the ruler needs the room; the buttons keep their size */
   .view-modes .city-image-mode { min-height: 40px; min-width: 44px; }
   /* The five elements go below; the view buttons stay on the first row. */
   .city-image-nav nav { order: 1; }
   /* Its own row, shared with the view buttons: two rows in all, at any width. */
-  .walk-minutes { flex: 1 1 calc(100% - 146px); min-width: 0; }
+  .walk-minutes { flex: 1 1 calc(100% - 134px); min-width: 0; }
   .walk-ruler { flex: 1; width: auto; min-width: 0; }
   .walk-ruler span:not(:nth-child(5n)) { font-size: 0; } /* twelve figures do not fit; every step stays */
   .walk-minutes { gap: 4px; font-size: 11px; }
