@@ -6,6 +6,7 @@
  * - Satellite (default): paired bars (WHO 9 m² ref), 5-axis radar, X↔Y scatter
  * - Figure-ground: 100% land partition stacks, urban grain scatter, coverage
  * - Green: ESA WorldCover 100% stacks, 300 m green-access bars
+ * - Sun: shade and sun height by hour, one line per city
  * - Movement: interactive 1–12 min walk-reach curve, detour bars, fleet status
  * - City image: cross-city Lynch structure bars (paths / edges / nodes / grain)
  */
@@ -13,6 +14,7 @@ import type { CityConfig } from '../config/cities'
 import type { FormBuildings, FormGreen } from '../data/city-form'
 import type { CityImage } from '../data/city-image'
 import { MAX_MINUTES, WALK_M_PER_MIN, type CityStops, type CityWalk } from '../data/city-walk'
+import { SHADE_HOURS, type CityShade } from '../data/city-shade'
 import type { CityAQI } from '../data/openmeteo-aq'
 import type { CityWeather } from '../data/openmeteo'
 import type { FormLens } from '../lib/form-layers'
@@ -51,6 +53,7 @@ export interface PaneReadoutData {
   green?: FormGreen | null
   walk?: CityWalk | null
   stops?: CityStops | null
+  shade?: CityShade | null
   fleetSummary?: [string, string, string] | null
   image?: CityImage | null
 }
@@ -63,6 +66,8 @@ interface CompareDiagramsProps {
   cityElement: string | null
   minutes: number
   onSelectMinutes: (m: number) => void
+  hour: number
+  onSelectHour: (h: number) => void
   metrics: CompareMetricLite[]
   xMetric: string
   yMetric: string
@@ -487,6 +492,46 @@ function WalkReachChart({
   )
 }
 
+/** Hours across, one line per city. A gap is an hour with no figure, never zero. */
+function HourChart({ series, max, unit, label, hour, onSelectHour, waiting }: {
+  series: Array<{ id: string; code: string; name: string; color: string; values: Array<number | null> }>
+  max: number; unit: string; label: string; hour: number; onSelectHour: (h: number) => void; waiting: boolean
+}) {
+  const W = 256, H = 116, PL = 26, PR = 34, PT = 8, PB = 18
+  const col = (W - PL - PR) / (SHADE_HOURS.length - 1)
+  const sx = (i: number) => PL + i * col
+  const sy = (v: number) => H - PB - (v / max) * (H - PT - PB)
+  const drawn = series.filter((s) => s.values.some((v) => v !== null))
+  if (!drawn.length) return <p className="bento-empty">{waiting ? 'Reading building heights…' : 'No city here has enough known heights.'}</p>
+  const lastOf = (values: Array<number | null>) => values.reduce<number>((at, v, i) => (v !== null ? i : at), 0)
+  const labelYs = decollideLabels(drawn.map((s) => ({ id: s.id, y: sy(s.values[lastOf(s.values)]!) + 3 })), 10, PT + 6, H - PB + 2)
+  const at = SHADE_HOURS.indexOf(hour)
+  return (
+    <svg className="bento-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}>
+      {[0, max / 2, max].map((v) => (
+        <g key={v}>
+          <line x1={PL} y1={sy(v)} x2={W - PR} y2={sy(v)} stroke="rgba(247,245,239,0.12)" strokeDasharray={v === max / 2 ? '2 3' : undefined} />
+          <text x={PL - 4} y={sy(v) + 3} textAnchor="end" className="bento-svg-tick">{v}{unit}</text>
+        </g>
+      ))}
+      {[7, 10, 13, 16, 18].map((h) => <text key={h} x={sx(h - 7)} y={H - 5} textAnchor="middle" className="bento-svg-tick">{h}</text>)}
+      <line x1={sx(at)} y1={PT} x2={sx(at)} y2={H - PB} stroke="#f99d1b" strokeWidth="1.2" strokeDasharray="2 2" />
+      {drawn.map((s) => (
+        <g key={s.id}>
+          <path fill="none" stroke={s.color} strokeWidth="1.8" d={s.values.map((v, i) => (v === null ? '' : `${i && s.values[i - 1] !== null ? 'L' : 'M'}${sx(i).toFixed(1)},${sy(v).toFixed(1)}`)).join(' ')} />
+          {s.values[at] != null && <circle cx={sx(at)} cy={sy(s.values[at]!)} r="3.2" fill={s.color} stroke="#04060b" strokeWidth="1"><title>{s.name}, {hour}:00: {fmtShort(s.values[at]!)}{unit}</title></circle>}
+          <text x={W - PR + 4} y={labelYs[s.id]} className="bento-svg-code" style={{ fill: s.color }}>{s.code}</text>
+        </g>
+      ))}
+      {/* For the pointer; the ruler above the maps is the keyboard's way in. */}
+      {SHADE_HOURS.map((h, i) => (
+        <rect key={h} data-hour={h} x={sx(i) - col / 2} y={PT} width={col} height={H - PT - PB} fill="transparent" style={{ cursor: 'pointer' }}
+          onClick={() => onSelectHour(h)} />
+      ))}
+    </svg>
+  )
+}
+
 export function CompareDiagrams({
   cities,
   liveByCity,
@@ -495,6 +540,8 @@ export function CompareDiagrams({
   cityElement,
   minutes,
   onSelectMinutes,
+  hour,
+  onSelectHour,
   metrics,
   xMetric,
   yMetric,
@@ -697,6 +744,35 @@ export function CompareDiagrams({
   }
 
   // ── Mode: Movement ────────────────────────────────────────────────────────
+  if (formLens === 'shade') {
+    const days = cities.map((c, i) => ({ id: c.id, code: c.hudClockLabel, name: c.name, color: SERIES_COLORS[i % SERIES_COLORS.length], shade: paneDataByCity[c.id]?.shade }))
+    const thin = days.filter((d) => d.shade && d.shade.known < 0.5)
+    return (
+      <div className="bento-rail" aria-label="Sun and shade diagrams">
+        <section className="bento-tile">
+          <div className="bento-head">
+            <span className="bento-k">SHADE · BY HOUR</span>
+            <span className="bento-tag">{hour}:00 LOCAL</span>
+          </div>
+          <h3 className="bento-title">Open ground the buildings keep in shade</h3>
+          <HourChart label="Share of open ground in shade, by hour" unit="%" max={100} hour={hour} onSelectHour={onSelectHour} waiting={days.some((d) => d.shade === undefined)}
+            series={days.map((d) => ({ ...d, values: d.shade?.day.map((x) => x.pct) ?? [] }))} />
+          <p className="bento-note">Buildings only, and many heights are estimates. Trees and unknown heights cast none, so expect more.{thin.length > 0 && ` Left out, under half its heights known: ${thin.map((d) => d.name).join(', ')}.`}</p>
+        </section>
+        <section className="bento-tile">
+          <div className="bento-head">
+            <span className="bento-k">SUN HEIGHT · TODAY</span>
+            <span className="bento-tag">90° = OVERHEAD</span>
+          </div>
+          <h3 className="bento-title">A low sun makes long shadows</h3>
+          <HourChart label="Height of the sun above the horizon, by hour" unit="°" max={90} hour={hour} onSelectHour={onSelectHour} waiting={days.some((d) => d.shade === undefined)}
+            series={days.map((d) => ({ ...d, values: d.shade?.day.map((x) => (x.sun.altitude > 0 ? x.sun.altitude : null)) ?? [] }))} />
+          <p className="bento-note">Click any hour to move every map together.</p>
+        </section>
+      </div>
+    )
+  }
+
   if (formLens === 'move') {
     const detourRows = cities.map((c, idx) => {
       const w = paneDataByCity[c.id]?.walk

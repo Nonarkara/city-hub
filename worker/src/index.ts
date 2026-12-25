@@ -28,6 +28,7 @@
  *   /traffy/*       → Traffy Fondue civic issues
  *   /bma-canals     → Bangkok canal gauges (drainage department)
  *   /fleet-*        → live buses and trams (Bucharest, Warsaw, Tallinn, Vilnius)
+ *   /longdo/*       → Longdo live traffic tiles (Bangkok)
  *   /gdelt/*        → GDELT news/sentiment API
  *   /forecast       → TimeFM / Gemini / Holt-Winters forecasting
  *   /narrate        → Gemini situation narration
@@ -119,6 +120,8 @@ const TARGETS: Record<string, { origin: string; cacheSeconds: number; post?: str
   'fleet-vilnius':   { origin: 'https://www.stops.lt/vilnius/gps_full.txt', cacheSeconds: 10, exact: true },
   // The drainage department's own gauge list. It only answers a POST; the body is ignored.
   'bma-canals':    { origin: 'https://weather.bangkok.go.th/water/PageMap/GoogleMap', cacheSeconds: 120, post: 'payload=x' },
+  // Longdo's congestion tiles; the client sends its own browser key.
+  'longdo':        { origin: 'https://mstraffic1.longdo.com/mmmap',  cacheSeconds: 120 },
   'data-go-th':    { origin: 'https://data.go.th/api/3/action',     cacheSeconds: 300 },
   'data-bma':      { origin: 'https://data.bangkok.go.th/api/3/action', cacheSeconds: 300 },
   'tmd':           { origin: 'https://data.tmd.go.th/api',          cacheSeconds: 600 },

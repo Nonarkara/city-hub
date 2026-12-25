@@ -28,7 +28,7 @@ export const FORM_WINDOW_M = 2000
 const REACH_M = 300
 const PIXEL_M = 10
 /** Cells across the window when the drawn shapes are filled in: 2 m each. */
-const GRID = FORM_WINDOW_M / 2
+export const GRID = FORM_WINDOW_M / 2
 export const METRES_PER_FLOOR = 3
 /** Half a hectare, in 10 m pixels. */
 const PATCH_PIXELS = 50
@@ -73,9 +73,9 @@ const signedArea = (ring: Point[]) => ring.reduce((sum, p, i) => {
   return sum + p.x * q.y - q.x * p.y
 }, 0) / 2
 
-/** Fill rings (holes included) into a square grid, marking each cell whose
- *  centre is inside. A cell filled twice is still one cell. */
-function fill(rings: Point[][], filled: Uint8Array) {
+/** Fill rings (holes included) into a square grid: `mark` gets each run of cells
+ *  whose centres are inside. A cell filled twice is still one cell. */
+export function fillRings(rings: Point[][], mark: (from: number, to: number) => void) {
   const ys = rings.flatMap((ring) => ring.map((p) => p.y))
   const lo = ys.reduce((a, b) => Math.min(a, b)), hi = ys.reduce((a, b) => Math.max(a, b))
   for (let row = Math.max(0, Math.floor(lo)); row < Math.min(GRID, Math.ceil(hi)); row++) {
@@ -84,7 +84,7 @@ function fill(rings: Point[][], filled: Uint8Array) {
       const b = ring[(i + 1) % ring.length]
       return (a.y <= y) !== (b.y <= y) ? [a.x + ((y - a.y) * (b.x - a.x)) / (b.y - a.y)] : []
     })).sort((a, b) => a - b)
-    for (let i = 0; i + 1 < xs.length; i += 2) filled.fill(1, row * GRID + Math.max(0, Math.round(xs[i])), row * GRID + Math.min(GRID, Math.round(xs[i + 1])))
+    for (let i = 0; i + 1 < xs.length; i += 2) mark(row * GRID + Math.min(GRID, Math.max(0, Math.round(xs[i]))), row * GRID + Math.max(0, Math.min(GRID, Math.round(xs[i + 1]))))
   }
 }
 
@@ -171,7 +171,7 @@ export function measureBuildings(tiles: RawTile[], centre: [number, number], rel
       }
       const area = cut.reduce((sum, ring) => sum + signedArea(ring), 0) * m2
       const full = rings.reduce((sum, ring) => sum + signedArea(clipRing(ring, own)), 0) * m2
-      fill(cut.map((ring) => ring.map((p) => ({ x: (tile.x + p.x / e - left) * cells, y: (tile.y + p.y / e - top) * cells }))), filled)
+      fillRings(cut.map((ring) => ring.map((p) => ({ x: (tile.x + p.x / e - left) * cells, y: (tile.y + p.y / e - top) * cells }))), (from, to) => filled.fill(1, from, to))
       footprints.push({ type: 'Feature', geometry, properties: {} })
       solids.push({ id, feature: { type: 'Feature', geometry, properties: { ...height, name: props['@name'] } } })
       const c = cut[0].reduce((s, p) => ({ x: s.x + p.x / cut[0].length, y: s.y + p.y / cut[0].length }), { x: 0, y: 0 })

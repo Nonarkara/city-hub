@@ -11,6 +11,9 @@
 import { type ExpressionSpecification, Popup, type GeoJSONSource, type Map as MapLibreMap, type MapLayerMouseEvent } from 'maplibre-gl'
 import type { CityConfig } from '../config/cities'
 import { METRES_PER_FLOOR } from '../data/city-form'
+import { daylight, sunAt } from './sun'
+import { GRADE, type Weather } from './weather-fx'
+import { PLACE_NAMES } from './place-names'
 import coverage from '../config/building-coverage.json'
 
 const TERRAIN = 'terrain-dem'
@@ -46,7 +49,10 @@ export function buildingCoverage(cityId: string): BuildingCoverage | null {
 
 /** Outlines fetched for one square of a city. Given, they win over the city's
  *  own file, so that every map in a comparison is built from the same source. */
-export interface Outlines { solids: GeoJSON.FeatureCollection; coverage: BuildingCoverage }
+export interface Outlines { solids: GeoJSON.FeatureCollection; coverage: BuildingCoverage; credit?: string }
+
+/** One flat colour for every building, and the moment whose sun lights them. */
+export interface Look { colour?: string; when?: Date; weather?: Weather }
 
 /** What the reader is looking at: how many heights somebody recorded, how many
  *  are estimates, how many are unknown, and how old the record is. */
@@ -80,8 +86,14 @@ const BY_HEIGHT: ExpressionSpecification = ['interpolate', ['linear'], ['get', '
 
 /** Add, update or remove the 3D scene. Idempotent, and safe to call mid-swap:
  *  returns false when the style is not ready, so the caller can retry. */
-export function applyCity3D(map: MapLibreMap, city: CityConfig | null, buildings = true, outlines?: Outlines | null, plain = false): boolean {
+export function applyCity3D(map: MapLibreMap, city: CityConfig | null, buildings = true, outlines?: Outlines | null, { colour, when = new Date(), weather }: Look = {}): boolean {
+  const grade = weather && GRADE[weather]
   try {
+    if (map.getLayer('basemap')) {
+      map.setPaintProperty('basemap', 'raster-saturation', city && grade ? grade.saturation : 0)
+      map.setPaintProperty('basemap', 'raster-brightness-min', city && grade ? grade.min : 0)
+      map.setPaintProperty('basemap', 'raster-brightness-max', city && grade ? grade.max : 1)
+    }
     if (!city) {
       map.setTerrain(null)
       for (const id of SCENE) if (map.getLayer(id)) map.removeLayer(id)
@@ -101,10 +113,10 @@ export function applyCity3D(map: MapLibreMap, city: CityConfig | null, buildings
     // True relief. It was stretched 1.35×, which made hills 35% taller than the
     // buildings standing on them and the two cities' ground incomparable.
     map.setTerrain({ source: TERRAIN, exaggeration: 1 })
-    map.setSky({
-      'sky-color': '#0a1830', 'horizon-color': '#16324f', 'fog-color': '#05070d',
-      'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.5, 'fog-ground-blend': 0.6,
-    })
+    // The sun where it stands over that city, so two cities are lit as they are.
+    const { light, sky } = daylight(sunAt(when, city.center))
+    map.setLight(grade ? { ...light, color: '#dfe6ec', intensity: grade.light } : light)
+    map.setSky(grade?.sky ?? sky)
 
     // Another city's buildings go entirely, credits included: setData would
     // keep the first city's attribution line.
@@ -115,12 +127,14 @@ export function applyCity3D(map: MapLibreMap, city: CityConfig | null, buildings
       map.removeSource(BUILDINGS)
     }
     if (!data) return true
+    // Names and pins stay in front of the towers, not behind them.
+    const names = map.getLayer(PLACE_NAMES[0]) ? PLACE_NAMES[0] : undefined
     const minzoom = outlines ? OUTLINES_FROM_ZOOM : BUILDINGS_FROM_ZOOM
     if (!map.getSource(BUILDINGS)) {
       map.addSource(BUILDINGS, {
         type: 'geojson',
         data,
-        attribution: `© OpenStreetMap contributors${outlines ? ' · Overture Maps' : buildingCoverage(city.id)?.satellite ? ' · Google Open Buildings 2.5D' : ''}`,
+        attribution: outlines?.credit ?? `© OpenStreetMap contributors${outlines ? ' · Overture Maps' : buildingCoverage(city.id)?.satellite ? ' · Google Open Buildings 2.5D' : ''}`,
       })
     }
     if (!map.getLayer(FLAT)) {
@@ -128,7 +142,7 @@ export function applyCity3D(map: MapLibreMap, city: CityConfig | null, buildings
         id: FLAT, type: 'fill', source: BUILDINGS, minzoom,
         filter: ['!', ['has', 'h']],
         paint: { 'fill-color': '#dbe4ee', 'fill-opacity': 0.16 },
-      })
+      }, names)
     }
     // A line of its own: over satellite photos the tint alone vanished, and the
     // note under the map was pointing at nothing.
@@ -137,7 +151,7 @@ export function applyCity3D(map: MapLibreMap, city: CityConfig | null, buildings
         id: OUTLINE, type: 'line', source: BUILDINGS, minzoom,
         filter: ['!', ['has', 'h']],
         paint: { 'line-color': '#ffffff', 'line-opacity': 0.8, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 0.4, 16, 1.4] },
-      })
+      }, names)
     }
     if (!map.getLayer(SOLID)) {
       map.addLayer({
@@ -150,10 +164,9 @@ export function applyCity3D(map: MapLibreMap, city: CityConfig | null, buildings
           'fill-extrusion-color': BY_HEIGHT,
           'fill-extrusion-opacity': 0.94,
         },
-      })
+      }, names)
     }
-    // Under the walk, amber means streets reached in time and nothing else.
-    map.setPaintProperty(SOLID, 'fill-extrusion-color', plain ? '#a9a7a0' : BY_HEIGHT)
+    map.setPaintProperty(SOLID, 'fill-extrusion-color', colour ?? grade?.roofs ?? BY_HEIGHT)
     for (const id of SCENE) map.setLayoutProperty(id, 'visibility', buildings ? 'visible' : 'none')
     return true
   } catch {
@@ -164,8 +177,8 @@ export function applyCity3D(map: MapLibreMap, city: CityConfig | null, buildings
 /** Keep the scene applied for as long as the caller wants it. `style.load`
  *  covers basemap swaps; `idle` covers a call made while the style was busy.
  *  (`once('load')` does not: it never fires again after the first load.) */
-export function keepCity3D(map: MapLibreMap, city: CityConfig | null, buildings = true, outlines?: Outlines | null, plain = false): () => void {
-  const apply = () => { if (!applyCity3D(map, city, buildings, outlines, plain)) map.once('idle', apply) }
+export function keepCity3D(map: MapLibreMap, city: CityConfig | null, buildings = true, outlines?: Outlines | null, look?: Look): () => void {
+  const apply = () => { if (!applyCity3D(map, city, buildings, outlines, look)) map.once('idle', apply) }
   apply()
   map.on('style.load', apply)
   return () => { map.off('style.load', apply); map.off('idle', apply) }

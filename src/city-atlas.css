@@ -7,7 +7,7 @@
 .split-compare {
   --cmp-panel: rgba(4, 6, 11, 0.96);
   --cmp-glass: rgba(4, 6, 11, 0.78);
-  --cmp-rail: 300px;
+  --cmp-rail: 288px;
   --cmp-quiet: rgba(245, 245, 240, 0.64);  /* --dim is too faint for reading text */
   color: var(--fg);
   background: var(--bg);
@@ -91,6 +91,10 @@
 /* Above the scale bar and growing upward, so a second line covers neither it
    nor the credits. */
 .split-pane-heights { position: absolute; left: 0; bottom: 70px; z-index: 1; max-width: 100%; margin: 0; padding: 4px 12px; background: var(--cmp-glass); color: var(--fg); font: 12px/1.4 var(--font-body); }
+.split-pane-heights--folded { display: flex; }
+.split-pane-heights--folded > * { flex: none; }
+.split-pane-heights--folded .weather-note { margin-right: 6px; }
+.split-pane-heights--folded > span:not(.weather-note) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .split-pane-heights--form { bottom: 38px; max-width: calc(100% - 44px); }
 /* The square is the scale here: it is 2 km across, and the line says so. */
 .split-pane-map:has(~ .split-pane-heights--form) .maplibregl-ctrl-scale { display: none; }
@@ -168,7 +172,7 @@
 .split-compare .twin-workbench :focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 
 @media (max-width: 1100px) {
-  .split-compare { --cmp-rail: 272px; }
+  .split-compare { --cmp-rail: 224px; }
 }
 @media (max-width: 1180px) {
   .city-image-scale, .nav-long { display: none; }
@@ -187,7 +191,15 @@
    never crush into vertical slivers (<60% share). */
 @media (max-width: 900px) and (orientation: portrait) {
   .split-compare .twin-map-workspace { flex-direction: column; position: relative; }
-  .split-notes { flex: 0 0 auto; width: 100%; max-height: 32dvh; border-left: 0; border-top: 1px solid var(--line); animation-name: splitNotesUp; }
+  .split-notes { flex: 0 0 auto; width: 100%; max-height: 16dvh; border-left: 0; border-top: 1px solid var(--line); animation-name: splitNotesUp; }
+  /* Tiles side by side, and the three key readings in one row, so the sheet can
+     be shallow and the maps keep 60%. */
+  .split-notes .bento-rail { display: grid; grid-template-columns: 1fr 1fr; }
+  .split-notes .bento-tile:has(> .bento-sub ~ .bento-sub) { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 20px; }
+  .split-notes .bento-tile:has(> .bento-sub ~ .bento-sub) > :is(.bento-head, .bento-title) { grid-column: 1 / -1; }
+  .split-notes .bento-tile > .bento-sub ~ .bento-sub { padding-top: 0; border-top: 0; }
+  /* A chart over time fits the sheet whole. */
+  .split-notes .bento-svg[aria-label*="by hour"] { max-height: 112px; }
   @keyframes splitNotesUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 }
 /* Phones: maps stack, the rail becomes a bottom sheet (atlas-panel 45vh rule) */
@@ -199,7 +211,7 @@
   .lens-strip { display: contents; border-right: 0; padding-right: 0; margin-right: 0; }
   .city-image-nav nav { width: 100%; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .city-image-nav nav button { padding: 0 2px; min-height: 36px; letter-spacing: 0.04em; }
-  .city-image-nav .city-image-mode { padding: 0 3px; min-height: 38px; font-size: 9px; letter-spacing: 0; }
+  .city-image-nav .city-image-mode { min-width: 24px; padding: 0 3px; min-height: 38px; font-size: 9px; letter-spacing: 0; }
   .city-image-intro { display: none; }
   .view-modes, .city-image-scale + .view-modes { margin-left: auto; gap: 0; } /* one row even in the wider letters shown until the web font arrives */
   .view-modes .city-image-mode { min-height: 38px; min-width: 34px; padding: 0 4px; }
@@ -270,3 +282,28 @@
 .bento-kv { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 6px; font: 10px/1.3 var(--font-data); color: var(--fg); }
 .split-compare .split-analysis-bar.bento-tile { padding: 6px 10px; gap: 4px; background: var(--cmp-panel); }
 .split-compare .split-analysis-bar .split-correlation-plot { height: auto; border: 1px solid rgba(247, 245, 239, 0.12); background: rgba(247, 245, 239, 0.02); }
+
+/* ── Sun ruler: one hour is on, not everything up to it ───────────────── */
+.walk-minutes .walk-ruler--hours span { font-size: 11px; letter-spacing: -0.02em; }
+.walk-ruler--hours span[data-on="true"] { background: var(--amber); color: #04060b; }
+@media (max-width: 1100px) { .city-image-intro { display: none; } } /* two lines of preamble in a one-line bar */
+@media (max-width: 1000px) {
+  .walk-ruler--hours { width: 228px; }
+}
+@media (max-width: 767px) { .walk-ruler--hours { width: auto; } }
+
+/* Where a pane is wide enough the place stands beside its readings, not on a
+   row of its own: 18 px of map back in every pane. */
+.split-compare .split-pane { container-type: inline-size; }
+@container (min-width: 520px) {
+  .split-compare .split-pane-stats { grid-template-columns: 150px repeat(4, minmax(0, 1fr)) !important; align-items: center; }
+  .split-compare .split-pane-city { grid-column: auto; }
+  .split-compare .split-pane-city small { display: block; margin: 1px 0 0; font-size: 11px; line-height: 1.2; }
+}
+
+/* ── Weather over the 3D view (beta) ──────────────────────────────────── */
+.weather-fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.weather-pick { display: flex; align-items: center; gap: 6px; color: var(--cmp-quiet); font: 10px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
+.weather-pick small { color: var(--amber); font-size: 9px; }
+.weather-pick select { height: 32px; padding: 0 6px; background: var(--bg); color: var(--fg); border: 1px solid var(--line); font: 12px var(--font-body); }
+.weather-note { color: var(--amber); }

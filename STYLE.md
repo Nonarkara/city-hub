@@ -26,7 +26,7 @@ Everything here was chosen on purpose. Agents and reviewers read this before any
 
 ## Layout
 - Map-first "surgical table": named grid `modular`. Map panes occupy ≥60% of the first desktop, tablet, and phone screen.
-- Slim edge bars (`≤56px`), content-sized bento diagram rail (`300px` desktop / `272px` tablet / collapsible bottom sheet on phone) docked at the map's exit.
+- Slim edge bars (`≤56px`), content-sized bento diagram rail (`288px` desktop / `224px` tablet / collapsible bottom sheet on phone) docked at the map's exit.
 - Z-index uses the canonical 6-step scale only: `0 · 10 · 100 · 1000 · 1100 · 1200`.
 
 ## Voice

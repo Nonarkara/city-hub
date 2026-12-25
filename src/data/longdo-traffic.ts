@@ -6,9 +6,11 @@
  * openly reachable and consumed here directly, so the twin renders the same
  * live picture as iTIC — fresh on every visit:
  *
- *   • Traffic tiles — ms.longdo.com/mmmap/tile.php?mode=traffic (verified live:
- *     200 image/jpeg with real congestion rendering over Bangkok; the earlier
- *     "SDK-only" assumption was wrong — plain XYZ tiles work with our key).
+ *   • Traffic tiles — mode=trafficoverlay: green, amber and red roads on a clear
+ *     ground, to zoom 15 (verified 26 Dec 2026). It is what Longdo's own map
+ *     library draws. mode=traffic, used here before, is a plain street map with
+ *     no congestion on it at all, and it hid the satellite photo. The tile
+ *     server sends no CORS header, so the Worker fetches it.
  *   • Events feed  — event.longdo.com/feed/json (verified live: CORS `*`,
  *     Thai + English titles, lat/lng, type; contributors are itic.*).
  */
@@ -28,13 +30,13 @@ export function longdoKeyAvailable(): boolean {
 
 // ── Traffic tiles ────────────────────────────────────────────────────────────
 
-/** Raster tile template for Longdo's live traffic map (basemap + congestion
- *  colouring — the exact rendering iTIC Live shows). The 5-minute time bucket
+/** Raster tile template for Longdo's live congestion colours, roads only. The 5-minute time bucket
  *  busts MapLibre's per-URL tile cache so every page load pulls fresh state. */
 export function longdoTrafficTiles(): string {
-  if (!LONGDO_KEY) return ''
+  const proxy = import.meta.env.VITE_PROXY_URL as string | undefined
+  if (!LONGDO_KEY || !proxy) return ''
   const bucket = Math.floor(Date.now() / INDEX_TTL)
-  return `https://ms.longdo.com/mmmap/tile.php?zoom={z}&x={x}&y={y}&mode=traffic&key=${LONGDO_KEY}&proj=epsg3857&HD=1&ts=${bucket}`
+  return `${proxy}/longdo/tile.php?zoom={z}&x={x}&y={y}&mode=trafficoverlay&key=${LONGDO_KEY}&proj=epsg3857&ts=${bucket}`
 }
 
 // ── Citywide congestion index ────────────────────────────────────────────────

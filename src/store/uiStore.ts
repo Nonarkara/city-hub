@@ -1,3 +1,4 @@
+import type { WeatherChoice } from '../lib/weather-fx'
 import { create } from 'zustand'
 import type { BasemapId } from '../config/cities'
 import { defaultBasemap } from '../components/MapView'
@@ -26,10 +27,16 @@ interface UIStore {
   forecastOpen: boolean
   intelOpen: boolean
   activeWadaPlateId: number
-  compareLens: 'figure' | 'green' | 'move' | 'image' | null
+  compareLens: 'figure' | 'green' | 'shade' | 'move' | 'image' | null
   compareElement: 'paths' | 'edges' | 'districts' | 'nodes' | 'landmarks'
   compare3d: boolean
   compareMinutes: number
+  /** Weather drawn over the 3D view. */
+  compareWeather: WeatherChoice
+  setCompareWeather: (w: WeatherChoice) => void
+  setCompareHour: (h: number) => void
+  /** Hour on each city's own clock, 7 to 18. */
+  compareHour: number
   comparePaneCities: string[]
 
   setGovernorMode: (v: boolean) => void
@@ -54,7 +61,7 @@ interface UIStore {
   setForecastOpen: (v: boolean) => void
   setIntelOpen: (v: boolean) => void
   setActiveWadaPlateId: (id: number) => void
-  setCompareLens: (lens: 'figure' | 'green' | 'move' | 'image' | null) => void
+  setCompareLens: (lens: 'figure' | 'green' | 'shade' | 'move' | 'image' | null) => void
   setCompareElement: (el: 'paths' | 'edges' | 'districts' | 'nodes' | 'landmarks') => void
   setCompare3d: (v: boolean) => void
   setCompareMinutes: (m: number) => void
@@ -89,6 +96,8 @@ export const useUIStore = create<UIStore>()((set) => ({
   compareElement: 'paths',
   compare3d: false,
   compareMinutes: 10,
+  compareHour: 15,
+  compareWeather: 'off',
   comparePaneCities: [],
 
   setGovernorMode: (v) => set({ governorMode: v }),
@@ -120,6 +129,8 @@ export const useUIStore = create<UIStore>()((set) => ({
   setCompareLens: (lens) => set({ compareLens: lens }),
   setCompareElement: (el) => set({ compareElement: el }),
   setCompare3d: (v) => set({ compare3d: v }),
+  setCompareWeather: (w) => set({ compareWeather: w }),
+  setCompareHour: (h) => set({ compareHour: Math.max(7, Math.min(18, Math.round(h))) }),
   setCompareMinutes: (m) => set({ compareMinutes: Math.max(1, Math.min(12, Math.round(m))) }),
   setComparePaneCities: (ids) => set({ comparePaneCities: ids }),
 }))

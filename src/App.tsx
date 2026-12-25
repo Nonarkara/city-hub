@@ -510,6 +510,7 @@ export default function App() {
                     {([
                       ['figure', 'Figure-ground (2 × 2 km)'],
                       ['green', 'Green cover (ESA 10 m)'],
+                      ['shade', 'Sun and shade (by hour)'],
                       ['move', 'Movement (walk reach)'],
                       ['image', 'City image (Lynch)'],
                     ] as const).map(([lens, label]) => (

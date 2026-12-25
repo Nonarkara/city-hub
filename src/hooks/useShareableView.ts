@@ -49,6 +49,8 @@ export function useShareableView() {
       if (parsed.view) us.setCompareLens(parsed.view)
       if (parsed.el !== 'paths') us.setCompareElement(parsed.el)
       if (parsed.min !== 10) us.setCompareMinutes(parsed.min)
+      if (parsed.hour !== 15) us.setCompareHour(parsed.hour)
+      if (parsed.weather !== 'off') us.setCompareWeather(parsed.weather)
       if (parsed.is3d) us.setCompare3d(true)
       if (parsed.cities.length >= 2) us.setComparePaneCities(parsed.cities)
     }
@@ -65,6 +67,8 @@ export function useShareableView() {
   const compareLens       = useUIStore((s) => s.compareLens)
   const compareElement    = useUIStore((s) => s.compareElement)
   const compareMinutes    = useUIStore((s) => s.compareMinutes)
+  const compareHour       = useUIStore((s) => s.compareHour)
+  const compareWeather    = useUIStore((s) => s.compareWeather)
   const compare3d         = useUIStore((s) => s.compare3d)
   const comparePaneCities = useUIStore((s) => s.comparePaneCities)
 
@@ -79,13 +83,15 @@ export function useShareableView() {
       compareLens,
       compareElement,
       compareMinutes,
+      compareHour,
+      compareWeather,
       compare3d,
       comparePaneCities,
     })
     window.history.replaceState(null, '', `${window.location.pathname}?${query}`)
   }, [
     activeCity.id, basemap, activeDate, activeOverlays, globeView,
-    splitOpen, compareLens, compareElement, compareMinutes, compare3d,
+    splitOpen, compareLens, compareElement, compareMinutes, compareHour, compareWeather, compare3d,
     comparePaneCities, customCities,
   ])
 }

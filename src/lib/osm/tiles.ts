@@ -13,9 +13,9 @@
  *     carto.com/basemaps/apikey
  *
  * That stamp is not subtle and it lands on the primary surface of the whole
- * product. There is no keyless label provider left that respects OSMF's usage
- * policy, so the honest behaviour is to draw no labels at all rather than draw
- * a watermarked map. Set VITE_CARTO_API_KEY (free) to get labels back.
+ * product. So these raster labels stay off without VITE_CARTO_API_KEY. The names
+ * on the map come from OpenFreeMap instead, which asks for no key and allows
+ * this use: see lib/place-names.ts.
  *
  * Esri imagery itself is unaffected and serves clean tiles without a key —
  * the stamp came from the label layer, not from the imagery.

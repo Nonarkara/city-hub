@@ -20,6 +20,8 @@ import { firmsThailand24h, gibsAerosolTileTemplate } from '../../data/nasa'
 import { gibsTrueColorTiles, gibsNightLightsTiles, gibsLstTiles, gibsNdviTiles, esriWorldImageryTiles, sentinel2CloudlessTiles } from '../../data/nasa-gibs'
 import { bangkokWAQIStations } from '../../data/waqi'
 import { longdoBasemapTiles, longdoKeyAvailable } from '../../data/longdo'
+import { SCENE_FLOOR } from '../../lib/city-3d'
+import { PLACE_NAMES } from '../../lib/place-names'
 import { longdoTrafficTiles, fetchLongdoEvents, eventsToGeoJSON } from '../../data/longdo-traffic'
 import { fetchEETiles } from '../../data/alphaearth'
 import { loadBangkokRail, loadBangkokKhet } from '../../data/bma'
@@ -390,7 +392,7 @@ function addRasterLayer(
   })
   // Insert below the first data layer (districts/rail/etc.) so ground sits
   // beneath annotations. If none of those exist yet, append normally.
-  const groundAnchor = ['ly-districts-fill', 'ly-rail-line', 'ly-pm25', 'ly-aqi'].find(
+  const groundAnchor = [SCENE_FLOOR, 'ly-districts-fill', 'ly-rail-line', 'ly-pm25', 'ly-aqi', PLACE_NAMES[0]].find(
     (id) => map.getLayer(id),
   )
   map.addLayer(
@@ -897,6 +899,7 @@ async function addDistricts(map: MapLibre) {
   })
   map.addLayer({
     id: 'ly-districts-label',
+    maxzoom: 12.5, // closer in, the map's own place names say it
     type: 'symbol',
     source: 'src-districts',
     minzoom: 11,
@@ -969,9 +972,7 @@ async function addRail(map: MapLibre) {
 
 
 /** iTIC-grade live traffic — Longdo's measured traffic tiles, the exact layer
- *  live.iticfoundation.org renders (verified: plain XYZ tiles work; the old
- *  "SDK-only" assumption was wrong). Opaque map+traffic imagery, so it inserts
- *  below data annotations like the other ground rasters. */
+ *  live.iticfoundation.org renders: coloured roads on a clear ground. */
 async function addIticTraffic(map: MapLibre) {
   // async: the reconcile loop calls loadLayer(...).then(...) — every loader
   // must return a Promise or the chain throws and wedges the layer in loading.
@@ -981,7 +982,7 @@ async function addIticTraffic(map: MapLibre) {
     sourceId: 'src-itic-traffic',
     layerId:  'ly-itic-traffic',
     tiles,
-    maxzoom: 19,
+    maxzoom: 15,
     opacity: 0.95,
   })
 }

@@ -16,6 +16,7 @@ import {
 } from '../data/nasa-gibs'
 import { gibsAerosolTileTemplate } from '../data/nasa'
 import { OSM_LABEL_TILES, OSM_TILE_ATTRIBUTION } from '../lib/osm/tiles'
+import { PLACE_LAYERS, PLACE_SOURCE } from '../lib/place-names'
 import { keepCity3D, wireBuildingPopup } from '../lib/city-3d'
 
 // Mapbox token — optional. Unlocks Mapbox vector + Satellite Streets basemaps.
@@ -125,9 +126,7 @@ function mapboxSatStreetsStyle(): StyleSpecification {
  *  (upscales the last tile) instead of requesting nonexistent tiles. Critical
  *  for coarse spectral products (aerosol z6, surface-temp z7) viewed at city
  *  zoom (z11) — without it the layer goes blank when you zoom in. */
-// Keyless place-name + road labels (OSM via CARTO), light text with a dark
-// halo so it reads on both dark spectral lenses and bright satellite imagery.
-// Baked into every raster lens. The OSMF public tile server is not used.
+// Place names come from lib/place-names.ts, on every raster lens. The OSMF public tile server is not used.
 
 function rasterStyle(
   tileTemplate: string,
@@ -160,6 +159,7 @@ function rasterStyle(
           attribution: OSM_TILE_ATTRIBUTION,
         },
       } : {}),
+      places: PLACE_SOURCE,
     },
     layers: [
       { id: 'background', type: 'background', paint: { 'background-color': '#04060b' } },
@@ -167,6 +167,7 @@ function rasterStyle(
       ...(OSM_LABEL_TILES.length
         ? [{ id: 'labels', type: 'raster', source: 'labels', paint: { 'raster-opacity': 0.92 } } as never]
         : []),
+      ...PLACE_LAYERS,
     ],
   }
 }

@@ -15,6 +15,8 @@ test('default pair URLs stay compact and backward compatible', () => {
     compareLens: null,
     compareElement: 'paths',
     compareMinutes: 10,
+    compareHour: 15,
+    compareWeather: 'off',
     compare3d: false,
     comparePaneCities: ['kranj', 'bangkok'],
   })
@@ -40,6 +42,8 @@ test('compare Movement, 3D, and custom cities round-trip cleanly', () => {
     compareLens: 'move',
     compareElement: 'paths',
     compareMinutes: 6,
+    compareHour: 15,
+    compareWeather: 'off',
     compare3d: true,
     comparePaneCities: ['bangkok', 'singapore', 'tallinn'],
   })
@@ -62,6 +66,8 @@ test('city image element and cockpit mode round-trip cleanly', () => {
     compareLens: 'image',
     compareElement: 'edges',
     compareMinutes: 10,
+    compareHour: 15,
+    compareWeather: 'off',
     compare3d: false,
     comparePaneCities: ['bangkok', 'kranj'],
   })
@@ -79,6 +85,8 @@ test('city image element and cockpit mode round-trip cleanly', () => {
     compareLens: 'move',
     compareElement: 'edges',
     compareMinutes: 6,
+    compareHour: 15,
+    compareWeather: 'off',
     compare3d: true,
     comparePaneCities: ['bangkok', 'singapore'],
   })
@@ -98,4 +106,17 @@ test('unknown cities, out-of-range minutes, and invalid lens values are clamped/
   expect(parsed.el).toBe('paths')
   expect(parsed.min).toBe(12)
   expect(parsed.cities).toEqual(['bangkok', 'singapore'])
+})
+
+test('the hour of the sun and the weather over 3D travel in the link', () => {
+  const state = {
+    cityId: 'bangkok', basemap: 'esri-imagery', date: '', overlays: [], globeView: false, splitOpen: true,
+    compareLens: 'shade' as const, compareElement: 'paths' as const, compareMinutes: 10, compareHour: 8,
+    compareWeather: 'snow' as const, compare3d: true, comparePaneCities: ['bangkok', 'kranj'],
+  }
+  const back = parseShareView(`?${serializeShareView(state)}`, VALID_BASEMAPS, VALID_CITIES)
+  expect([back.view, back.hour, back.weather]).toEqual(['shade', 8, 'snow'])
+  expect(serializeShareView({ ...state, compare3d: false })).not.toContain('wx=')
+  const bad = parseShareView('?view=shade&hour=99&wx=locusts', VALID_BASEMAPS, VALID_CITIES)
+  expect([bad.hour, bad.weather]).toEqual([18, 'off'])
 })

@@ -6,14 +6,16 @@
  * - Default 2-pane `[activeCity, kranj || bangkok]` omits `cities=`
  * - Default Lynch element (`paths`) omits `el=`
  * - Default Movement window (`10`) omits `min=`
+ * - Default Shade hour (`15`) omits `hour=`
  */
 import type { BasemapId } from '../config/cities'
+import { WEATHERS, type WeatherChoice } from './weather-fx'
 
-export type ShareCompareLens = 'figure' | 'green' | 'move' | 'image'
+export type ShareCompareLens = 'figure' | 'green' | 'shade' | 'move' | 'image'
 export type ShareCityElement = 'paths' | 'edges' | 'districts' | 'nodes' | 'landmarks'
 
 export const KNOWN_OVERLAYS = new Set(['quakes', 'radar', 'night', 'heat', 'green', 'haze'])
-export const VALID_COMPARE_LENSES = new Set<ShareCompareLens>(['figure', 'green', 'move', 'image'])
+export const VALID_COMPARE_LENSES = new Set<ShareCompareLens>(['figure', 'green', 'shade', 'move', 'image'])
 export const VALID_ELEMENTS = new Set<ShareCityElement>(['paths', 'edges', 'districts', 'nodes', 'landmarks'])
 
 export interface ParsedShareView {
@@ -26,6 +28,8 @@ export interface ParsedShareView {
   view: ShareCompareLens | null
   el: ShareCityElement
   min: number
+  hour: number
+  weather: WeatherChoice
   is3d: boolean
   cities: string[]
 }
@@ -40,6 +44,8 @@ export interface SerializedShareView {
   compareLens: ShareCompareLens | null
   compareElement: ShareCityElement
   compareMinutes: number
+  compareHour: number
+  compareWeather: WeatherChoice
   compare3d: boolean
   comparePaneCities: string[]
 }
@@ -84,6 +90,9 @@ export function parseShareView(
     if (Number.isFinite(parsed)) min = Math.max(1, Math.min(12, parsed))
   }
 
+  const rawHour = p.get('hour')
+  const hour = rawHour && /^\d{1,2}$/.test(rawHour) ? Math.max(7, Math.min(18, Number(rawHour))) : 15
+
   const citySet = validCityIds ? new Set(validCityIds) : null
   const cities = rawCities
     ? rawCities
@@ -103,6 +112,8 @@ export function parseShareView(
     view,
     el,
     min,
+    hour,
+    weather: ['live', ...WEATHERS].includes(p.get('wx') ?? '') ? (p.get('wx') as WeatherChoice) : 'off',
     is3d: p.get('3d') === '1',
     cities,
   }
@@ -125,11 +136,13 @@ export function serializeShareView(state: SerializedShareView): string {
       if (state.compareLens === 'image' && state.compareElement !== 'paths') {
         p.set('el', state.compareElement)
       }
+      if (state.compareLens === 'shade' && state.compareHour !== 15) p.set('hour', String(state.compareHour))
       if (state.compareLens === 'move' && state.compareMinutes !== 10) {
         p.set('min', String(Math.max(1, Math.min(12, Math.round(state.compareMinutes)))))
       }
     }
     if (state.compare3d) p.set('3d', '1')
+    if (state.compare3d && state.compareWeather !== 'off') p.set('wx', state.compareWeather)
 
     const paneCities = state.comparePaneCities
     const isDefaultPair =

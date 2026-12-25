@@ -87,7 +87,7 @@ test('unlinked, a pane moves alone; relinking brings the other back', async ({ p
 test('3D says how much it knows, and a click names the source', async ({ page }, testInfo) => {
   await open(page)
   await page.getByRole('button', { name: '3D', exact: true }).click()
-  const note = page.locator('.split-pane-heights').first()
+  const note = page.locator('.split-pane-heights').first().locator('span')
   await expect(note).toHaveText(/^Building heights: [\d,]+ recorded, .*[\d,]+ unknown and drawn flat\. OpenStreetMap, \d+ \w+ \d{4}\.$/)
   await page.waitForTimeout(2500)
   await page.screenshot({ path: testInfo.outputPath('3d.png') })

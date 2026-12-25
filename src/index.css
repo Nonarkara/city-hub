@@ -1819,7 +1819,6 @@
   stroke-width: 0.7;
 }
 .split-correlation-plot circle {
-  fill: var(--amber);
   stroke: #04060b;
   stroke-width: 0.8;
 }

@@ -53,7 +53,7 @@ interface CommandPaletteProps {
   onSetChat:       (v: boolean) => void
   compare3d?:      boolean
   onToggleCompare3d?: () => void
-  onOpenCompareLens?: (lens: 'figure' | 'green' | 'move' | 'image') => void
+  onOpenCompareLens?: (lens: 'figure' | 'green' | 'shade' | 'move' | 'image') => void
 }
 
 function fmtDistrictName(en: string): string {
@@ -150,6 +150,7 @@ export function CommandPalette({
       ...(onOpenCompareLens ? [
         { kind: 'action' as const, id: 'cmp-figure', label: 'COMPARE · FIGURE-GROUND (2 × 2 KM)', sub: 'LENS · SPLIT', exec: () => onOpenCompareLens('figure') },
         { kind: 'action' as const, id: 'cmp-green',  label: 'COMPARE · GREEN COVER (ESA 10 M)',   sub: 'LENS · SPLIT', exec: () => onOpenCompareLens('green') },
+        { kind: 'action' as const, id: 'cmp-shade',  label: 'COMPARE · SUN AND SHADE (BY HOUR)',  sub: 'LENS · SPLIT', exec: () => onOpenCompareLens('shade') },
         { kind: 'action' as const, id: 'cmp-move',   label: 'COMPARE · MOVEMENT (WALK REACH)',    sub: 'LENS · SPLIT', exec: () => onOpenCompareLens('move') },
         { kind: 'action' as const, id: 'cmp-image',  label: 'COMPARE · CITY IMAGE (LYNCH)',       sub: 'LENS · SPLIT', exec: () => onOpenCompareLens('image') },
       ] : []),
