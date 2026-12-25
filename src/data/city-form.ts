@@ -259,11 +259,18 @@ const overtureLine = queue(6)
 /** The same, from one theme of the newest Overture release. */
 export async function readOverture<T>(theme: string, center: [number, number], each: (layers: TileLayers, x: number, y: number) => T, side?: number): Promise<{ tiles: T[]; release: string }> {
   const key = `form/overture/${theme}`
-  const { archive, release } = await cachedFetch(key, () => openOverture(theme), DAY)
-  const tiles = await readSquare(center, async (x, y) => (await overtureLine(() => archive.getZxy(TILE_ZOOM, x, y, timeoutSignal(45_000))).catch((err: unknown) => {
-    invalidateCache(key) // the archive remembers a failed read; the next try needs a new one
-    throw err
-  }))?.data, each, side)
+  const open = () => cachedFetch(key, () => openOverture(theme), DAY)
+  const { release } = await open()
+  // One stalled tile would lose the whole city, so it gets a second try.
+  const read = async (x: number, y: number, again = true): Promise<ArrayBuffer | undefined> => {
+    const { archive } = await open()
+    try { return (await overtureLine(() => archive.getZxy(TILE_ZOOM, x, y, timeoutSignal(45_000))))?.data } catch (err) {
+      invalidateCache(key) // the archive remembers a failed read; the next try needs a new one
+      if (again) return read(x, y, false)
+      throw err
+    }
+  }
+  const tiles = await readSquare(center, read, each, side)
   return { tiles, release }
 }
 

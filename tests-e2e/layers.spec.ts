@@ -65,3 +65,12 @@ test('a layer on top never hides what is simulated or missing underneath', async
   await page.getByRole('button', { name: 'Space syntax', exact: true }).click()
   await expect(page.locator('.split-pane-heights').first()).toContainText('No building outlines came back.', { timeout: 20_000 })
 })
+
+test('one lost download does not lose the city', async ({ page }) => {
+  test.setTimeout(120_000)
+  let lost = 0
+  await page.route(/buildings\.pmtiles/, (r) => (Number(/bytes=(\d+)/.exec(r.request().headers().range ?? '')?.[1] ?? 0) > 1e6 && lost++ < 1 ? r.abort() : r.continue()))
+  await page.goto('/?city=kranj&view=figure&cities=kranj,tallinn', { waitUntil: 'domcontentloaded' })
+  for (const i of [0, 1]) await expect(page.locator('.split-pane').nth(i).locator('.split-pane-stat-value').first()).toHaveText(/\d%/, { timeout: 40_000 })
+  expect(lost).toBeGreaterThan(0)
+})
