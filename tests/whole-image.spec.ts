@@ -1,3 +1,4 @@
+import { queue } from '../src/data/city-form'
 import { expect, test } from '@playwright/test'
 import { assemble, runsInside, type TilePart } from '../src/data/whole-image'
 import { doubledNames } from '../src/lib/place-names'
@@ -39,4 +40,21 @@ test('one place mapped at two levels is lettered once; the same name far away ke
     { name: 'Dusit', level: 'quarter', at: at(100.5) },
   ])).toEqual(['neighbourhood|Newton'])
   expect(doubledNames([{ name: 'Newton', level: 'quarter', at: at(104.2) }, { name: 'Newton', level: 'suburb', at: at(103.8) }])).toEqual([])
+})
+
+test('downloads take turns: never more than the lanes, in order, and a failure frees its lane', async () => {
+  const line = queue(2), order: number[] = []
+  let now = 0, most = 0
+  const job = (i: number) => line(async () => {
+    order.push(i); most = Math.max(most, ++now)
+    await new Promise((r) => setTimeout(r, 5))
+    now--
+    if (i === 1) throw new Error('no answer')
+    return i
+  })
+  const got = await Promise.allSettled([0, 1, 2, 3, 4].map(job))
+  expect(most).toBe(2)
+  expect(order).toEqual([0, 1, 2, 3, 4])
+  expect(got.map((g) => g.status)).toEqual(['fulfilled', 'rejected', 'fulfilled', 'fulfilled', 'fulfilled'])
+  expect(await line(async () => 'free')).toBe('free')
 })

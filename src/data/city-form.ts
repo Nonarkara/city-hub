@@ -238,11 +238,29 @@ export async function readSquare<T>(center: [number, number], read: (x: number, 
   }))
 }
 
+/** At most `lanes` at a time, first come first served. A browser opens six lines to
+ *  one server; without the queue a tile that was still waiting for a line, eight
+ *  cities deep, had already used up its own time limit. */
+export function queue(lanes: number) {
+  const waiting: Array<() => void> = []
+  let busy = 0
+  return async <T>(work: () => Promise<T>): Promise<T> => {
+    if (busy < lanes) busy++
+    else await new Promise<void>((go) => { waiting.push(go) })
+    try { return await work() } finally {
+      const next = waiting.shift()
+      if (next) next() // the lane is handed on, still busy
+      else busy--
+    }
+  }
+}
+const overtureLine = queue(6)
+
 /** The same, from one theme of the newest Overture release. */
 export async function readOverture<T>(theme: string, center: [number, number], each: (layers: TileLayers, x: number, y: number) => T, side?: number): Promise<{ tiles: T[]; release: string }> {
   const key = `form/overture/${theme}`
   const { archive, release } = await cachedFetch(key, () => openOverture(theme), DAY)
-  const tiles = await readSquare(center, async (x, y) => (await archive.getZxy(TILE_ZOOM, x, y, timeoutSignal(45_000)).catch((err: unknown) => {
+  const tiles = await readSquare(center, async (x, y) => (await overtureLine(() => archive.getZxy(TILE_ZOOM, x, y, timeoutSignal(45_000))).catch((err: unknown) => {
     invalidateCache(key) // the archive remembers a failed read; the next try needs a new one
     throw err
   }))?.data, each, side)
