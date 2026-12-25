@@ -360,6 +360,17 @@ export const MapView = memo(function MapView({ city, basemap, activeDate, globeV
 
     mapRef.current = map
     onMapReady?.(map)
+    // Compact credits open on load and close only on the first drag, so a
+    // 64–104 px box sat on the map. Close them the first time MapLibre turns
+    // them compact (it does so when the first credits arrive); the ⓘ still
+    // opens them.
+    const foldCredits = () => {
+      const el = map.getContainer().querySelector('.maplibregl-ctrl-attrib')
+      if (!el?.classList.contains('maplibregl-compact')) return
+      el.classList.remove('maplibregl-compact-show')
+      map.off('data', foldCredits)
+    }
+    map.on('data', foldCredits)
 
     return () => {
       map.remove()

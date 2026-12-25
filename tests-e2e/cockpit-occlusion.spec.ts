@@ -64,5 +64,42 @@ for (const [width, height] of [[390, 844], [1024, 768], [1280, 800], [1440, 900]
       return out
     })
     expect(geometry).toEqual([])
+
+    // The map has at least 60% of the first screen (audit 25 Dec 2026: 47% on
+    // a phone, 19% at 1024 px, 40% at 1440, with the briefing open on load).
+    // A point counts as covered when an element at least 60% opaque is on it.
+    const share = await page.evaluate(() => {
+      let map = 0, n = 0
+      for (let y = 2; y < innerHeight; y += 8) for (let x = 2; x < innerWidth; x += 8) {
+        n++
+        let covered = false
+        for (const e of document.elementsFromPoint(x, y)) {
+          if (e.tagName === 'CANVAS') break
+          for (let k: Element | null = e; k && !k.classList.contains('map-container'); k = k.parentElement) {
+            const m = getComputedStyle(k).backgroundColor.match(/[\d.]+/g)
+            if (m && (m[3] === undefined ? 1 : +m[3]) >= 0.6) { covered = true; break }
+          }
+          if (covered) break
+        }
+        if (!covered) map++
+      }
+      return map / n
+    })
+    expect(share).toBeGreaterThanOrEqual(0.6)
   })
 }
+
+test('the city brief opens from its tab on desktop and closes again', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/?city=bangkok&lens=esri-imagery', { waitUntil: 'domcontentloaded' })
+  await expect(page.locator('.maplibregl-ctrl-scale').first()).toBeAttached()
+  const exit = page.getByRole('button', { name: /EXIT/ })
+  if (await exit.count()) await exit.click()
+  const panel = page.locator('aside.alert-panel')
+  await expect(panel).toBeHidden()
+  await page.getByRole('button', { name: 'Open city brief' }).click()
+  await expect(panel).toBeVisible()
+  await expect(panel.getByRole('button', { name: /copy the brief/i })).toBeVisible()
+  await page.getByRole('button', { name: 'Close brief' }).click()
+  await expect(panel).toBeHidden()
+})

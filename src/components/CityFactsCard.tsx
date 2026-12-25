@@ -19,8 +19,10 @@ interface Props {
   activeCity: CityConfig
 }
 
+// Docked on every screen: open, the card covered 7–10% of the map on load at
+// 1024–1440 px (audit 25 Dec 2026). One tap opens it.
 function shouldStartMinimized(): boolean {
-  return window.matchMedia('(max-width: 767px)').matches
+  return true
 }
 
 export function CityFactsCard({ activeCity }: Props) {
