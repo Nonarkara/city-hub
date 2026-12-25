@@ -88,7 +88,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 8px 10px;
+  padding: 4px 10px;  /* the 24px buttons set the height */
   cursor: pointer;
   border-bottom: 1px solid var(--line);
   user-select: none;
@@ -105,8 +105,10 @@
 .sit-brief-title { font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.20em; color: var(--amber); flex: 1; }
 .sit-brief-age   { font-family: var(--font-mono); font-size: 9px; color: var(--dim); opacity: 0.6; flex-shrink: 0; }
 .sit-brief-refresh, .sit-brief-dismiss, .sit-brief-toggle {
-  background: none; border: none; color: var(--dim); font-size: 11px;
-  cursor: pointer; padding: 0 2px; line-height: 1; flex-shrink: 0;
+  background: none; border: none; color: var(--fg-dim); font-size: 11px;
+  cursor: pointer; padding: 0; line-height: 1; flex-shrink: 0;
+  /* 11px glyphs, 24px hit area (WCAG 2.2 floor); they were 11 × 11. */
+  min-width: 24px; min-height: 24px; display: inline-flex; align-items: center; justify-content: center;
 }
 .sit-brief-refresh:hover, .sit-brief-dismiss:hover { color: var(--fg); }
 .sit-brief-refresh:disabled { opacity: 0.3; cursor: default; }
@@ -126,7 +128,8 @@
     position: fixed;
     left: 8px;
     right: 8px;
-    bottom: calc(56px + 44px + var(--sab) + 8px);
+    /* Above the intel bar (28px + 6px), which sits at this same bottom. */
+    bottom: calc(56px + 44px + var(--sab) + 8px + 34px);
     width: auto;
     max-height: 188px;
   }
@@ -1061,7 +1064,7 @@
   min-width: var(--tap-min);
   padding: 0 12px;
   margin-left: 4px;
-  background: rgba(245, 158, 11, 0.14);
+  background: rgba(245, 158, 11, 0.08);  /* 0.14 put the amber label at 4.4:1 */
   border: 1px solid var(--amber);
   color: var(--amber);
   font-family: var(--font-body);
@@ -1163,8 +1166,7 @@
   font-family: var(--font-mono);
   font-size: 8px;
   letter-spacing: 0.22em;
-  color: var(--dim);
-  opacity: 0.55;
+  color: var(--fg-dim);  /* was --dim at 0.55 opacity: 4.4:1 at 8px */
   padding: 6px 12px 0;
   display: flex;
   align-items: center;
@@ -2347,7 +2349,7 @@
   position: absolute;
   top: 72px;
   left: 0;
-  bottom: 0;
+  bottom: 54px;  /* ends where the collapsed situation brief (54px) begins */
   width: 220px;
   z-index: var(--z-overlay);
   background: rgba(0, 0, 0, 0.88);
@@ -3391,7 +3393,6 @@
 .vital-unit {
   font-size: 9px;
   font-weight: 400;
-  opacity: 0.75;
 }
 
 .vital-trend {
@@ -5201,7 +5202,7 @@
 /* ── Freshness Panel ─────────────────────────────────────────────────────── */
 .freshness-panel {
   position: fixed;
-  left: 8px;
+  left: 228px;  /* past the 220px rail; ≤767px has no rail and resets to 8px */
   bottom: 46px;  /* clears the bottom corner bracket */
   z-index: 8;
   background: rgba(4, 6, 11, 0.92);
@@ -5359,9 +5360,11 @@
 .time-scrubber {
   position: fixed;
   top: 110px;
-  left: 50%;
+  /* Centred between the 220px rail and the 320px panel; it used to centre on
+     the window and slide under the rail ("TIMELINE" read "MELINE"). */
+  left: calc(220px + (100% - 540px) / 2);
   transform: translateX(-50%);
-  width: min(640px, calc(100% - 240px));
+  width: min(640px, calc(100% - 564px));
   z-index: 6;
   background: rgba(4, 6, 11, 0.9);
   border: 1px solid var(--line);
@@ -5463,8 +5466,9 @@
 
 @media (max-width: 720px) {
   .time-scrubber {
+    left: 50%;
     width: calc(100% - 16px);
-    top: 72px;
+    top: 100px;  /* under the 24px top-districts ticker */
     padding: 4px 8px;
   }
   .ts-row {
@@ -5694,7 +5698,9 @@
 
   /* — Freshness panel: lifted above bottom-strip + peek so they don't collide — */
   .freshness-panel {
-    bottom: calc(56px + 44px + 44px + var(--sab) + 8px);
+    left: 8px;
+    /* Above the stack: strip 56 · peek 44 · intel bar 28 · situation brief 49. */
+    bottom: calc(56px + 44px + var(--sab) + 8px + 34px + 55px);
     max-width: calc(100% - 16px);
   }
   .freshness-list { max-height: 200px; }
@@ -6702,11 +6708,11 @@
 /* ── City Facts Card — "introduce me to this city" ──────────────────────── */
 .city-facts-card {
   position: fixed;
-  top: 76px;  /* clears topbar + ribbon */
+  top: 168px;  /* clears topbar, ribbon and the timeline (110 + 51 + 7) */
   left: 228px;  /* snap: just past the 220px left rail into the map zone */
   z-index: var(--z-overlay);
   width: 204px;
-  max-height: calc(100vh - 156px);
+  max-height: calc(100vh - 248px);
   overflow-y: auto;
   background: rgba(4, 6, 11, 0.94);
   border: 1px solid var(--line);
@@ -6901,7 +6907,7 @@
 /* Mobile: position under topbar, full width minus margins */
 @media (max-width: 767px) {
   .city-facts-card {
-    top: 68px;
+    top: 160px;  /* under the ticker and the phone timeline (100 + 54 + 6) */
     left: 8px;
     right: auto;
     width: min(260px, calc(100vw - 16px));
@@ -8942,9 +8948,11 @@
 
 @media (max-width: 767px) {
   .counterpart-strip {
+    /* Under the READ ribbon, as on desktop. At bottom: 56px it sat on the alert
+       peek, so "TOP DISTRICTS" was printed over "CITY BRIEF". */
     left: 0;
-    top: auto;
-    bottom: 56px;
+    right: 0;
+    top: 72px;
     height: 24px;
     font-size: 10px;
     gap: 10px;
@@ -8953,17 +8961,15 @@
 
 /* ── Insight Cards Grid ─────────────────────────────────────────────────── */
 .insight-cards-grid {
-  position: fixed;
-  right: 12px;
-  bottom: 72px;
-  width: 300px;
-  max-height: 420px;
-  overflow-y: auto;
+  /* In the panel's flow, between the sections it is rendered among. It was
+     position:fixed (June 2026), so it floated over the panel's own content:
+     COPY THE BRIEF, the demographics and the footer sat under it (audit
+     24 Dec 2026). */
+  margin: 0 var(--space-sm) var(--space-sm);
   background: rgba(4, 6, 11, 0.92);
   border: 1px solid var(--line);
   border-radius: 0;
   backdrop-filter: blur(10px);
-  z-index: var(--z-overlay);
   padding: 10px;
   font-family: var(--font-mono);
 }
@@ -9096,15 +9102,6 @@
   background: rgba(229, 57, 53, 0.1);
 }
 
-@media (max-width: 767px) {
-  .insight-cards-grid {
-    left: 8px;
-    right: 8px;
-    bottom: 84px;
-    width: auto;
-    max-height: 300px;
-  }
-}
 
 /* ── Expandable Insight Card ────────────────────────────────────────────── */
 .expandable-card {
@@ -11099,4 +11096,17 @@
   font-size: 11px;
   line-height: 1.5;
   color: var(--dim);
+}
+
+/* Map attribution: its toggle sat under the right panel, the 50-districts tile
+   and, on a phone, the alert peek (audit 24 Dec 2026). Every bottom corner of
+   the cockpit map is taken, so on desktop the credits sit at the top right of
+   the map, under the timeline. The cockpit's bottom-right group holds nothing
+   else. */
+.map-container .maplibregl-ctrl-bottom-right { top: 168px; bottom: auto; right: 320px; }
+.map-container .maplibregl-ctrl-attrib { max-width: min(300px, calc(100vw - 760px)); }  /* clear of the city card */
+@media (max-width: 767px) {
+  /* Level with FEEDS (8–168px), on the map's right edge. */
+  .map-container .maplibregl-ctrl-bottom-right { top: auto; right: 0; bottom: calc(197px + var(--sab)); }
+  .map-container .maplibregl-ctrl-attrib { max-width: calc(100vw - 222px); }
 }
