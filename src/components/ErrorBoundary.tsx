@@ -39,10 +39,10 @@ export class ErrorBoundary extends Component<Props, State> {
               alignItems: 'center',
               justifyContent: 'center',
               padding: 24,
-              fontFamily: 'system-ui, sans-serif',
+              fontFamily: "var(--font-body, 'Source Sans 3', sans-serif)",
             }}
           >
-            <div style={{ fontSize: 14, letterSpacing: '0.1em', color: '#f59e0b', marginBottom: 12 }}>
+            <div style={{ fontSize: 14, letterSpacing: '0.1em', color: 'var(--amber, #f99d1b)', marginBottom: 12 }}>
               SYSTEM ERROR
             </div>
             <div style={{ fontSize: 12, color: '#888', maxWidth: 400, textAlign: 'center', lineHeight: 1.5 }}>
@@ -55,7 +55,7 @@ export class ErrorBoundary extends Component<Props, State> {
               style={{
                 marginTop: 20,
                 padding: '10px 20px',
-                background: '#f59e0b',
+                background: 'var(--amber, #f99d1b)',
                 color: '#0a0a0a',
                 border: 'none',
                 fontSize: 11,

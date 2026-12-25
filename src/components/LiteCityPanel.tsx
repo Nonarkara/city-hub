@@ -215,8 +215,8 @@ export const LiteCityPanel = memo(function LiteCityPanel({ activeCity }: Props) 
                 <span className="news-tone-val">{newsTone > 0 ? '+' : ''}{newsTone.toFixed(1)}</span>
               </div>
               <div className="news-list">
-                {news.articles.slice(0, 4).map((a, i) => (
-                  <a key={i} href={a.url} target="_blank" rel="noopener noreferrer" className="news-item" title={a.domain}>
+                {news.articles.slice(0, 4).map((a) => (
+                  <a key={a.url || a.title} href={a.url} target="_blank" rel="noopener noreferrer" className="news-item" title={a.domain}>
                     <span className="news-item-title">{a.title}</span>
                     <span
                       className="news-item-tone"

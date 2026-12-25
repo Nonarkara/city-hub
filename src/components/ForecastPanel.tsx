@@ -118,8 +118,8 @@ export function ForecastPanel({ activeCity }: { activeCity: CityConfig }) {
                   <text x={W - PR} y={b.y - 2} textAnchor="end" className="forecast-band-label">{b.v}</text>
                 </g>
               ))}
-              {chart.ticks.map((t, i) => (
-                <text key={i} x={t.x} y={H - 6} textAnchor="middle" className="forecast-tick">{t.label}</text>
+              {chart.ticks.map((t) => (
+                <text key={`${t.label}-${t.x.toFixed(1)}`} x={t.x} y={H - 6} textAnchor="middle" className="forecast-tick">{t.label}</text>
               ))}
               {chart.tempPts && (
                 <polyline points={chart.tempPts} fill="none" stroke="var(--amber)" strokeOpacity="0.55" strokeWidth="1" strokeDasharray="3 2" />

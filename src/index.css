@@ -8,6 +8,7 @@
    - Reading ground: Paper (#fff4d8) and Ink (#181525) for research dossiers.
    - Display type: Archivo Narrow / Space Grotesk for Bauhaus geometric hierarchy. */
 :root {
+  --rp: 320px;  /* the right-hand column's width; 0 on desktop while the city brief is closed */
   /* Palette Foundation Tokens */
   --amber:        #f99d1b;          /* Sanzo Wada Yellow Orange (Plate 002) */
   --chord:        #f99d1b;          /* Active plate primary chord */
@@ -33,7 +34,7 @@
   --dim:          rgba(247, 245, 239, 0.52);
 
   /* Typography */
-  --font-display: 'Archivo Narrow', 'Space Grotesk', system-ui, sans-serif;
+  --font-display: 'Archivo Narrow', 'Arial Narrow', sans-serif;
   --font-body:    'Source Sans 3', system-ui, sans-serif;
   --font-mono:    'Space Mono', 'JetBrains Mono', monospace;
   --font-data:    'JetBrains Mono', 'Space Mono', monospace;  /* numbers/values */
@@ -133,7 +134,7 @@
     left: 8px;
     right: 8px;
     /* Above the intel bar (28px + 6px), which sits at this same bottom. */
-    bottom: calc(56px + 44px + var(--sab) + 8px + 34px + 37px);
+    bottom: calc(44px + 44px + var(--sab) + 8px + 34px + 37px);
     width: auto;
     max-height: 188px;
   }
@@ -359,7 +360,7 @@
 :root:has(.alert-panel) .disaster-panel,
 :root:has(.district-panel) .disaster-panel,
 :root:has(.compare-panel) .disaster-panel {
-  right: 320px;
+  right: var(--rp);
 }
 
 :root:has(.layer-rail) .disaster-panel {
@@ -568,7 +569,7 @@
   position: fixed;
   bottom: 80px;
   right: 16px;
-  z-index: 9500;
+  z-index: var(--z-modal);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -623,7 +624,7 @@
 :root {
   --cyan:    #22d3ee;
   --emerald: #34d399;
-  --indigo:  #818cf8;
+  --indigo:  #5b8ab0;
   --blue:    #60a5fa;
   --rose:    #fb7185;
 }
@@ -799,7 +800,7 @@
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 9999;
+  z-index: var(--z-overlay);
   background-image: repeating-linear-gradient(
     0deg,
     transparent 0,
@@ -840,10 +841,8 @@
   align-items: center;
   padding: 0 var(--space-md);
   gap: var(--space-md);
-  background: rgba(0, 0, 0, 0.88);
+  background: rgba(4, 6, 11, 0.96);
   border-bottom: var(--border);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
 }
 
 .topbar-wordmark {
@@ -871,7 +870,6 @@
   font-weight: 400;
   letter-spacing: 0.22em;
   color: var(--fg-dim);
-  opacity: 0.6;
   margin-right: 4px;
   vertical-align: middle;
 }
@@ -882,7 +880,6 @@
   font-weight: 400;
   letter-spacing: 0.08em;
   color: var(--fg-dim);
-  opacity: 0.55;
   margin-left: 6px;
   vertical-align: middle;
 }
@@ -1293,7 +1290,6 @@
   list-style: none;
   background: rgba(4, 6, 11, 0.97);
   border: 1px solid var(--line);
-  box-shadow: inset 0 0 0 0.5px rgba(245, 158, 11, 0.18);
   font-family: var(--font-mono);
 }
 
@@ -1978,8 +1974,6 @@
   height: min(520px, calc(100vh - 80px));
   background: rgba(4, 6, 11, 0.97);
   border: 1px solid var(--line);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
 }
 .citychat-header {
   display: flex;
@@ -2137,8 +2131,6 @@
   width: min(420px, calc(100vw - 32px));
   background: rgba(4, 6, 11, 0.97);
   border: 1px solid var(--line);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
 }
 .forecast-header {
   display: flex;
@@ -2348,6 +2340,18 @@
 @media (min-width: 768px) and (max-width: 1024px) {
   .topbar-cmdk { display: none; }
 }
+/* Narrow tablet cockpit (768–960): keep every header control, including More, inside the viewport */
+@media (min-width: 768px) and (max-width: 960px) {
+  .topbar { padding: 0 8px; gap: 8px; }
+  .topbar .topbar-wordmark-prefix,
+  .topbar .topbar-version,
+  .topbar .topbar-zone-sep { display: none; }
+  .topbar .topbar-city-select-btn { min-width: 0; max-width: 170px; padding: 0 8px; }
+  .topbar .basemap-wrap:not(.topbar-more-wrap) .topbar-basemap-label { font-size: 0; }
+  .topbar .basemap-wrap:not(.topbar-more-wrap) .topbar-basemap-label::after { content: 'Look'; font-size: 13px; }
+  .topbar .topbar-basemap-btn,
+  .topbar .topbar-split-btn { padding: 0 8px; }
+}
 
 /* ── Left rail (desktop ≥ 768px) ─────────────────────────────────────────── */
 .rail {
@@ -2359,8 +2363,6 @@
   z-index: var(--z-overlay);
   background: rgba(0, 0, 0, 0.88);
   border-right: var(--border);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   display: flex;
   flex-direction: column;
   gap: 0;
@@ -2587,14 +2589,12 @@
   bottom: 0;
   left: 0;
   right: 0;
-  height: 56px;
+  height: 56px;  /* 44px on a phone, below */
   z-index: var(--z-overlay);
   background: rgba(0, 0, 0, 0.92);
   border-top: var(--border);
   display: flex;
   align-items: center;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   padding: 0 var(--space-md);
   gap: 0;
   /* mobile safe area */
@@ -2788,8 +2788,6 @@
   z-index: var(--z-overlay);
   background: rgba(0, 0, 0, 0.88);
   border-left: var(--border);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   display: flex;
   flex-direction: column;
   overflow-y: auto;
@@ -2957,8 +2955,6 @@
   border-right: none;
   display: flex;
   flex-direction: column;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
 }
 
 .feed-panel--collapsed {
@@ -3312,9 +3308,9 @@
 /* When the user clicks TWIN, the section in the right panel flashes briefly
    so they can see where they landed. Animation ≤ 150ms per AXIOM DNA §13. */
 @keyframes twin-flash {
-  0%   { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.0); }
-  20%  { box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.85); }
-  100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.0); }
+  0%   { outline: 2px solid transparent; outline-offset: 0; }
+  20%  { outline: 2px solid rgba(249, 157, 27, 0.85); outline-offset: 0; }
+  100% { outline: 2px solid transparent; outline-offset: 0; }
 }
 
 :target,
@@ -3584,7 +3580,6 @@
   font-size: 9px;
   letter-spacing: 0.14em;
   color: var(--dim);
-  opacity: 0.7;
 }
 .data-chip:hover .data-chip-label { opacity: 1; color: var(--fg); }
 
@@ -3612,8 +3607,6 @@
   z-index: var(--z-overlay);
   background: rgba(0, 0, 0, 0.92);
   border-left: var(--border);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -4148,7 +4141,7 @@
 .draft-overlay {
   position: fixed;
   inset: 0;
-  z-index: 9000;
+  z-index: var(--z-modal);
   background: rgba(0, 0, 0, 0.75);
   display: flex;
   align-items: center;
@@ -4236,8 +4229,6 @@
   width: 280px;
   background: rgba(0, 0, 0, 0.92);
   border-left: var(--border);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   display: flex;
   flex-direction: column;
   z-index: var(--z-overlay);
@@ -4329,7 +4320,6 @@
   border-bottom: var(--border);
   flex-shrink: 0;
   background: linear-gradient(180deg, rgba(4, 6, 11, 0.2) 0%, rgba(4, 6, 11, 0.6) 100%);
-  backdrop-filter: blur(8px);
 }
 .district-vuln-header {
   display: flex;
@@ -4710,7 +4700,7 @@
   inset: 5px;
   background: currentColor;
   border-radius: 50%;
-  box-shadow: 0 0 0 1px #04060b;
+  border: 1px solid #04060b;
 }
 
 .anomaly-pin-ring {
@@ -4930,9 +4920,7 @@
   position: fixed;
   inset: 0;
   background: rgba(0, 0, 0, 0.6);
-  z-index: 9000;
-  backdrop-filter: blur(2px);
-  -webkit-backdrop-filter: blur(2px);
+  z-index: var(--z-modal);
 }
 
 .cmdk-panel {
@@ -4942,7 +4930,7 @@
   transform: translateX(-50%);
   width: min(560px, calc(100% - 32px));
   max-height: 60vh;
-  z-index: 9001;
+  z-index: var(--z-modal);
   background: rgba(4, 6, 11, 0.97);
   border: 1px solid rgba(245, 158, 11, 0.4);
   display: flex;
@@ -5122,7 +5110,7 @@
   position: fixed;
   bottom: 8px;
   left: 232px;
-  width: min(560px, calc(100vw - 232px - 336px));
+  width: min(560px, calc(100vw - 248px - var(--rp)));
   z-index: 7;
   background: rgba(4, 6, 11, 0.92);
   border: 1px solid var(--line);
@@ -5369,13 +5357,13 @@
   top: 110px;
   /* Centred between the 220px rail and the 320px panel; it used to centre on
      the window and slide under the rail ("TIMELINE" read "MELINE"). */
-  left: calc(220px + (100% - 540px) / 2);
+  left: calc(220px + (100% - 220px - var(--rp)) / 2);
   transform: translateX(-50%);
-  width: min(640px, calc(100% - 564px));
+  width: min(640px, calc(100% - 244px - var(--rp)));
   z-index: 6;
   background: rgba(4, 6, 11, 0.9);
   border: 1px solid var(--line);
-  padding: 6px 12px;
+  padding: 2px 12px;  /* the slider row is 24px now; 6px padding made it 58px */
   font-family: var(--font-mono);
 }
 
@@ -5403,17 +5391,20 @@
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 4px;
-  background: var(--line);
+  height: 24px;  /* hit area; the 4px track is drawn below (it was a 4px target) */
+  background: transparent;
   outline: none;
   border-radius: 0;
 }
+.ts-slider::-webkit-slider-runnable-track { height: 4px; background: var(--line); }
+.ts-slider::-moz-range-track { height: 4px; background: var(--line); }
 
 .ts-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
   width: 14px;
   height: 14px;
+  margin-top: -5px;  /* centred on the 4px track */
   background: var(--amber);
   border-radius: 0;
   cursor: grab;
@@ -5479,12 +5470,11 @@
     padding: 4px 8px;
   }
   .ts-row {
-    grid-template-columns: 1fr auto auto;
-    row-gap: 6px;
+    grid-template-columns: auto 1fr auto auto auto;
+    gap: 8px;
     font-size: 9px;
   }
   .ts-label { display: none; }
-  .ts-slider { grid-column: 1 / -1; }
   .ts-projected, .ts-status { font-size: 10px; }
 }
 
@@ -5632,7 +5622,7 @@
     position: fixed;
     left: 0;
     right: 0;
-    bottom: calc(56px + var(--sab));
+    bottom: calc(44px + var(--sab));
     z-index: 8; /* above HUD brackets, below drawer */
     display: flex;
     align-items: center;
@@ -5648,8 +5638,6 @@
     letter-spacing: 0.14em;
     text-align: left;
     cursor: pointer;
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
   }
   .alert-peek:hover { color: var(--amber); }
   .alert-peek-dot {
@@ -5679,7 +5667,7 @@
   /* — ASEAN strip: single-row horizontal scroller on phones — */
   .asean-strip {
     left: 8px;
-    bottom: calc(56px + 44px + var(--sab) + 8px); /* clear bottom-strip + peek */
+    bottom: calc(44px + 44px + var(--sab) + 8px); /* clear bottom-strip + peek */
     width: calc(100% - 16px);
     flex-direction: row;
   }
@@ -5708,7 +5696,7 @@
   .freshness-panel {
     left: 8px;
     /* Above the stack: strip 56 · peek 44 · intel bar 28 · situation brief 49. */
-    bottom: calc(56px + 44px + var(--sab) + 8px + 34px + 55px + 37px);
+    bottom: calc(44px + 44px + var(--sab) + 8px + 34px + 37px + 37px);  /* brief is 34px without its eyebrow */
     max-width: calc(100% - 16px);
   }
   .freshness-list { max-height: 200px; }
@@ -6339,8 +6327,6 @@
   inset: 0;
   background: rgba(4, 6, 11, 0.78);
   z-index: calc(var(--z-drawer) - 1);
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
   animation: insight-fade-in 0.22s ease-out;
 }
 
@@ -6729,8 +6715,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   pointer-events: auto;
   animation: cfc-slide-in 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -6839,7 +6823,6 @@
   font-size: 8px;
   letter-spacing: 0.18em;
   color: var(--fg-dim);
-  opacity: 0.5;
   margin-left: auto;
 }
 
@@ -6915,7 +6898,7 @@
 /* Mobile: position under topbar, full width minus margins */
 @media (max-width: 767px) {
   .city-facts-card {
-    top: 160px;  /* under the ticker and the phone timeline (100 + 54 + 6) */
+    top: 138px;  /* under the ticker and the one-row phone timeline (100 + 32 + 6) */
     left: 8px;
     right: auto;
     width: min(260px, calc(100vw - 16px));
@@ -7297,8 +7280,6 @@
   background: rgba(4, 6, 11, 0.95);
   border: 1px solid var(--line);
   border-left: 3px solid var(--amber);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   animation: aib-fade-in 0.4s ease-out;
 }
 
@@ -7457,8 +7438,6 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
 }
 
 .timeline-header {
@@ -7610,7 +7589,7 @@
      in the default view the city search dialog was fully interactive and
      completely invisible — it could be typed into but never seen. A modal that
      only exists to a test runner is not a feature. */
-  z-index: 9000;
+  z-index: var(--z-modal);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -8352,7 +8331,7 @@
   position: fixed;
   inset: 0;
   background: rgba(0, 0, 0, 0.72);
-  z-index: 10000;
+  z-index: var(--z-modal);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -8705,12 +8684,10 @@
   right: 16px;
   width: 380px;
   max-height: calc(100vh - 80px);
-  background: rgba(4, 6, 11, 0.85);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(4, 6, 11, 0.97);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 0;
-  z-index: 9999;
+  z-index: var(--z-modal);
   display: flex;
   flex-direction: column;
   box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
@@ -8916,7 +8893,6 @@
   height: 28px;
   background: rgba(4, 6, 11, 0.85);
   border-bottom: 1px solid var(--line);
-  backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
   gap: 16px;
@@ -8944,12 +8920,12 @@
 }
 
 .counterpart-rank {
-  color: rgba(245, 245, 240, 0.4);
+  color: var(--fg-dim);
   margin-right: 4px;
 }
 
 .counterpart-delta {
-  color: rgba(245, 245, 240, 0.45);
+  color: var(--fg-dim);
   margin-left: 6px;
   font-size: 10px;
 }
@@ -8977,7 +8953,6 @@
   background: rgba(4, 6, 11, 0.92);
   border: 1px solid var(--line);
   border-radius: 0;
-  backdrop-filter: blur(10px);
   padding: 10px;
   font-family: var(--font-mono);
 }
@@ -9345,7 +9320,7 @@
 
 .small-multiples-sub {
   font-size: 9px;
-  color: rgba(245, 245, 240, 0.35);
+  color: var(--fg-dim);  /* 0.35 was 2.9:1 */
 }
 
 .small-multiples-list {
@@ -9557,7 +9532,7 @@
 /* ── App-level chart wrappers ───────────────────────────────────────────── */
 .multicity-chart-wrap {
   position: fixed;
-  right: 320px;   /* snap: flush against right panel left edge */
+  right: var(--rp);   /* snap: flush against right panel left edge */
   top: 72px;
   width: 340px;
   z-index: var(--z-overlay);
@@ -9565,7 +9540,7 @@
 
 .small-multiples-wrap {
   position: fixed;
-  right: 320px;   /* snap: flush against right panel left edge */
+  right: var(--rp);   /* snap: flush against right panel left edge */
   bottom: 114px;  /* above the FEEDS / intel / ASEAN column it used to overlap */
   width: 340px;
   max-height: 320px;
@@ -9612,9 +9587,9 @@
   .small-multiples-wrap {
     /* Between the 220px rail and the 320px panel; it spanned the window and
        ran under both (audit 25 Dec 2026). */
-    right: 328px;
+    right: auto;
     left: 228px;
-    width: auto;
+    width: min(300px, calc(100vw - 556px));  /* the toggle's words, not the gap between panels */
     top: auto;
     bottom: 114px;  /* above FEEDS (81 + 29 + 4) */
   }
@@ -9653,7 +9628,7 @@
   position: fixed;
   top: 50px;
   right: 12px;
-  z-index: 9999;
+  z-index: var(--z-modal);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -9667,7 +9642,6 @@
   padding: 8px 10px;
   border: 1px solid;
   border-radius: 0;
-  backdrop-filter: blur(8px);
   animation: toastIn 0.25s ease-out;
   font-family: var(--font-mono);
   font-size: 11px;
@@ -9733,7 +9707,7 @@
   position: fixed;
   inset: 0;
   background: rgba(0, 0, 0, 0.5);
-  z-index: 9998;
+  z-index: var(--z-modal);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -9747,7 +9721,6 @@
   max-width: 90vw;
   padding: 14px;
   font-family: var(--font-mono);
-  backdrop-filter: blur(12px);
 }
 
 .settings-header {
@@ -10127,8 +10100,8 @@
   animation: ki-pulse 1.8s ease-in-out infinite;
 }
 @keyframes ki-pulse {
-  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(139, 195, 74, 0.5); }
-  50%      { opacity: 0.5; box-shadow: 0 0 0 4px rgba(139, 195, 74, 0); }
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.35; }
 }
 
 /* Economic vitals */
@@ -10326,7 +10299,7 @@
   position: fixed;
   left: 232px;
   bottom: 49px;  /* above the 37px ASEAN strip (8 + 37 + 4) */
-  width: min(560px, calc(100vw - 232px - 336px));
+  width: min(560px, calc(100vw - 248px - var(--rp)));
   z-index: 45;
   display: flex;
   flex-direction: column;
@@ -10556,7 +10529,7 @@
   letter-spacing: 0.16em;
   flex-shrink: 0;
 }
-.intel-bar-dim { color: rgba(245, 245, 240, 0.45); }
+.intel-bar-dim { color: var(--fg-dim); }  /* 0.45 was 4.2:1 */
 .intel-bar-place {
   min-width: 0;
   overflow: hidden;
@@ -10574,14 +10547,18 @@
     left: 8px;
     right: 8px;
     width: auto;
-    bottom: calc(145px + env(safe-area-inset-bottom, 0px));  /* above the 33px ASEAN strip */
+    bottom: calc(133px + env(safe-area-inset-bottom, 0px));  /* above the 33px ASEAN strip */
   }
   .intel-grid { grid-template-columns: repeat(2, 1fr); }
   .intel-bar-place { display: none; }
 }
 @media (max-width: 1100px) and (min-width: 768px) {
+  /* Tablets: as wide as the bar's content (338px), not the free map. */
   .intel-dock, .asean-strip {
-    width: min(420px, calc(100vw - 232px - 336px));
+    width: min(344px, calc(100vw - 248px - var(--rp)));
+  }
+  .time-scrubber {
+    width: min(344px, calc(100% - 244px - var(--rp)));
   }
 }
 
@@ -11107,14 +11084,13 @@
 
 /* Map attribution: its toggle sat under the right panel, the 50-districts tile
    and, on a phone, the alert peek (audit 24 Dec 2026). Every bottom corner of
-   the cockpit map is taken, so on desktop the credits sit at the top right of
-   the map, under the timeline. The cockpit's bottom-right group holds nothing
-   else. */
-.map-container .maplibregl-ctrl-bottom-right { top: 168px; bottom: auto; right: 320px; }
-.map-container .maplibregl-ctrl-attrib { max-width: min(300px, calc(100vw - 800px)); }  /* clear of the city card */
+   the cockpit map is taken, so the credits sit at the top right of the map,
+   under the timeline. The cockpit's bottom-right group holds nothing else. */
+.map-container .maplibregl-ctrl-bottom-right { top: 168px; bottom: auto; right: var(--rp); }
+.map-container .maplibregl-ctrl-attrib { max-width: min(300px, calc(100vw - 480px - var(--rp))); }  /* clear of the city card */
 @media (max-width: 767px) {
   /* Level with FEEDS (8–168px), on the map's right edge. */
-  .map-container .maplibregl-ctrl-bottom-right { top: auto; right: 0; bottom: calc(234px + var(--sab)); }
+  .map-container .maplibregl-ctrl-bottom-right { top: auto; right: 0; bottom: calc(204px + var(--sab)); }
   .map-container .maplibregl-ctrl-attrib { max-width: calc(100vw - 222px); }
 }
 @media (max-width: 1024px) {
@@ -11123,10 +11099,62 @@
 }
 @media (min-width: 1200px) {
   /* From 1200px the disaster alerts sit at the map's bottom right (328px). */
-  .intel-dock, .asean-strip { width: min(560px, calc(100vw - 232px - 336px - 328px)); }
+  .intel-dock, .asean-strip { width: min(560px, calc(100vw - 248px - var(--rp) - 328px)); }
 }
 @media (min-width: 768px) and (max-width: 1100px) {
   /* Too narrow for the view sentence (it was 19px, "Th…"). THIS VIEW at the
      map's bottom carries the same area and population. */
   .hud-reading + .hud-sep, .hud-reading + .hud-sep + .hud-cell { display: none; }
 }
+
+/* The briefing column opens from a tab on desktop too (audit 25 Dec 2026).
+   Open, it and the rail left the map 19% of the first screen at 1024 px and
+   40% at 1440. The tab sits in the column's own header slot, under the READ
+   ribbon; the panel and everything placed beside it keep their positions, so
+   when it is closed that 320 px column is just map. */
+@media (min-width: 768px) {
+  .alert-panel:not(.alert-panel--mobile-open) { display: none; }
+  /* With the column closed, the instruments placed beside it use its width. */
+  :root:has(.alert-peek):not(:has(.alert-panel--mobile-open)) { --rp: 0px; }
+  .alert-peek {
+    display: flex;
+    position: fixed;
+    top: 72px;
+    right: 0;
+    width: 320px;  /* the column it opens; the ticker ends at its left edge */
+    height: 32px;  /* the one desktop way into the briefing: the dense-control floor */
+    z-index: 10;
+    align-items: center;
+    gap: var(--space-sm);
+    padding: 0 12px;
+    background: rgba(4, 6, 11, 0.94);
+    border: none;
+    border-left: var(--border);
+    border-bottom: var(--border);
+    color: var(--fg);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-align: left;
+    cursor: pointer;
+  }
+  .alert-peek .alert-peek-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+  .alert-peek .alert-peek-title { color: var(--amber); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .alert-peek .alert-peek-count { font-weight: 600; letter-spacing: 0.12em; white-space: nowrap; }
+  .alert-peek .alert-peek-chev { color: var(--amber); font-size: 11px; }
+  .alert-peek .alert-peek-chev { transform: rotate(90deg); }  /* the column slides in from the right */
+  .alert-panel-header { display: flex; justify-content: space-between; align-items: center; }
+  .alert-drawer-close {
+    display: flex; align-items: center; justify-content: center;
+    background: transparent; border: none; color: var(--fg-dim);
+    font-size: 14px; cursor: pointer; min-width: 32px; min-height: 32px; padding: 0;
+  }
+  .alert-drawer-close:hover { color: var(--fg); }
+}
+@media (max-width: 767px) {
+  /* Phone first screen (audit 25 Dec 2026): the map had 54% of it. */
+  .bottom-strip { height: 44px; }
+  .sit-brief .panel-zone { display: none; }  /* "INTELLIGENCE · SITUATION" over "SITUATION BRIEF" */
+  .city-facts-card.city-facts-card--minimized { padding: 0; }  /* the 36px strip sets the height; it sat in 54px */
+}
+.small-multiples-wrap .small-multiples-grid { margin: 0; padding: 0 10px; }  /* the 44px toggle sat in an 82px box */

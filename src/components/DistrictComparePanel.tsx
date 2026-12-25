@@ -53,7 +53,7 @@ function RadarChart({ a, b, labels }: { a: number[]; b: number[]; labels: string
         const angle = (Math.PI * 2 * i) / n - Math.PI / 2
         return (
           <line
-            key={i}
+            key={`axis-${angle.toFixed(4)}`}
             x1={cx}
             y1={cy}
             x2={cx + Math.cos(angle) * r}

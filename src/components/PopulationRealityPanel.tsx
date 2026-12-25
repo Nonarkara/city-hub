@@ -151,7 +151,7 @@ export function PopulationRealityPanel() {
       </div>
 
       <div className="pop-footer">
-        กรมการปกครอง 2568 · NASA VIIRS 2024 · DataProteins
+        <span lang="th">กรมการปกครอง 2568</span> · NASA VIIRS 2024 · DataProteins
         <span className="pop-est"> · ~&nbsp;=&nbsp;estimated</span>
       </div>
     </div>

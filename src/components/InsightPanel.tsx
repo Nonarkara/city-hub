@@ -121,7 +121,7 @@ export function InsightPanel({ open, onClose, activeCity, onApply }: Props) {
             Each template is a question. The map is the answer.
           </span>
           <span className="insight-foot-credit">
-            Built for cities, not for selling. ทุกอย่างเกิดขึ้นเพราะมีเหตุ.
+            Built for cities, not for selling. <span lang="th">ทุกอย่างเกิดขึ้นเพราะมีเหตุ.</span>
           </span>
         </footer>
       </aside>

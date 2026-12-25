@@ -198,8 +198,8 @@ export function CityModelPanel({ city }: { city: CityConfig }) {
           hides its own uncertainty is not a plan.
         </p>
         <ul className="cm-debt-list">
-          {plan.measurementDebt.map((d, i) => (
-            <li key={i} className="cm-debt-item">
+          {plan.measurementDebt.map((d) => (
+            <li key={d} className="cm-debt-item">
               <span className="cm-debt-dot" style={{ background: BASIS_COLOR.assumed }} aria-hidden />
               {d}
             </li>

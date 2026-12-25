@@ -1,0 +1,847 @@
+/**
+ * CompareDiagrams — compact modular Bento Diagram rail for SplitCompare.
+ *
+ * Every tile hugs its content, names its claim in the title, and never draws
+ * missing data as zero. Diagrams adapt to the active comparison lens:
+ * - Satellite (default): paired bars (WHO 9 m² ref), 5-axis radar, X↔Y scatter
+ * - Figure-ground: 100% land partition stacks, urban grain scatter, coverage
+ * - Green: ESA WorldCover 100% stacks, 300 m green-access bars
+ * - Movement: interactive 1–12 min walk-reach curve, detour bars, fleet status
+ * - City image: cross-city Lynch structure bars (paths / edges / nodes / grain)
+ */
+import type { CityConfig } from '../config/cities'
+import type { FormBuildings, FormGreen } from '../data/city-form'
+import type { CityImage } from '../data/city-image'
+import { MAX_MINUTES, WALK_M_PER_MIN, type CityStops, type CityWalk } from '../data/city-walk'
+import type { CityAQI } from '../data/openmeteo-aq'
+import type { CityWeather } from '../data/openmeteo'
+import type { FormLens } from '../lib/form-layers'
+import {
+  buildCoverBreakdown,
+  buildLandPartition,
+  buildLynchSummary,
+  buildRadarProfiles,
+  buildWalkSeries,
+  nearGreenShare,
+  RADAR_AXES,
+  scatterBounds,
+  SERIES_COLORS,
+} from '../lib/compare-diagrams'
+
+export interface CompareSnapshotLite {
+  aqi: CityAQI | null
+  weather: CityWeather | null
+  aqiFetchedAt: number | null
+  weatherFetchedAt: number | null
+}
+
+export interface CompareMetricLite {
+  id: string
+  label: string
+  shortLabel: string
+  unit: string
+  value: (city: CityConfig, live: CompareSnapshotLite | null) => number | null
+  format: (value: number) => string
+}
+
+export interface PaneReadoutData {
+  buildings?: FormBuildings | null
+  green?: FormGreen | null
+  walk?: CityWalk | null
+  stops?: CityStops | null
+  fleetSummary?: [string, string, string] | null
+  image?: CityImage | null
+}
+
+interface CompareDiagramsProps {
+  cities: CityConfig[]
+  liveByCity: Record<string, CompareSnapshotLite>
+  paneDataByCity: Record<string, PaneReadoutData>
+  formLens: FormLens | null
+  cityElement: string | null
+  minutes: number
+  onSelectMinutes: (m: number) => void
+  metrics: CompareMetricLite[]
+  xMetric: string
+  yMetric: string
+  onChangeX: (id: string) => void
+  onChangeY: (id: string) => void
+  correlation: { r: number; n: number; p: number } | null
+  correlationPoints: Array<{ city: CityConfig; x: number; y: number }>
+  relationshipLabel: (r: number) => string
+}
+
+const fmtShort = (v: number) => (v < 10 ? v.toFixed(1) : `${Math.round(v)}`)
+
+function MagnitudeBars({
+  title,
+  tag,
+  rows,
+  maxOverride,
+  benchmark,
+}: {
+  title: string
+  tag: string
+  rows: Array<{ id: string; code: string; color: string; value: number | null; text: string }>
+  maxOverride?: number
+  benchmark?: { value: number; label: string }
+}) {
+  const valid = rows.map((r) => r.value).filter((v): v is number => v !== null && Number.isFinite(v))
+  const max = Math.max(maxOverride ?? 0, benchmark?.value ?? 0, ...valid, 1)
+  const benchPct = benchmark ? Math.min(100, (benchmark.value / max) * 100) : null
+  return (
+    <div className="bento-sub">
+      <div className="bento-sub-head">
+        <span>{title}</span>
+        <span className="bento-tag">{tag}</span>
+      </div>
+      <div className="bento-bars">
+        {rows.map((row) => {
+          const pct = row.value !== null ? Math.max(2, Math.min(100, (row.value / max) * 100)) : 0
+          return (
+            <div key={row.id} className="bento-bar-row">
+              <span className="bento-code">{row.code}</span>
+              <span className="bento-track">
+                {row.value !== null && (
+                  <span className="bento-fill" style={{ width: `${pct}%`, background: row.color }} />
+                )}
+                {benchPct !== null && (
+                  <span
+                    className="bento-bench"
+                    style={{ left: `${benchPct}%` }}
+                    title={benchmark?.label}
+                    aria-hidden
+                  />
+                )}
+              </span>
+              <span className="bento-val">{row.text}</span>
+            </div>
+          )
+        })}
+      </div>
+      {benchmark && benchPct !== null && (
+        <div className="bento-note">{benchmark.label}</div>
+      )}
+    </div>
+  )
+}
+
+function CityRadar({
+  cities,
+  liveByCity,
+}: {
+  cities: CityConfig[]
+  liveByCity: Record<string, CompareSnapshotLite>
+}) {
+  const aqiMap: Record<string, number | null> = {}
+  for (const c of cities) aqiMap[c.id] = liveByCity[c.id]?.aqi?.usAqi ?? null
+  const profiles = buildRadarProfiles(cities, aqiMap)
+  const drawn = profiles.filter((p) => p.presentCount >= 3)
+  const n = RADAR_AXES.length
+  const W = 256
+  const H = 166
+  const cx = 128
+  const cy = 86
+  const R = 58
+  const pt = (i: number, frac: number): [number, number] => {
+    const a = (Math.PI * 2 * i) / n - Math.PI / 2
+    return [cx + Math.cos(a) * R * frac, cy + Math.sin(a) * R * frac]
+  }
+  const ringPts = (frac: number) =>
+    Array.from({ length: n }, (_, i) => pt(i, frac).map((v) => v.toFixed(1)).join(',')).join(' ')
+
+  return (
+    <section className="bento-tile" aria-label="Five-axis structural balance">
+      <div className="bento-head">
+        <span className="bento-k">PROFILE · 5 AXES</span>
+        <span className="bento-tag">0–100 NORM</span>
+      </div>
+      <h3 className="bento-title">Structural balance across visible cities</h3>
+      {drawn.length > 0 ? (
+        <>
+          <svg className="bento-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Five-axis radar comparing green share, walkability, equality, clean air, and free flow">
+            {[0.33, 0.66, 1].map((f) => (
+              <polygon key={f} points={ringPts(f)} fill="none" stroke="rgba(247,245,239,0.14)" strokeWidth="0.75" />
+            ))}
+            {RADAR_AXES.map((axis, i) => {
+              const [x, y] = pt(i, 1)
+              const [lx, ly] = pt(i, 1.24)
+              return (
+                <g key={axis.id}>
+                  <line x1={cx} y1={cy} x2={x} y2={y} stroke="rgba(247,245,239,0.14)" strokeWidth="0.75" />
+                  <text x={lx} y={ly + 3} textAnchor="middle" className="bento-svg-lbl">
+                    {axis.shortLabel}
+                  </text>
+                </g>
+              )
+            })}
+            {drawn.map((profile) => {
+              const coords = profile.values.map((val, i) => (val !== null ? pt(i, val / 100) : null))
+              const complete = coords.every((c) => c !== null)
+              const d = coords
+                .map((c, i) => (c ? `${i === 0 ? 'M' : 'L'}${c[0].toFixed(1)},${c[1].toFixed(1)}` : ''))
+                .filter(Boolean)
+                .join(' ')
+              return (
+                <g key={profile.city.id}>
+                  {complete ? (
+                    <polygon
+                      points={coords.map((c) => `${c![0].toFixed(1)},${c![1].toFixed(1)}`).join(' ')}
+                      fill={profile.color}
+                      fillOpacity="0.14"
+                      stroke={profile.color}
+                      strokeWidth="1.6"
+                    />
+                  ) : (
+                    <path d={d} fill="none" stroke={profile.color} strokeWidth="1.6" strokeDasharray="3 2" />
+                  )}
+                  {coords.map((c, i) => c && (
+                    <circle key={`${profile.city.id}-${RADAR_AXES[i].id}`} cx={c[0]} cy={c[1]} r="2.6" fill={profile.color}>
+                      <title>{profile.city.name} · {RADAR_AXES[i].label}: {Math.round(profile.values[i]!)}/100</title>
+                    </circle>
+                  ))}
+                </g>
+              )
+            })}
+          </svg>
+          <div className="bento-legend">
+            {drawn.map((p) => (
+              <span key={p.city.id} className="bento-leg-item">
+                <span className="bento-swatch" style={{ background: p.color }} aria-hidden />
+                {p.city.hudClockLabel}
+                {p.presentCount < 5 ? ` (${p.presentCount}/5)` : ''}
+              </span>
+            ))}
+          </div>
+          <p className="bento-note">
+            Missing axes stay blank, never zero. Higher is better; air uses live US AQI.
+            {profiles.some((p) => p.presentCount < 3) && (
+              <> Omitted (&lt;3/5 axes): {profiles.filter((p) => p.presentCount < 3).map((p) => p.city.hudClockLabel).join(', ')}.</>
+            )}
+          </p>
+        </>
+      ) : (
+        <p className="bento-empty">Need at least 3 of 5 metrics per city to draw the profile.</p>
+      )}
+    </section>
+  )
+}
+
+function LabeledScatter({
+  points,
+  xLabel,
+  yLabel,
+  ariaLabel,
+  formatX = (v) => fmtShort(v),
+  formatY = (v) => fmtShort(v),
+}: {
+  points: Array<{ id: string; code: string; name: string; color: string; x: number; y: number }>
+  xLabel: string
+  yLabel: string
+  ariaLabel: string
+  formatX?: (v: number) => string
+  formatY?: (v: number) => string
+}) {
+  const W = 256
+  const H = 132
+  const PL = 36
+  const PR = 18
+  const PT = 18
+  const PB = 30
+  const bx = scatterBounds(points.map((p) => p.x))
+  const by = scatterBounds(points.map((p) => p.y))
+  const sx = (v: number) => PL + ((v - bx.min) / bx.span) * (W - PL - PR)
+  const sy = (v: number) => H - PB - ((v - by.min) / by.span) * (H - PT - PB)
+
+  return (
+    <svg className="split-correlation-plot bento-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={ariaLabel}>
+      <text x={PL} y={10} className="bento-svg-axis">{yLabel}</text>
+      <line x1={PL} y1={H - PB} x2={W - PR} y2={H - PB} stroke="rgba(247,245,239,0.22)" strokeWidth="1" />
+      <line x1={PL} y1={PT} x2={PL} y2={H - PB} stroke="rgba(247,245,239,0.22)" strokeWidth="1" />
+      <text x={PL} y={H - PB + 11} className="bento-svg-tick">{formatX(bx.min)}</text>
+      <text x={W - PR} y={H - PB + 11} textAnchor="end" className="bento-svg-tick">{formatX(bx.max)}</text>
+      <text x={PL - 4} y={PT + 6} textAnchor="end" className="bento-svg-tick">{formatY(by.max)}</text>
+      <text x={PL - 4} y={H - PB} textAnchor="end" className="bento-svg-tick">{formatY(by.min)}</text>
+      <text x={(PL + W - PR) / 2} y={H - 5} textAnchor="middle" className="bento-svg-axis">{xLabel}</text>
+      {points.map((p) => {
+        const px = sx(p.x)
+        const py = sy(p.y)
+        const flip = px > W - PR - 28
+        return (
+          <g key={p.id}>
+            <circle cx={px} cy={py} r="3.6" fill={p.color} stroke="#04060b" strokeWidth="1">
+              <title>{p.name}: {formatX(p.x)}, {formatY(p.y)}</title>
+            </circle>
+            <text x={flip ? px - 6 : px + 6} y={py + 3} textAnchor={flip ? 'end' : 'start'} className="bento-svg-code">
+              {p.code}
+            </text>
+          </g>
+        )
+      })}
+    </svg>
+  )
+}
+
+function StackedRow({
+  code,
+  segments,
+  summary,
+}: {
+  code: string
+  segments: Array<{ id: string; pct: number; color: string; label: string; border?: string }>
+  summary: string
+}) {
+  return (
+    <div className="bento-stack-row">
+      <div className="bento-stack-head">
+        <span className="bento-code">{code}</span>
+        <span className="bento-val">{summary}</span>
+      </div>
+      <div className="bento-stack" role="img" aria-label={`${code}: ${summary}`}>
+        {segments.map((seg) => seg.pct > 0 && (
+          <span
+            key={seg.id}
+            style={{
+              width: `${seg.pct}%`,
+              background: seg.color,
+              boxShadow: seg.border ? `inset 0 0 0 1px ${seg.border}` : undefined,
+            }}
+            title={`${seg.label}: ${fmtShort(seg.pct)}%`}
+          />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function WalkReachChart({
+  cities,
+  paneDataByCity,
+  minutes,
+  onSelectMinutes,
+}: {
+  cities: CityConfig[]
+  paneDataByCity: Record<string, PaneReadoutData>
+  minutes: number
+  onSelectMinutes: (m: number) => void
+}) {
+  const walkMap: Record<string, CityWalk | null | undefined> = {}
+  for (const c of cities) walkMap[c.id] = paneDataByCity[c.id]?.walk
+  const series = buildWalkSeries(cities, walkMap)
+  const W = 256
+  const H = 138
+  const PL = 26
+  const PR = 34
+  const PT = 10
+  const PB = 22
+  const sx = (m: number) => PL + ((m - 1) / (MAX_MINUTES - 1)) * (W - PL - PR)
+  const sy = (pct: number) => H - PB - (pct / 100) * (H - PT - PB)
+  const colW = (W - PL - PR) / (MAX_MINUTES - 1)
+
+  return (
+    <section className="bento-tile" aria-label="Walking reach curve">
+      <div className="bento-head">
+        <span className="bento-k">REACH · 1–12 MIN</span>
+        <span className="bento-tag">{minutes} MIN · {minutes * WALK_M_PER_MIN} M</span>
+      </div>
+      <h3 className="bento-title">Share of straight-line circle reached on foot</h3>
+      {series.length > 0 ? (
+        <>
+          <svg className="bento-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Line chart of walking reach percentage from 1 to 12 minutes">
+            {[0, 50, 100].map((v) => (
+              <g key={v}>
+                <line x1={PL} y1={sy(v)} x2={W - PR} y2={sy(v)} stroke="rgba(247,245,239,0.12)" strokeDasharray={v === 50 ? '2 3' : undefined} />
+                <text x={PL - 4} y={sy(v) + 3} textAnchor="end" className="bento-svg-tick">{v}%</text>
+              </g>
+            ))}
+            {[1, 4, 8, 12].map((m) => (
+              <text key={m} x={sx(m)} y={H - 6} textAnchor="middle" className="bento-svg-tick">{m}m</text>
+            ))}
+            {/* Active minute cursor */}
+            <line x1={sx(minutes)} y1={PT} x2={sx(minutes)} y2={H - PB} stroke="#f99d1b" strokeWidth="1.2" strokeDasharray="2 2" />
+            {series.map((s) => {
+              const d = s.points.map((p, i) => `${i === 0 ? 'M' : 'L'}${sx(p.minute).toFixed(1)},${sy(p.pct).toFixed(1)}`).join(' ')
+              const last = s.points[s.points.length - 1]
+              const cur = s.points.find((p) => p.minute === minutes)
+              return (
+                <g key={s.city.id}>
+                  <path d={d} fill="none" stroke={s.color} strokeWidth="1.8" />
+                  {cur && (
+                    <circle cx={sx(cur.minute)} cy={sy(cur.pct)} r="3.2" fill={s.color} stroke="#04060b" strokeWidth="1">
+                      <title>{s.city.name} at {minutes} min: {fmtShort(cur.pct)}%</title>
+                    </circle>
+                  )}
+                  <text x={W - PR + 4} y={sy(last.pct) + 3} className="bento-svg-code" fill={s.color}>
+                    {s.city.hudClockLabel}
+                  </text>
+                </g>
+              )
+            })}
+            {/* Clickable minute columns to scrub all maps from the diagram */}
+            {Array.from({ length: MAX_MINUTES }, (_, i) => i + 1).map((m) => (
+              <rect
+                key={`scrub-${m}`}
+                x={Math.max(PL, sx(m) - colW / 2)}
+                y={PT}
+                width={colW}
+                height={H - PT - PB}
+                fill="transparent"
+                style={{ cursor: 'pointer' }}
+                onClick={() => onSelectMinutes(m)}
+              >
+                <title>Jump to {m} min ({m * WALK_M_PER_MIN} m)</title>
+              </rect>
+            ))}
+          </svg>
+          <p className="bento-note">Click any minute along the chart to move every map together.</p>
+        </>
+      ) : (
+        <p className="bento-empty">Waiting for street networks to compute walking reach…</p>
+      )}
+    </section>
+  )
+}
+
+export function CompareDiagrams({
+  cities,
+  liveByCity,
+  paneDataByCity,
+  formLens,
+  cityElement,
+  minutes,
+  onSelectMinutes,
+  metrics,
+  xMetric,
+  yMetric,
+  onChangeX,
+  onChangeY,
+  correlation,
+  correlationPoints,
+  relationshipLabel,
+}: CompareDiagramsProps) {
+  const colorFor = (cityId: string) => {
+    const idx = cities.findIndex((c) => c.id === cityId)
+    return SERIES_COLORS[Math.max(0, idx) % SERIES_COLORS.length]
+  }
+
+  // ── Mode: Figure-ground ───────────────────────────────────────────────────
+  if (formLens === 'figure') {
+    const partitions = cities.map((c) => ({
+      city: c,
+      part: buildLandPartition(paneDataByCity[c.id]?.buildings, paneDataByCity[c.id]?.green),
+      buildings: paneDataByCity[c.id]?.buildings ?? null,
+    }))
+    const grainPts = cities.flatMap((c, idx) => {
+      const b = paneDataByCity[c.id]?.buildings
+      if (!b || b.medianM2 === null || !Number.isFinite(b.perKm2)) return []
+      return [{ id: c.id, code: c.hudClockLabel, name: c.name, color: SERIES_COLORS[idx % SERIES_COLORS.length], x: b.perKm2, y: b.medianM2 }]
+    })
+    return (
+      <div className="bento-rail" aria-label="Figure-ground diagrams">
+        <section className="bento-tile">
+          <div className="bento-head">
+            <span className="bento-k">LAND PARTITION</span>
+            <span className="bento-tag">2 × 2 KM</span>
+          </div>
+          <h3 className="bento-title">Built vs. green vs. open ground</h3>
+          {partitions.some((p) => p.part) ? (
+            <>
+              <div className="bento-stacks">
+                {partitions.map(({ city, part }) => part ? (
+                  <StackedRow
+                    key={city.id}
+                    code={city.hudClockLabel}
+                    summary={`${fmtShort(part.builtPct)}% built · ${fmtShort(part.greenPct)}% green`}
+                    segments={[
+                      { id: 'built', pct: part.builtPct, color: '#04060b', border: 'rgba(247,245,239,0.5)', label: 'Built footprint' },
+                      { id: 'green', pct: part.greenPct, color: '#2e6b3e', label: 'Green cover' },
+                      { id: 'open', pct: part.openPct, color: '#c8c6be', label: 'Open / streets / water' },
+                    ]}
+                  />
+                ) : (
+                  <div key={city.id} className="bento-stack-row">
+                    <div className="bento-stack-head">
+                      <span className="bento-code">{city.hudClockLabel}</span>
+                      <span className="bento-val">— unavailable</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="bento-legend">
+                <span className="bento-leg-item"><span className="bento-swatch" style={{ background: '#04060b', outline: '1px solid rgba(247,245,239,0.5)' }} />Built</span>
+                <span className="bento-leg-item"><span className="bento-swatch" style={{ background: '#2e6b3e' }} />Green</span>
+                <span className="bento-leg-item"><span className="bento-swatch" style={{ background: '#c8c6be' }} />Open</span>
+              </div>
+            </>
+          ) : (
+            <p className="bento-empty">Waiting for building outlines and ESA land cover…</p>
+          )}
+        </section>
+
+        <section className="bento-tile">
+          <div className="bento-head">
+            <span className="bento-k">URBAN GRAIN</span>
+            <span className="bento-tag">OVERTURE</span>
+          </div>
+          <h3 className="bento-title">Building density vs. typical footprint</h3>
+          {grainPts.length >= 2 ? (
+            <LabeledScatter
+              points={grainPts}
+              xLabel="bldg / km²"
+              yLabel="median m²"
+              ariaLabel="Building density against median footprint area"
+              formatX={(v) => Math.round(v).toLocaleString('en')}
+              formatY={(v) => `${Math.round(v)}`}
+            />
+          ) : (
+            <p className="bento-empty">Need building outlines from 2+ cities to plot grain.</p>
+          )}
+        </section>
+
+        <section className="bento-tile">
+          <div className="bento-head">
+            <span className="bento-k">PROVENANCE</span>
+            <span className="bento-tag">OSM + OVERTURE</span>
+          </div>
+          <div className="bento-kv-list">
+            {partitions.map(({ city, buildings }) => (
+              <div key={city.id} className="bento-kv">
+                <span className="bento-code">{city.hudClockLabel}</span>
+                <span>{buildings ? `${buildings.count.toLocaleString('en')} bldg` : '—'}</span>
+                <span className="bento-muted">{buildings ? `${Math.round(buildings.tracedPct)}% ML` : 'no data'}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+    )
+  }
+
+  // ── Mode: Green ───────────────────────────────────────────────────────────
+  if (formLens === 'green') {
+    const covers = cities.map((c) => ({
+      city: c,
+      bd: buildCoverBreakdown(paneDataByCity[c.id]?.green),
+      near: nearGreenShare(paneDataByCity[c.id]?.buildings, paneDataByCity[c.id]?.green),
+    }))
+    return (
+      <div className="bento-rail" aria-label="Green cover diagrams">
+        <section className="bento-tile">
+          <div className="bento-head">
+            <span className="bento-k">ESA WORLDCOVER</span>
+            <span className="bento-tag">10 M · 2021</span>
+          </div>
+          <h3 className="bento-title">Tree canopy, low green, and water</h3>
+          {covers.some((c) => c.bd) ? (
+            <>
+              <div className="bento-stacks">
+                {covers.map(({ city, bd }) => bd ? (
+                  <StackedRow
+                    key={city.id}
+                    code={city.hudClockLabel}
+                    summary={`${fmtShort(bd.treePct)}% trees · ${fmtShort(bd.lowPct)}% low`}
+                    segments={[
+                      { id: 'tree', pct: bd.treePct, color: '#2e6b3e', label: 'Trees' },
+                      { id: 'low', pct: bd.lowPct, color: '#96b870', label: 'Grass & shrubs' },
+                      { id: 'water', pct: bd.waterPct, color: '#b0c8d4', label: 'Water' },
+                      { id: 'other', pct: bd.otherPct, color: '#3b3d42', label: 'Built & bare' },
+                    ]}
+                  />
+                ) : (
+                  <div key={city.id} className="bento-stack-row">
+                    <div className="bento-stack-head">
+                      <span className="bento-code">{city.hudClockLabel}</span>
+                      <span className="bento-val">— no cover</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="bento-legend">
+                <span className="bento-leg-item"><span className="bento-swatch" style={{ background: '#2e6b3e' }} />Trees</span>
+                <span className="bento-leg-item"><span className="bento-swatch" style={{ background: '#96b870' }} />Low</span>
+                <span className="bento-leg-item"><span className="bento-swatch" style={{ background: '#b0c8d4' }} />Water</span>
+                <span className="bento-leg-item"><span className="bento-swatch" style={{ background: '#3b3d42' }} />Other</span>
+              </div>
+            </>
+          ) : (
+            <p className="bento-empty">Waiting for ESA WorldCover tiles…</p>
+          )}
+        </section>
+
+        <section className="bento-tile">
+          <div className="bento-head">
+            <span className="bento-k">ACCESS · 300 M</span>
+            <span className="bento-tag">≥ 0.5 HA</span>
+          </div>
+          <h3 className="bento-title">Buildings within 300 m of substantial green</h3>
+          <MagnitudeBars
+            title="Share of footprints"
+            tag="ESA + OVERTURE"
+            maxOverride={100}
+            rows={covers.map(({ city, near }, idx) => ({
+              id: city.id,
+              code: city.hudClockLabel,
+              color: SERIES_COLORS[idx % SERIES_COLORS.length],
+              value: near,
+              text: near !== null ? `${fmtShort(near)}%` : '—',
+            }))}
+          />
+          <p className="bento-note">Measures proximity to canopy/green patches, not whether gates are publicly open.</p>
+        </section>
+      </div>
+    )
+  }
+
+  // ── Mode: Movement ────────────────────────────────────────────────────────
+  if (formLens === 'move') {
+    const detourRows = cities.map((c, idx) => {
+      const w = paneDataByCity[c.id]?.walk
+      return {
+        id: c.id,
+        code: c.hudClockLabel,
+        color: SERIES_COLORS[idx % SERIES_COLORS.length],
+        value: w?.detour ?? null,
+        text: w?.detour != null ? `×${w.detour.toFixed(2)}` : '—',
+      }
+    })
+    return (
+      <div className="bento-rail" aria-label="Movement diagrams">
+        <WalkReachChart
+          cities={cities}
+          paneDataByCity={paneDataByCity}
+          minutes={minutes}
+          onSelectMinutes={onSelectMinutes}
+        />
+
+        <section className="bento-tile">
+          <div className="bento-head">
+            <span className="bento-k">FRICTION &amp; DETOUR</span>
+            <span className="bento-tag">LOWER = DIRECT</span>
+          </div>
+          <h3 className="bento-title">Median metres walked per straight metre</h3>
+          <MagnitudeBars
+            title="Detour ratio"
+            tag="×1.0 = STRAIGHT"
+            benchmark={{ value: 1.0, label: 'Dashed line = straight-line ideal (×1.0)' }}
+            rows={detourRows}
+          />
+          <div className="bento-kv-list">
+            {cities.map((c) => {
+              const stops = paneDataByCity[c.id]?.stops
+              const summary = paneDataByCity[c.id]?.fleetSummary
+              const fleetText = summary
+                ? `${summary[0]} ${summary[1]} · ${summary[2]}`
+                : 'no open feed'
+              return (
+                <div key={c.id} className="bento-kv">
+                  <span className="bento-code">{c.hudClockLabel}</span>
+                  <span>{stops ? `${stops.count.toLocaleString('en')} stops` : '— stops'}</span>
+                  <span className="bento-muted">{fleetText}</span>
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      </div>
+    )
+  }
+
+  // ── Mode: City image (Lynch) ──────────────────────────────────────────────
+  if (cityElement) {
+    const summaries = cities.map((c) => ({
+      city: c,
+      summary: buildLynchSummary(paneDataByCity[c.id]?.image),
+    }))
+    return (
+      <div className="bento-rail" aria-label="City image structural diagrams">
+        <section className="bento-tile">
+          <div className="bento-head">
+            <span className="bento-k">LYNCH STRUCTURE</span>
+            <span className="bento-tag">4 × 4 KM OSM</span>
+          </div>
+          <h3 className="bento-title">Paths, edges, and nodes side by side</h3>
+          {summaries.some((s) => s.summary) ? (
+            <div className="bento-stacks">
+              {summaries.map(({ city, summary }) => {
+                if (!summary) {
+                  return (
+                    <div key={city.id} className="bento-stack-row">
+                      <div className="bento-stack-head">
+                        <span className="bento-code">{city.hudClockLabel}</span>
+                        <span className="bento-val">— waiting</span>
+                      </div>
+                    </div>
+                  )
+                }
+                const pt = Math.max(1, summary.paths.total)
+                const et = Math.max(1, summary.edges.total)
+                const nt = Math.max(1, summary.nodes.total)
+                return (
+                  <div key={city.id} className="bento-lynch-city">
+                    <div className="bento-stack-head">
+                      <span className="bento-code">{city.hudClockLabel}</span>
+                      <span className="bento-muted">
+                        {summary.grained ? `grain ${summary.grainPct}%` : 'no dominant grain'}
+                      </span>
+                    </div>
+                    {summary.paths.total > 0 && (
+                      <StackedRow
+                        code="PTH"
+                        summary={`${summary.paths.linked}L · ${summary.paths.sparse}S · ${summary.paths.detached}D`}
+                        segments={[
+                          { id: 'l', pct: (summary.paths.linked / pt) * 100, color: '#34d399', label: 'Linked' },
+                          { id: 's', pct: (summary.paths.sparse / pt) * 100, color: '#f99d1b', label: 'Sparse' },
+                          { id: 'd', pct: (summary.paths.detached / pt) * 100, color: '#e53935', label: 'Detached' },
+                        ]}
+                      />
+                    )}
+                    {summary.edges.total > 0 && (
+                      <StackedRow
+                        code="EDG"
+                        summary={`${summary.edges.seam}S · ${summary.edges.partial}P · ${summary.edges.barrier}B`}
+                        segments={[
+                          { id: 'sm', pct: (summary.edges.seam / et) * 100, color: '#5b8ab0', label: 'Seam' },
+                          { id: 'pr', pct: (summary.edges.partial / et) * 100, color: '#c5a56e', label: 'Partial' },
+                          { id: 'br', pct: (summary.edges.barrier / et) * 100, color: '#e53935', label: 'Barrier' },
+                        ]}
+                      />
+                    )}
+                    {summary.nodes.total > 0 && (
+                      <StackedRow
+                        code="NOD"
+                        summary={`${summary.nodes.anchored}A · ${summary.nodes.memorable}M · ${summary.nodes.shapeless}Sh`}
+                        segments={[
+                          { id: 'a', pct: (summary.nodes.anchored / nt) * 100, color: '#34d399', label: 'Anchored' },
+                          { id: 'm', pct: (summary.nodes.memorable / nt) * 100, color: '#f99d1b', label: 'Memorable' },
+                          { id: 'sh', pct: (summary.nodes.shapeless / nt) * 100, color: '#e53935', label: 'Shapeless' },
+                          { id: 'q', pct: (summary.nodes.quiet / nt) * 100, color: '#4c515c', label: 'Quiet' },
+                        ]}
+                      />
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          ) : (
+            <p className="bento-empty">Waiting for OpenStreetMap element reads…</p>
+          )}
+          <p className="bento-note">OSM feature proxies only — not residents’ mental maps.</p>
+        </section>
+        <section className="bento-tile" aria-label="Lynch classification key">
+          <div className="bento-head">
+            <span className="bento-k">SYMBOL KEY</span>
+            <span className="bento-tag">LYNCH 1960</span>
+          </div>
+          <div className="bento-kv-list">
+            <div className="bento-kv"><span className="bento-code">PTH</span><span>L linked · S sparse · D detached</span><span className="bento-muted">p.56</span></div>
+            <div className="bento-kv"><span className="bento-code">EDG</span><span>S seam · P partial · B barrier</span><span className="bento-muted">p.63</span></div>
+            <div className="bento-kv"><span className="bento-code">NOD</span><span>A anchored · M memorable · Sh shapeless</span><span className="bento-muted">p.72</span></div>
+          </div>
+        </section>
+      </div>
+    )
+  }
+
+  // ── Mode: Satellite (default) ─────────────────────────────────────────────
+  const greenM2 = metrics.find((m) => m.id === 'green')
+  const gdpPc = metrics.find((m) => m.id === 'gdp-pc')
+  const aqiDef = metrics.find((m) => m.id === 'aqi')
+  const xDef = metrics.find((m) => m.id === xMetric)
+  const yDef = metrics.find((m) => m.id === yMetric)
+
+  return (
+    <div className="bento-rail" aria-label="Comparison diagrams">
+      <section className="bento-tile">
+        <div className="bento-head">
+          <span className="bento-k">KEY READINGS</span>
+          <span className="bento-tag">{cities.length} CITIES</span>
+        </div>
+        <h3 className="bento-title">How visible cities compare now</h3>
+        {greenM2 && (
+          <MagnitudeBars
+            title="Green / person"
+            tag="REF"
+            benchmark={{ value: 9, label: 'WHO 9 m²/person benchmark (dashed line)' }}
+            rows={cities.map((c, idx) => {
+              const v = greenM2.value(c, liveByCity[c.id] ?? null)
+              return { id: c.id, code: c.hudClockLabel, color: SERIES_COLORS[idx % SERIES_COLORS.length], value: v, text: v != null ? greenM2.format(v) : '—' }
+            })}
+          />
+        )}
+        {gdpPc && (
+          <MagnitudeBars
+            title="GDP / capita (output)"
+            tag="REF"
+            rows={cities.map((c, idx) => {
+              const v = gdpPc.value(c, liveByCity[c.id] ?? null)
+              return { id: c.id, code: c.hudClockLabel, color: SERIES_COLORS[idx % SERIES_COLORS.length], value: v, text: v != null ? gdpPc.format(v) : '—' }
+            })}
+          />
+        )}
+        {aqiDef && (
+          <MagnitudeBars
+            title="Current US AQI"
+            tag="LIVE"
+            rows={cities.map((c, idx) => {
+              const v = aqiDef.value(c, liveByCity[c.id] ?? null)
+              return { id: c.id, code: c.hudClockLabel, color: SERIES_COLORS[idx % SERIES_COLORS.length], value: v, text: v != null ? aqiDef.format(v) : '—' }
+            })}
+          />
+        )}
+      </section>
+
+      <CityRadar cities={cities} liveByCity={liveByCity} />
+
+      <section className="bento-tile split-analysis-bar" aria-label="City metric relationship model">
+        <span className="split-analysis-title">RELATIONSHIP</span>
+        <label className="split-analysis-field">
+          <span>X</span>
+          <select value={xMetric} onChange={(e) => onChangeX(e.target.value)} aria-label="Correlation X metric">
+            {metrics.map((metric) => <option key={metric.id} value={metric.id}>{metric.label}</option>)}
+          </select>
+        </label>
+        <span className="split-analysis-vs">↔</span>
+        <label className="split-analysis-field">
+          <span>Y</span>
+          <select value={yMetric} onChange={(e) => onChangeY(e.target.value)} aria-label="Correlation Y metric">
+            {metrics.map((metric) => <option key={metric.id} value={metric.id}>{metric.label}</option>)}
+          </select>
+        </label>
+
+        {correlationPoints.length >= 2 && xMetric !== yMetric && (
+          <LabeledScatter
+            points={correlationPoints.map((p) => ({
+              id: p.city.id,
+              code: p.city.hudClockLabel,
+              name: p.city.name,
+              color: colorFor(p.city.id),
+              x: p.x,
+              y: p.y,
+            }))}
+            xLabel={xDef?.shortLabel ?? xMetric}
+            yLabel={yDef?.shortLabel ?? yMetric}
+            ariaLabel="Selected city correlation scatter plot"
+            formatX={(v) => xDef ? xDef.format(v) : fmtShort(v)}
+            formatY={(v) => yDef ? yDef.format(v) : fmtShort(v)}
+          />
+        )}
+
+        {correlation ? (
+          <div className="split-analysis-result">
+            <strong>r {correlation.r >= 0 ? '+' : ''}{correlation.r.toFixed(2)}</strong>
+            <span>
+              {relationshipLabel(correlation.r)} · n={correlation.n}
+              {correlation.n >= 10 && ` · p≈${correlation.p < 0.001 ? '<0.001' : correlation.p.toFixed(3)}`}
+            </span>
+          </div>
+        ) : (
+          <div className="split-analysis-result split-analysis-result--empty">
+            <strong>{correlationPoints.length}/4 comparable cities</strong>
+            <span>{xMetric === yMetric ? 'Choose two different metrics' : 'Four cities with both values are required'}</span>
+          </div>
+        )}
+        <span className="split-analysis-caveat">association only · reference profiles use mixed years · feeds show fetch age</span>
+      </section>
+    </div>
+  )
+}

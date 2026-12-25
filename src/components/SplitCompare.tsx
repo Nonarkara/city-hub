@@ -24,6 +24,7 @@ import { fetchWeather, type CityWeather } from '../data/openmeteo'
 import { cacheTimestamp } from '../lib/cached-fetch'
 import { CityTwinWorkbench } from './CityTwinWorkbench'
 import { CityFormPanel } from './CityFormPanel'
+import { CompareDiagrams, type PaneReadoutData } from './CompareDiagrams'
 import { CITY_ELEMENTS, fetchCityImage, type CityElement, type CityImage } from '../data/city-image'
 import { freshnessLabel } from '../lib/freshness'
 import { BUILDINGS_FROM_ZOOM, coverageLine, keepCity3D, wireBuildingPopup } from '../lib/city-3d'
@@ -238,32 +239,6 @@ function relationshipLabel(r: number): string {
   return `${strength} ${r > 0 ? 'positive' : 'negative'} relationship`
 }
 
-function CorrelationPlot({ points }: { points: Array<{ city: CityConfig; x: number; y: number }> }) {
-  const width = 118
-  const height = 34
-  const pad = 4
-  const xs = points.map((p) => p.x)
-  const ys = points.map((p) => p.y)
-  const minX = Math.min(...xs)
-  const maxX = Math.max(...xs)
-  const minY = Math.min(...ys)
-  const maxY = Math.max(...ys)
-  const sx = (v: number) => pad + ((v - minX) / Math.max(1, maxX - minX)) * (width - pad * 2)
-  const sy = (v: number) => height - pad - ((v - minY) / Math.max(1, maxY - minY)) * (height - pad * 2)
-
-  return (
-    <svg className="split-correlation-plot" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Selected city correlation scatter plot">
-      <line x1={pad} y1={height - pad} x2={width - pad} y2={height - pad} />
-      <line x1={pad} y1={pad} x2={pad} y2={height - pad} />
-      {points.map((point) => (
-        <circle key={point.city.id} cx={sx(point.x)} cy={sy(point.y)} r="2.6">
-          <title>{point.city.name}: {point.x.toFixed(1)}, {point.y.toFixed(1)}</title>
-        </circle>
-      ))}
-    </svg>
-  )
-}
-
 function PaneMetricDock({ city, live, loading }: { city: CityConfig; live: CompareSnapshot | null; loading: boolean }) {
   // The envelope says how far to trust the number above it, so it must be legible
 // at every width. Measured at 1024 and 390: "REFERENCE · MIXED YEARS" and
@@ -395,9 +370,9 @@ function FormDock({ city, lens, form: { buildings: b, green: g, walk: w, stops: 
     ['Typical', say(b, (v) => (v.medianM2 === null ? '—' : `${Math.round(v.medianM2)} m²`)), 'footprint'],
     ['Green', say(g, (v) => pct(v.greenPct)), 'of area'],
   ] : lens === 'move' ? [
-    [`In ${minutes} min`, say(w, (v) => pct(v.reach[minutes])), 'ring filled'],
-    ['Detour', say(w, (v) => (v.detour === null ? '—' : `×${v.detour.toFixed(2)}`)), 'vs straight'],
-    ['Stops', say(s, (v) => v.count.toLocaleString('en')), 'places mapped'],
+    [`In ${minutes} min`, say(w, (v) => pct(v.reach[minutes])), 'ring'],
+    ['Detour', say(w, (v) => (v.detour === null ? '—' : `×${v.detour.toFixed(2)}`)), 'vs line'],
+    ['Stops', say(s, (v) => v.count.toLocaleString('en')), 'mapped'],
     liveRow(city, live),
   ] : [
     ['Green', say(g, (v) => pct(v.greenPct)), 'of area'],
@@ -425,7 +400,7 @@ function formLine(lens: FormLens, { buildings: b, green: g, walk: w }: CityForm,
   if (lens === 'move') {
     const black = live && !live.failed ? { transit: ' Black: buses, trams.', bikes: ' Black: bikes to hire.', taxis: ' Black: free taxis.' }[FLEETS[city.id].kind] : ''
     return (w === undefined ? 'Reading the street network…' : w === null ? 'No street network came back.'
-      : `Amber: reached on foot. Ring: with nothing in the way. White: stops.${black}`) + heights
+      : `Amber: reached on foot. Grey: not reached in time. Ring: with nothing in the way. White: stops.${black}`) + heights
   }
   if (lens === 'green') return (g === undefined ? 'Reading the satellite land cover…' : g === null ? 'No land cover data came back.'
     : b === null ? 'Dark: trees. Light: grass, shrubs. ESA 2021. No building outlines.'
@@ -440,7 +415,7 @@ function formLine(lens: FormLens, { buildings: b, green: g, walk: w }: CityForm,
 // ─────────────────────────────────────────────────────────────────────────────
 function CompareMapPane({
   state, onChange, onRemove, onExplore, cities, tokenAvailable, index, canRemove, trafficOn, live, liveLoading, cityElement, formLens, minutes, isPrimary,
-  view3d, viewFor, onHome, onCity, onMap,
+  view3d, viewFor, onHome, onCity, onMap, onPaneReadout,
 }: {
   state:          PaneState
   onChange:       (next: PaneState) => void
@@ -467,6 +442,7 @@ function CompareMapPane({
   /** This pane now shows another city: put its camera and zoom limits there. */
   onCity:         (id: number, mpp?: number) => void
   onMap:          (id: number, map: MapLibreMap | null) => void
+  onPaneReadout:  (cityId: string, data: PaneReadoutData) => void
 }) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef       = useRef<MapLibreMap | null>(null)
@@ -500,6 +476,17 @@ function CompareMapPane({
   const now = useRef<FormNow>({ minutes, tracks: [] })
   now.current = { minutes, tracks: fleet ? inSquare(city, fleet.tracks) : [] }
   const outlines = formLens || !city.buildings3dUrl ? form.buildings : undefined
+  const fleetSummary = useMemo(() => (formLens === 'move' ? liveRow(city, fleet) : null), [city, fleet, formLens])
+  useEffect(() => {
+    onPaneReadout(city.id, {
+      buildings: form.buildings,
+      green: form.green,
+      walk: form.walk,
+      stops: form.stops,
+      fleetSummary,
+      image,
+    })
+  }, [city.id, form.buildings, form.green, form.walk, form.stops, fleetSummary, image, onPaneReadout])
   // The square stays whole when the pane changes size or tilts, unless the
   // reader has moved the map: then it is theirs.
   refit.current = () => {
@@ -926,6 +913,8 @@ export function SplitCompare() {
   const compareSet   = useCityStore((s) => s.compareSet)
   const setSplitOpen = useUIStore((s) => s.setSplitOpen)
   const activeDate   = useUIStore((s) => s.activeDate)
+  const compareLens  = useUIStore((s) => s.compareLens)
+  const setCompareLens = useUIStore((s) => s.setCompareLens)
 
   // Includes the active city, not only the atlas and the saved custom ones. A
   // city found through search lives ephemerally in `activeCity` and is in
@@ -955,6 +944,36 @@ export function SplitCompare() {
   const [cityElement, setCityElement] = useState<CityElement | null>(null)
   const [formLens, setFormLens] = useState<FormLens | null>(null)
   const [minutes, setMinutes] = useState(10)
+  const [paneDataByCity, setPaneDataByCity] = useState<Record<string, PaneReadoutData>>({})
+  const onPaneReadout = useCallback((cityId: string, data: PaneReadoutData) => {
+    setPaneDataByCity((prev) => {
+      const cur = prev[cityId]
+      if (
+        cur &&
+        cur.buildings === data.buildings &&
+        cur.green === data.green &&
+        cur.walk === data.walk &&
+        cur.stops === data.stops &&
+        cur.fleetSummary?.[0] === data.fleetSummary?.[0] &&
+        cur.fleetSummary?.[1] === data.fleetSummary?.[1] &&
+        cur.fleetSummary?.[2] === data.fleetSummary?.[2] &&
+        cur.image === data.image
+      ) return prev
+      return { ...prev, [cityId]: data }
+    })
+  }, [])
+  // Honor one-click jumps from the single-city cockpit Look menu.
+  useEffect(() => {
+    if (!compareLens) return
+    if (compareLens === 'image') {
+      setFormLens(null)
+      setCityElement('paths')
+    } else {
+      setCityElement(null)
+      setFormLens(compareLens)
+    }
+    setCompareLens(null)
+  }, [compareLens, setCompareLens])
   // Everyone sets off at once, in every city: a minute of walking every third of a second.
   const [walking, setWalking] = useState(false)
   useEffect(() => {
@@ -1230,10 +1249,13 @@ export function SplitCompare() {
   return (
     <div className="split-compare">
       <div className="city-image-nav">
-        <button type="button" className="city-image-mode" aria-pressed={cityElement !== null} onClick={() => { setFormLens(null); setCityElement(cityElement ? null : 'paths') }} aria-label="City image"><span className="nav-long">City </span>image</button>
-        <button type="button" className="city-image-mode" aria-label="Figure-ground" aria-pressed={formLens === 'figure'} title="Buildings black, everything else blank: the same 2 × 2 km of every city" onClick={() => pickForm('figure')}>Figure<span className="nav-long">-ground</span></button>
-        <button type="button" className="city-image-mode" aria-pressed={formLens === 'green'} title="Trees, grass and shrubs as satellites see them, measured the same way in every city" onClick={() => pickForm('green')}>Green</button>
-        <button type="button" className="city-image-mode" aria-pressed={formLens === 'move'} title="How far you get on foot from the centre, and what is moving now where the city publishes it" onClick={() => pickForm('move')}>Movement</button>
+        <div className="lens-strip" role="group" aria-label="Comparison lens">
+          <button type="button" className="city-image-mode" aria-label="Satellite" aria-pressed={!formLens && !cityElement} title="Satellite and spectral imagery with live readings" onClick={() => { setFormLens(null); setCityElement(null) }}>Sat<span className="nav-long">ellite</span></button>
+          <button type="button" className="city-image-mode" aria-label="Figure-ground" aria-pressed={formLens === 'figure'} title="Buildings black, everything else blank: the same 2 × 2 km of every city" onClick={() => pickForm('figure')}>Figure<span className="nav-long">-ground</span></button>
+          <button type="button" className="city-image-mode" aria-pressed={formLens === 'green'} title="Trees, grass and shrubs as satellites see them, measured the same way in every city" onClick={() => pickForm('green')}>Green</button>
+          <button type="button" className="city-image-mode" aria-label="Movement" aria-pressed={formLens === 'move'} title="How far you get on foot from the centre, and what is moving now where the city publishes it" onClick={() => pickForm('move')}>Move<span className="nav-long">ment</span></button>
+          <button type="button" className="city-image-mode" aria-pressed={cityElement !== null} onClick={() => { setFormLens(null); setCityElement(cityElement ? null : 'paths') }} aria-label="City image"><span className="nav-long">City </span>image</button>
+        </div>
         {cityElement ? <>
           <nav aria-label="Lynch city elements">{CITY_ELEMENTS.map((element) => <button type="button" key={element.id} aria-pressed={cityElement === element.id} onClick={() => setCityElement(element.id)}>{element.label}</button>)}</nav>
           <span className="city-image-scale">Approx. 4 × 4 km study windows</span>
@@ -1246,7 +1268,7 @@ export function SplitCompare() {
             <input type="range" min={1} max={MAX_MINUTES} value={minutes} aria-label="Minutes on foot" aria-valuetext={`${minutes} minutes, ${minutes * WALK_M_PER_MIN} metres`} onChange={(e) => { setWalking(false); setMinutes(Number(e.target.value)) }} />
           </div>
           <output>min<span className="nav-long">, {minutes * WALK_M_PER_MIN} m</span></output>
-        </div> : <span className="city-image-intro">{formLens ? 'The same 2 × 2 km of every city, measured the same way.' : 'Compare the places people move through, recognise and remember.'}</span>}
+        </div> : <span className="city-image-intro">{formLens ? 'The same 2 × 2 km of every city, measured the same way.' : 'Compare cities across imagery, urban form, green cover, and walking reach.'}</span>}
         <div className="view-modes" role="group" aria-label="View">
           <button type="button" className="city-image-mode" aria-pressed={linked} title="Every map covers the same distance on the ground, and they move together" onClick={() => {
             setLinked(!linked)
@@ -1290,6 +1312,7 @@ export function SplitCompare() {
             onHome={onHome}
             onCity={onCity}
             onMap={onMap}
+            onPaneReadout={onPaneReadout}
           />
         ))}
       </div>
@@ -1298,43 +1321,25 @@ export function SplitCompare() {
         setSplitOpen(false)
         useUIStore.getState().setPlanOpen(true)
       }} />}
-      {!explorerCity && !formLens && notesOpen && (
-        <aside className="split-notes" aria-label="Comparison notes">
-          <div className="split-analysis-bar" aria-label="City metric relationship model">
-            <span className="split-analysis-title">RELATIONSHIP</span>
-            <label className="split-analysis-field">
-              <span>X</span>
-              <select value={xMetric} onChange={(e) => setXMetric(e.target.value as CompareMetricId)} aria-label="Correlation X metric">
-                {COMPARE_METRICS.map((metric) => <option key={metric.id} value={metric.id}>{metric.label}</option>)}
-              </select>
-            </label>
-            <span className="split-analysis-vs">↔</span>
-            <label className="split-analysis-field">
-              <span>Y</span>
-              <select value={yMetric} onChange={(e) => setYMetric(e.target.value as CompareMetricId)} aria-label="Correlation Y metric">
-                {COMPARE_METRICS.map((metric) => <option key={metric.id} value={metric.id}>{metric.label}</option>)}
-              </select>
-            </label>
-
-            {correlation ? (
-              <>
-                <CorrelationPlot points={correlationPoints} />
-                <div className="split-analysis-result">
-                  <strong>r {correlation.r >= 0 ? '+' : ''}{correlation.r.toFixed(2)}</strong>
-                  <span>
-                    {relationshipLabel(correlation.r)} · n={correlation.n}
-                    {correlation.n >= 10 && ` · p≈${correlation.p < 0.001 ? '<0.001' : correlation.p.toFixed(3)}`}
-                  </span>
-                </div>
-              </>
-            ) : (
-              <div className="split-analysis-result split-analysis-result--empty">
-                <strong>{correlationPoints.length}/4 comparable cities</strong>
-                <span>{xMetric === yMetric ? 'Choose two different metrics' : 'Four cities with both values are required'}</span>
-              </div>
-            )}
-            <span className="split-analysis-caveat">association only · reference profiles use mixed years · feeds show fetch age</span>
-          </div>
+      {!explorerCity && notesOpen && (
+        <aside className="split-notes" aria-label="Comparison diagrams">
+          <CompareDiagrams
+            cities={selectedCities}
+            liveByCity={liveByCity}
+            paneDataByCity={paneDataByCity}
+            formLens={formLens}
+            cityElement={cityElement}
+            minutes={minutes}
+            onSelectMinutes={(m) => { setWalking(false); setMinutes(m) }}
+            metrics={COMPARE_METRICS}
+            xMetric={xMetric}
+            yMetric={yMetric}
+            onChangeX={(id) => setXMetric(id as CompareMetricId)}
+            onChangeY={(id) => setYMetric(id as CompareMetricId)}
+            correlation={correlation}
+            correlationPoints={correlationPoints}
+            relationshipLabel={relationshipLabel}
+          />
         </aside>
       )}
       </div>
@@ -1348,6 +1353,9 @@ export function SplitCompare() {
               key={n}
               className={`split-count-btn ${count === n ? 'split-count-btn--active' : ''}`}
               onClick={() => {
+                if (n >= 6 && typeof window !== 'undefined' && window.innerWidth <= 1100) {
+                  setNotesOpen(false)
+                }
                 if (n > count) {
                   // Add panes up to n
                   setPanes((prev) => {
@@ -1383,7 +1391,7 @@ export function SplitCompare() {
           }}
           title="Keep every city on the same satellite lens and date"
           aria-pressed={syncLens}
-        >SYNC LENS</button>
+        >SYNC<span className="nav-long"> LENS</span></button>
 
         {tokenAvailable && (
           <button
@@ -1394,19 +1402,20 @@ export function SplitCompare() {
           >▦ TRAFFIC</button>
         )}
 
-        {!formLens && <button
+        <button
           type="button"
           className={`split-count-btn split-notes-btn ${notesOpen ? 'split-count-btn--active' : ''}`}
           onClick={() => setNotesOpen((v) => !v)}
           aria-pressed={notesOpen}
-          title="Show or hide the comparison notes (N) · บันทึก · 注释"
-        >NOTES</button>}
+          title="Show or hide comparison diagrams (N)"
+        >DIAGRAMS</button>
 
         <button
           className="split-toolbar-btn split-toolbar-btn--exit"
           onClick={() => setSplitOpen(false)}
+          aria-label="EXIT"
           title="Exit split (Esc)"
-        >✕ EXIT</button>
+        ><span className="nav-long">✕ </span>EXIT</button>
       </div>
     </div>
   )

@@ -153,6 +153,7 @@ export default function App() {
   const setMobileSheetOpen = useUIStore((s) => s.setMobileSheetOpen)
   const splitOpen = useUIStore((s) => s.splitOpen)
   const setSplitOpen = useUIStore((s) => s.setSplitOpen)
+  const setCompareLens = useUIStore((s) => s.setCompareLens)
   const chatOpen = useUIStore((s) => s.chatOpen)
   const setChatOpen = useUIStore((s) => s.setChatOpen)
   const actionCenterOpen = useUIStore((s) => s.actionCenterOpen)
@@ -493,6 +494,33 @@ export default function App() {
               <div className="basemap-menu-backdrop" onClick={() => setBasemapMenuOpen(false)} aria-hidden />
               <ul className="basemap-menu" role="menu">
                 <li className="basemap-menu-title" role="presentation">How you’re looking</li>
+                {/* COMPARE URBAN FORM — jump directly into side-by-side diagrams */}
+                <li role="presentation">
+                  <div className="basemap-menu-group">Compare urban form</div>
+                  <ul className="basemap-menu-sublist" role="group" aria-label="compare urban form">
+                    {([
+                      ['figure', 'Figure-ground (2 × 2 km)'],
+                      ['green', 'Green cover (ESA 10 m)'],
+                      ['move', 'Movement (walk reach)'],
+                      ['image', 'City image (Lynch)'],
+                    ] as const).map(([lens, label]) => (
+                      <li key={lens} role="none">
+                        <button
+                          role="menuitem"
+                          className="basemap-menu-item"
+                          onClick={() => {
+                            setCompareLens(lens)
+                            setSplitOpen(true)
+                            setBasemapMenuOpen(false)
+                          }}
+                        >
+                          <span className="basemap-menu-dot" style={{ background: 'transparent' }} aria-hidden />
+                          <span className="basemap-menu-label">{label}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </li>
                 {BASEMAP_GROUPS.map((group) => (
                   <li key={group.label} role="presentation">
                     <div className="basemap-menu-group">{LOOK_GROUPS[group.label] ?? group.label}</div>

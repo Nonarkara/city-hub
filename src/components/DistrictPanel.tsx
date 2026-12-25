@@ -205,7 +205,7 @@ export function DistrictPanel({ district, onClose, onDraft }: Props) {
       <div className="district-panel-header">
         <div className="district-panel-name">
           <span className="district-name-en">{formatName(district.name_en)}</span>
-          <span className="district-name-th">เขต{district.name_th}</span>
+          <span className="district-name-th" lang="th">เขต{district.name_th}</span>
         </div>
         <button className="district-panel-close" onClick={onClose} aria-label="Close">✕</button>
       </div>

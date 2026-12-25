@@ -105,19 +105,15 @@
 }
 
 /* ── Z-index scale ──────────────────────────────────────────────────────── */
+/* Canonical 6-step scale: 0 · 10 · 100 · 1000 · 1100 · 1200 */
 :root {
-  --z-base:    1;
+  --z-base:    0;
   --z-overlay: 10;
-  --z-modal:   100;
-  --z-drawer:  150;
-  --z-frame:   250;   /* top content layer: compare, panels, city chat */
-  /* Chrome — the topbar and its dropdowns — sits above every content layer.
-     Without this the city dropdown rendered at z 12 underneath the compare
-     surface at 250, so in the default view the menu opened and the map canvas
-     swallowed every click on it: the only route to any other city in the
-     world was a menu nobody could use. */
-  --z-chrome:  400;
-  --z-boot:    9999;  /* boot screen */
+  --z-drawer:  100;
+  --z-frame:   1000;  /* full-screen content frames: compare, panels, city chat */
+  --z-chrome:  1100;  /* topbar and its dropdowns, above every content layer */
+  --z-modal:   1200;  /* dialogs, command palette, toasts, onboarding */
+  --z-boot:    1200;  /* boot screen / error boundary */
 }
 
 /* ── Global resets ──────────────────────────────────────────────────────── */

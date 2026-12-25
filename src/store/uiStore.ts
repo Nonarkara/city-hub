@@ -26,6 +26,7 @@ interface UIStore {
   forecastOpen: boolean
   intelOpen: boolean
   activeWadaPlateId: number
+  compareLens: 'figure' | 'green' | 'move' | 'image' | null
 
   setGovernorMode: (v: boolean) => void
   toggleGovernorMode: () => void
@@ -49,6 +50,7 @@ interface UIStore {
   setForecastOpen: (v: boolean) => void
   setIntelOpen: (v: boolean) => void
   setActiveWadaPlateId: (id: number) => void
+  setCompareLens: (lens: 'figure' | 'green' | 'move' | 'image' | null) => void
 }
 
 export const useUIStore = create<UIStore>()((set) => ({
@@ -75,6 +77,7 @@ export const useUIStore = create<UIStore>()((set) => ({
   forecastOpen: false,
   intelOpen: false,
   activeWadaPlateId: 2,
+  compareLens: null,
 
   setGovernorMode: (v) => set({ governorMode: v }),
   toggleGovernorMode: () => set((s) => ({ governorMode: !s.governorMode })),
@@ -102,4 +105,5 @@ export const useUIStore = create<UIStore>()((set) => ({
   setForecastOpen: (v) => set({ forecastOpen: v }),
   setIntelOpen: (v) => set({ intelOpen: v }),
   setActiveWadaPlateId: (id) => set({ activeWadaPlateId: id }),
+  setCompareLens: (lens) => set({ compareLens: lens }),
 }))

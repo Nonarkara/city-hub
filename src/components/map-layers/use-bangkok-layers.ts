@@ -1088,7 +1088,7 @@ async function addTraffyIssues(map: MapLibre) {
         '#6b7280',  // < 10
         10,  '#d97706',  // < 50
         50,  '#ef4444',  // < 200
-        200, '#7c3aed',  // 200+
+        200, '#991b1b',  // 200+
       ],
       'circle-opacity': 0.85,
       'circle-stroke-color': '#0a0a0a',

@@ -353,7 +353,7 @@ export const BangkokIntelligence = memo(function BangkokIntelligence() {
     { label: 'SERVICES',     pct: B.sectorServices,       color: '#f59e0b' },
     { label: 'MANUFACTURING',pct: B.sectorManufacturing,  color: '#60a5fa' },
     { label: 'GOVERNMENT',   pct: B.sectorGovernment,     color: '#34d399' },
-    { label: 'CONSTRUCTION', pct: B.sectorConstruction,   color: '#a78bfa' },
+    { label: 'CONSTRUCTION', pct: B.sectorConstruction,   color: '#c5a56e' },
     { label: 'AGRICULTURE',  pct: B.sectorAgriculture,    color: '#fb7185' },
     { label: 'OTHER',        pct: B.sectorOther,          color: 'rgba(245,245,240,0.4)' },
   ]
@@ -422,7 +422,7 @@ export const BangkokIntelligence = memo(function BangkokIntelligence() {
       {/* ── Demographics deep-dive ── */}
       <div className="ki-block">
         <div className="ki-block-head">
-          <span>DEMOGRAPHICS · โครงสร้างประชากร</span>
+          <span>DEMOGRAPHICS · <span lang="th">โครงสร้างประชากร</span></span>
           <span className="ki-block-val">{B.popRegistered}/{B.popMetro}<span className="ki-vs"> M BMA/region</span></span>
         </div>
         <div className="ki-block-grid">
@@ -451,7 +451,7 @@ export const BangkokIntelligence = memo(function BangkokIntelligence() {
       {/* ── Shadow population (kept — the headline structural signal) ── */}
       <div className="ki-block">
         <div className="ki-block-head">
-          <span>SHADOW POPULATION · ประชากรแฝง</span>
+          <span>SHADOW POPULATION · <span lang="th">ประชากรแฝง</span></span>
           <span className="ki-block-tag">{B.shadowDistricts}/{B.totalDistricts} SHRINKING</span>
         </div>
         <div className="ki-block-note">
@@ -479,7 +479,7 @@ export const BangkokIntelligence = memo(function BangkokIntelligence() {
           <div className="ki-block-head">
             <span>
               <span className="ki-live-sm"><span className="ki-live-dot" aria-hidden />LIVE</span>
-              {' '}iTIC TRAFFIC · จราจรสด
+              {' '}iTIC TRAFFIC · <span lang="th">จราจรสด</span>
             </span>
             {trafficIdx && (
               <span
@@ -555,7 +555,7 @@ export const BangkokIntelligence = memo(function BangkokIntelligence() {
       {/* ── Real estate (NEW) ── */}
       <div className="ki-block">
         <div className="ki-block-head">
-          <span>REAL ESTATE · อสังหาริมทรัพย์</span>
+          <span>REAL ESTATE · <span lang="th">อสังหาริมทรัพย์</span></span>
           <span className="ki-block-val">P/I {B.priceToIncome}<span className="ki-vs"> yr</span></span>
         </div>
         <div className="ki-block-grid">
@@ -584,7 +584,7 @@ export const BangkokIntelligence = memo(function BangkokIntelligence() {
       {/* ── Infrastructure (NEW) ── */}
       <div className="ki-block">
         <div className="ki-block-head">
-          <span>INFRASTRUCTURE · ขนส่งมวลชน</span>
+          <span>INFRASTRUCTURE · <span lang="th">ขนส่งมวลชน</span></span>
           <span className="ki-block-val">{(B.btsSkytrainKm + B.mrtBlueKm + B.mrtPurpleKm + B.arlKm).toFixed(0)}<span className="ki-vs"> km rail</span></span>
         </div>
         <div className="ki-block-grid ki-block-grid--3">
@@ -627,7 +627,7 @@ export const BangkokIntelligence = memo(function BangkokIntelligence() {
       {/* ── Governance (NEW) ── */}
       <div className="ki-block">
         <div className="ki-block-head">
-          <span>GOVERNANCE · การปกครอง</span>
+          <span>GOVERNANCE · <span lang="th">การปกครอง</span></span>
           <span className="ki-block-val">{B.districts}<span className="ki-vs"> districts · </span>{B.subDistricts}<span className="ki-vs"> khwaeng</span></span>
         </div>
         <div className="ki-block-note">
@@ -641,7 +641,7 @@ export const BangkokIntelligence = memo(function BangkokIntelligence() {
       {/* ── Climate & subsidence (NEW) ── */}
       <div className="ki-block">
         <div className="ki-block-head">
-          <span>CLIMATE &amp; SUBSIDENCE · การทรุดตัว</span>
+          <span>CLIMATE &amp; SUBSIDENCE · <span lang="th">การทรุดตัว</span></span>
           <span className="ki-block-tag" style={{ color: '#fb8c00' }}>−{B.sinkingRate} CM/YR</span>
         </div>
         <div className="ki-block-grid">
@@ -674,7 +674,7 @@ export const BangkokIntelligence = memo(function BangkokIntelligence() {
       {/* ── Innovation & digital (NEW) ── */}
       <div className="ki-block">
         <div className="ki-block-head">
-          <span>INNOVATION &amp; DIGITAL · นวัตกรรม</span>
+          <span>INNOVATION &amp; DIGITAL · <span lang="th">นวัตกรรม</span></span>
           <span className="ki-block-val">{B.smartCityRank}<span className="ki-vs"> IMD Smart City</span></span>
         </div>
         <div className="ki-block-grid">
@@ -707,7 +707,7 @@ export const BangkokIntelligence = memo(function BangkokIntelligence() {
       {/* ── Comparison with peer ASEAN capitals (NEW) ── */}
       <div className="ki-block">
         <div className="ki-block-head">
-          <span>ASEAN CAPITAL PEERS · เปรียบเทียบ</span>
+          <span>ASEAN CAPITAL PEERS · <span lang="th">เปรียบเทียบ</span></span>
           <span className="ki-block-tag">6 CAPITALS</span>
         </div>
         <PeerRow metric="gdp"      label="METRO GDP (B USD)" max={500} />
@@ -724,7 +724,7 @@ export const BangkokIntelligence = memo(function BangkokIntelligence() {
       {/* ── Major projects pipeline (NEW) ── */}
       <div className="ki-block">
         <div className="ki-block-head">
-          <span>PROJECT PIPELINE · โครงการ</span>
+          <span>PROJECT PIPELINE · <span lang="th">โครงการ</span></span>
           <span className="ki-block-tag">{B.projects.length} ACTIVE</span>
         </div>
         <div className="ki-projects">
@@ -750,7 +750,7 @@ export const BangkokIntelligence = memo(function BangkokIntelligence() {
       {/* ── Historical timeline (NEW) ── */}
       <div className="ki-block">
         <div className="ki-block-head">
-          <span>HISTORICAL TIMELINE · ประวัติศาสตร์</span>
+          <span>HISTORICAL TIMELINE · <span lang="th">ประวัติศาสตร์</span></span>
           <span className="ki-block-tag">1782 → TODAY</span>
         </div>
         <div className="ki-timeline">

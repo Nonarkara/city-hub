@@ -2,14 +2,12 @@ import { expect, test } from '@playwright/test'
 
 // The cockpit header was 547px wide in a 390px phone: Research, the feed dot and
 // More sat off screen, unreachable (audit 24 Dec 2026). Every header control
-// must be on screen at the narrowest phones, and the city name must be shown.
-for (const width of [320, 390]) test(`every header control is on screen at ${width} px`, async ({ page }) => {
+// must be on screen on narrow phones AND tablets (768–1024px, handoff 25 Dec 2026).
+for (const width of [320, 390, 768, 820, 900, 1024]) test(`every header control is on screen at ${width} px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 844 })
   await page.goto('/?city=bangkok&lens=esri-imagery', { waitUntil: 'domcontentloaded' })
   const bar = page.locator('header.topbar')
-  // In dev, Vite injects the CSS after load: measure once the map is up.
   await expect(page.locator('.maplibregl-ctrl-scale').first()).toBeAttached()
-  // A first visit opens Compare, whose header is already compact: leave it.
   const exit = page.getByRole('button', { name: /EXIT/ })
   if (await exit.count()) await exit.click()
   await expect(page.locator('.split-compare')).toHaveCount(0)
@@ -18,7 +16,11 @@ for (const width of [320, 390]) test(`every header control is on screen at ${wid
     off: [...h.querySelectorAll('button')].filter((b) => (b as HTMLElement).offsetParent && b.getBoundingClientRect().right > innerWidth + 1).map((b) => b.textContent),
   }))
   expect(fit).toEqual({ over: 0, off: [] })
-  await expect(bar.locator('.topbar-city-btn')).toContainText('Bangkok')
+  if (width < 768) {
+    await expect(bar.locator('.topbar-city-btn')).toContainText('Bangkok')
+  } else {
+    await expect(bar.locator('.topbar-city-select-btn')).toContainText('Bangkok')
+  }
 })
 
 test('secondary text is never the browser default black', async ({ page }) => {

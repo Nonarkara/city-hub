@@ -109,8 +109,8 @@ function BriefSection({ brief, onAction }: { brief: MorningBrief; onAction: (dra
       </div>
 
       <div className="brief-body">
-        {paragraphs.map((p, i) => (
-          <p key={i} className="brief-paragraph">{p}</p>
+        {paragraphs.map((p) => (
+          <p key={p.slice(0, 48)} className="brief-paragraph">{p}</p>
         ))}
       </div>
 
@@ -119,8 +119,8 @@ function BriefSection({ brief, onAction }: { brief: MorningBrief; onAction: (dra
           <div className="brief-sep">—</div>
           <div className="brief-gaps">
             <div className="brief-aside">the data has gaps</div>
-            {brief.gaps.map((g, i) => (
-              <div key={i} className={`brief-gap brief-gap--${g.severity}`}>
+            {brief.gaps.map((g) => (
+              <div key={`${g.severity}-${g.headline}`} className={`brief-gap brief-gap--${g.severity}`}>
                 <span className="brief-gap-bullet">·</span>
                 <span className="brief-gap-headline">{g.headline}</span>
                 <span className="brief-gap-detail">{g.detail}</span>
@@ -145,8 +145,8 @@ function BriefSection({ brief, onAction }: { brief: MorningBrief; onAction: (dra
           <div className="brief-sep">—</div>
           <div className="brief-benchmarks">
             <div className="brief-aside">benchmarks</div>
-            {brief.benchmarks.map((b, i) => (
-              <div key={i} className="brief-benchmark">
+            {brief.benchmarks.map((b) => (
+              <div key={`${b.label}-${b.value}`} className="brief-benchmark">
                 <span className="brief-benchmark-label">{b.label}</span>
                 <span className="brief-benchmark-val">{b.value}</span>
                 <span className="brief-benchmark-comp">{b.comparison}</span>
@@ -162,7 +162,7 @@ function BriefSection({ brief, onAction }: { brief: MorningBrief; onAction: (dra
           <div className="brief-actions">
             <div className="brief-aside">hands that can move</div>
             {brief.actions.slice(0, 3).map((a, i) => (
-              <div key={i} className="brief-action">
+              <div key={`${a.label}-${a.detail}`} className="brief-action">
                 <span className="brief-action-num">{i + 1}</span>
                 <div className="brief-action-body">
                   <span className="brief-action-label">{a.label}</span>

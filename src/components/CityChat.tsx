@@ -165,7 +165,7 @@ export function CityChat({ activeCity }: { activeCity: CityConfig }) {
           </div>
         ) : (
           messages.map((m, i) => (
-            <div key={i} className={`citychat-msg citychat-msg--${m.role}`}>
+            <div key={`${m.role}-${m.content.slice(0, 24)}-${i}`} className={`citychat-msg citychat-msg--${m.role}`}>
               {m.content || (busy && i === messages.length - 1 ? <span className="citychat-cursor">▍</span> : '')}
             </div>
           ))

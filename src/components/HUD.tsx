@@ -132,8 +132,8 @@ export function HUD({ map, activeCity }: HUDProps) {
           title={`Sanzo Wada Plate ${currentPlate.plateNumber}: ${currentPlate.colors.map((c) => c.name).join(' + ')}`}
         >
           <span className="hud-wada-swatches" aria-hidden>
-            {currentPlate.colors.map((c, i) => (
-              <span key={i} className="hud-wada-swatch" style={{ background: c.hex }} />
+            {currentPlate.colors.map((c) => (
+              <span key={`${c.name}-${c.hex}`} className="hud-wada-swatch" style={{ background: c.hex }} />
             ))}
           </span>
           <span className="hud-wada-label">P.{currentPlate.plateNumber}</span>
