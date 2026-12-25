@@ -10558,7 +10558,7 @@
     width: min(344px, calc(100vw - 248px - var(--rp)));
   }
   .time-scrubber {
-    width: min(344px, calc(100% - 244px - var(--rp)));
+    width: min(460px, calc(100% - 244px - var(--rp)));  /* 344px left the slider 21px */
   }
 }
 
