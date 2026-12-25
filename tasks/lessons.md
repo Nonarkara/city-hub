@@ -61,3 +61,8 @@
 - **What went wrong:** After `window.location.reload()` in the preview, the in-page viewport size persisted at 1280×720 but the screenshot tool rendered the app within a much larger frame with extensive black letterbox.
 - **Correct behavior:** Verify via `preview_eval` (which reports the true viewport) before assuming the screenshot is broken. Use `preview_resize` to set explicit dimensions — preset names sometimes reset to the wrong defaults.
 - **Treatment:** Trust eval over screenshot for layout state. Screenshots are still useful for color and visual style verification when the viewport renders correctly.
+
+## 2026-12-26 · Longdo `mode=traffic` is a street map, not traffic
+- **What went wrong:** the Bangkok traffic layer used `mode=traffic`, an opaque street map with no congestion on it, so it hid the satellite and showed no traffic.
+- **Correct behaviour:** use `mode=trafficoverlay` (transparent, green/amber/red, up to zoom 15). It sends no CORS header, so it goes through the worker's `/longdo` route.
+- **How to recognise:** look at one raw tile. If it has no transparent pixels, it is a basemap, not an overlay.
