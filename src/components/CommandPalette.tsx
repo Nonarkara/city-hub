@@ -14,6 +14,7 @@
  * Aesthetic: floating panel centered upper-third, amber accent, mono labels,
  * hairline border, no shadow, no rounding (§14).
  */
+import type { Ground, Structure } from '../lib/form-layers'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { BANGKOK_LAYERS } from '../config/bangkok-layers'
 import { useDistrictData, type DistrictSummary } from '../hooks/useDistrictData'
@@ -53,7 +54,7 @@ interface CommandPaletteProps {
   onSetChat:       (v: boolean) => void
   compare3d?:      boolean
   onToggleCompare3d?: () => void
-  onOpenCompareLens?: (lens: 'figure' | 'green' | 'shade' | 'move' | 'image') => void
+  onOpenCompareLens?: (layer: Ground | Structure) => void
 }
 
 function fmtDistrictName(en: string): string {
@@ -152,6 +153,7 @@ export function CommandPalette({
         { kind: 'action' as const, id: 'cmp-green',  label: 'COMPARE · GREEN COVER (ESA 10 M)',   sub: 'LENS · SPLIT', exec: () => onOpenCompareLens('green') },
         { kind: 'action' as const, id: 'cmp-shade',  label: 'COMPARE · SUN AND SHADE (BY HOUR)',  sub: 'LENS · SPLIT', exec: () => onOpenCompareLens('shade') },
         { kind: 'action' as const, id: 'cmp-move',   label: 'COMPARE · MOVEMENT (WALK REACH)',    sub: 'LENS · SPLIT', exec: () => onOpenCompareLens('move') },
+        { kind: 'action' as const, id: 'cmp-syntax', label: 'COMPARE · SPACE SYNTAX (HILLIER)',   sub: 'LENS · SPLIT', exec: () => onOpenCompareLens('syntax') },
         { kind: 'action' as const, id: 'cmp-image',  label: 'COMPARE · CITY IMAGE (LYNCH)',       sub: 'LENS · SPLIT', exec: () => onOpenCompareLens('image') },
       ] : []),
       ...(onToggleCompare3d ? [

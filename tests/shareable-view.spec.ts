@@ -26,7 +26,7 @@ test('default pair URLs stay compact and backward compatible', () => {
   expect(parsed.cityKey).toBe('kranj')
   expect(parsed.lens).toBe('esri-imagery')
   expect(parsed.mode).toBe('compare')
-  expect(parsed.view).toBeNull()
+  expect([parsed.ground, parsed.over]).toEqual([null, null])
   expect(parsed.min).toBe(10)
   expect(parsed.is3d).toBe(false)
 })
@@ -39,8 +39,10 @@ test('compare Movement, 3D, and custom cities round-trip cleanly', () => {
     overlays: ['night', 'radar'],
     globeView: false,
     splitOpen: true,
-    compareLens: 'move',
-    compareElement: 'paths',
+    compareGround: 'green',
+    compareOver: 'move',
+    compareFlow: 'through',
+    compareElement: 'all',
     compareMinutes: 6,
     compareHour: 15,
     compareWeather: 'off',
@@ -48,7 +50,7 @@ test('compare Movement, 3D, and custom cities round-trip cleanly', () => {
     comparePaneCities: ['bangkok', 'singapore', 'tallinn'],
   })
   const parsed = parseShareView(`?${query}`, VALID_BASEMAPS, VALID_CITIES)
-  expect(parsed.view).toBe('move')
+  expect([parsed.ground, parsed.over]).toEqual(['green', 'move'])
   expect(parsed.min).toBe(6)
   expect(parsed.is3d).toBe(true)
   expect(parsed.cities).toEqual(['bangkok', 'singapore', 'tallinn'])
@@ -63,7 +65,9 @@ test('city image element and cockpit mode round-trip cleanly', () => {
     overlays: [],
     globeView: false,
     splitOpen: true,
-    compareLens: 'image',
+    compareGround: null,
+    compareOver: 'image',
+    compareFlow: 'through',
     compareElement: 'edges',
     compareMinutes: 10,
     compareHour: 15,
@@ -72,7 +76,7 @@ test('city image element and cockpit mode round-trip cleanly', () => {
     comparePaneCities: ['bangkok', 'kranj'],
   })
   const parsedImg = parseShareView(`?${imageQuery}`, VALID_BASEMAPS, VALID_CITIES)
-  expect(parsedImg.view).toBe('image')
+  expect([parsedImg.ground, parsedImg.over]).toEqual([null, 'image'])
   expect(parsedImg.el).toBe('edges')
 
   const cockpitQuery = serializeShareView({
@@ -82,7 +86,9 @@ test('city image element and cockpit mode round-trip cleanly', () => {
     overlays: [],
     globeView: false,
     splitOpen: false,
-    compareLens: 'move',
+    compareGround: 'figure',
+    compareOver: 'move',
+    compareFlow: 'through',
     compareElement: 'edges',
     compareMinutes: 6,
     compareHour: 15,
@@ -102,8 +108,8 @@ test('unknown cities, out-of-range minutes, and invalid lens values are clamped/
     VALID_BASEMAPS,
     VALID_CITIES,
   )
-  expect(parsed.view).toBeNull()
-  expect(parsed.el).toBe('paths')
+  expect([parsed.ground, parsed.over, parsed.flow]).toEqual([null, null, 'through'])
+  expect(parsed.el).toBe('all')
   expect(parsed.min).toBe(12)
   expect(parsed.cities).toEqual(['bangkok', 'singapore'])
 })
@@ -111,12 +117,20 @@ test('unknown cities, out-of-range minutes, and invalid lens values are clamped/
 test('the hour of the sun and the weather over 3D travel in the link', () => {
   const state = {
     cityId: 'bangkok', basemap: 'esri-imagery', date: '', overlays: [], globeView: false, splitOpen: true,
-    compareLens: 'shade' as const, compareElement: 'paths' as const, compareMinutes: 10, compareHour: 8,
+    compareGround: 'shade' as const, compareOver: 'syntax' as const, compareFlow: 'to' as const, compareElement: 'all' as const, compareMinutes: 10, compareHour: 8,
     compareWeather: 'snow' as const, compare3d: true, comparePaneCities: ['bangkok', 'kranj'],
   }
   const back = parseShareView(`?${serializeShareView(state)}`, VALID_BASEMAPS, VALID_CITIES)
-  expect([back.view, back.hour, back.weather]).toEqual(['shade', 8, 'snow'])
+  expect([back.ground, back.over, back.flow, back.hour, back.weather]).toEqual(['shade', 'syntax', 'to', 8, 'snow'])
   expect(serializeShareView({ ...state, compare3d: false })).not.toContain('wx=')
   const bad = parseShareView('?view=shade&hour=99&wx=locusts', VALID_BASEMAPS, VALID_CITIES)
   expect([bad.hour, bad.weather]).toEqual([18, 'off'])
+})
+
+test('links from before there were two groups open what they showed then', () => {
+  const at = (q: string) => { const v = parseShareView(q, VALID_BASEMAPS, VALID_CITIES); return [v.ground, v.over, v.el] }
+  expect(at('?view=move&min=6')).toEqual(['figure', 'move', 'all'])
+  expect(at('?view=image')).toEqual([null, 'image', 'paths'])
+  expect(at('?view=image&el=edges')).toEqual([null, 'image', 'edges'])
+  expect(at('?view=green')).toEqual(['green', null, 'all'])
 })

@@ -17,7 +17,7 @@ const ensureDiagramsOpen = async (page: Page) => {
 
 test('comparison lens toggles are explicit, clear, and swap bento diagrams', async ({ page }) => {
   await openCompare(page)
-  const nav = page.getByRole('group', { name: 'Comparison lens' })
+  const nav = page.locator('.city-image-nav')
   await expect(nav).toBeVisible()
   await expect(nav.getByRole('button', { name: 'Satellite', exact: true })).toHaveAttribute('aria-pressed', 'true')
 
@@ -40,6 +40,12 @@ test('comparison lens toggles are explicit, clear, and swap bento diagrams', asy
   await expect(page.locator('.bento-rail')).toContainText('REACH · 1–12 MIN')
   await expect(page.locator('.bento-rail')).toContainText('FRICTION & DETOUR')
 
+  await nav.getByRole('button', { name: 'Space syntax', exact: true }).click()
+  await expect(page.locator('.bento-rail')).toContainText('THROUGH MOVEMENT')
+  await nav.getByRole('button', { name: 'City image', exact: true }).click()
+  await expect(page.locator('.bento-rail')).toContainText('FIVE ELEMENTS')
+
+  await nav.getByRole('button', { name: 'City image', exact: true }).click()
   await nav.getByRole('button', { name: 'Satellite', exact: true }).click()
   await expect(nav.getByRole('button', { name: 'Satellite', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('.bento-rail')).toContainText('KEY READINGS')

@@ -224,9 +224,9 @@ export type TileLayers = Record<string, VectorTileLayer>
 
 /** Every map tile the measured square touches, opened. `read` answers nothing
  *  where the source has no tile. */
-export async function readSquare<T>(center: [number, number], read: (x: number, y: number) => Promise<ArrayBuffer | undefined>, each: (layers: TileLayers, x: number, y: number) => T): Promise<T[]> {
+export async function readSquare<T>(center: [number, number], read: (x: number, y: number) => Promise<ArrayBuffer | undefined>, each: (layers: TileLayers, x: number, y: number) => T, side = FORM_WINDOW_M): Promise<T[]> {
   const [{ VectorTile }, { PbfReader }] = await Promise.all([import('@mapbox/vector-tile'), import('pbf')])
-  const win = squareAround(center, FORM_WINDOW_M)
+  const win = squareAround(center, side)
   const n = 2 ** TILE_ZOOM
   const col = (lng: number) => Math.floor(((lng + 180) / 360) * n)
   const row = (lat: number) => Math.floor(((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n)
@@ -239,14 +239,28 @@ export async function readSquare<T>(center: [number, number], read: (x: number, 
 }
 
 /** The same, from one theme of the newest Overture release. */
-export async function readOverture<T>(theme: string, center: [number, number], each: (layers: TileLayers, x: number, y: number) => T): Promise<{ tiles: T[]; release: string }> {
+export async function readOverture<T>(theme: string, center: [number, number], each: (layers: TileLayers, x: number, y: number) => T, side?: number): Promise<{ tiles: T[]; release: string }> {
   const key = `form/overture/${theme}`
   const { archive, release } = await cachedFetch(key, () => openOverture(theme), DAY)
   const tiles = await readSquare(center, async (x, y) => (await archive.getZxy(TILE_ZOOM, x, y, timeoutSignal(45_000)).catch((err: unknown) => {
     invalidateCache(key) // the archive remembers a failed read; the next try needs a new one
     throw err
-  }))?.data, each)
+  }))?.data, each, side)
   return { tiles, release }
+}
+
+/** The same, from OpenFreeMap's copy of OpenStreetMap: the tiles that carry the names. */
+export async function readStreetMap<T>(center: [number, number], each: (layers: TileLayers, x: number, y: number) => T, side?: number): Promise<T[]> {
+  const template = await cachedFetch('form/openfreemap', async () => {
+    const res = await fetch('https://tiles.openfreemap.org/planet', { signal: timeoutSignal(15_000) })
+    if (!res.ok) throw new Error(`OpenFreeMap ${res.status}`)
+    return ((await res.json()) as { tiles: string[] }).tiles[0]
+  }, DAY)
+  return readSquare(center, async (x, y) => {
+    const res = await fetch(template.replace('{z}', String(TILE_ZOOM)).replace('{x}', String(x)).replace('{y}', String(y)), { signal: timeoutSignal(30_000) })
+    if (!res.ok) throw new Error(`OpenFreeMap ${res.status}`)
+    return res.arrayBuffer()
+  }, each, side)
 }
 
 export function fetchFormBuildings(city: Pick<CityConfig, 'center'>): Promise<FormBuildings> {

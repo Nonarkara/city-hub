@@ -22,6 +22,7 @@ test('Lynch elements change both maps and preserve return to satellite', async (
   })
   await page.goto('/')
   await page.getByRole('button', { name: 'City image', exact: true }).click()
+  await page.getByRole('button', { name: 'Paths', exact: true }).click()
   // Paths is the opening lens, and it reports measured structure rather than a
   // raw feature count: one named route, nothing joining it, so detached. The
   // surface strip owns that city's counts; the primary caption carries the
@@ -77,6 +78,7 @@ test('city image provides retry when public data fails', async ({ page }) => {
   await page.route(OVERPASS_PROXY, (route) => route.fulfill({ status: 503, body: 'Unavailable' }))
   await page.goto('/')
   await page.getByRole('button', { name: 'City image', exact: true }).click()
+  await page.getByRole('button', { name: 'Paths', exact: true }).click()
   await expect(page.locator('.city-image-caption').first()).toContainText('Public map data unavailable', { timeout: 20_000 })
   await expect(page.getByRole('button', { name: 'Retry', exact: true }).first()).toBeVisible()
 })
@@ -101,6 +103,7 @@ test('city image keeps the basemap instead of blanking the pane', async ({ page 
 
   await page.goto('/')
   await page.getByRole('button', { name: 'City image', exact: true }).click()
+  await page.getByRole('button', { name: 'Paths', exact: true }).click()
   await expect(page.locator('.city-image-caption').first()).toContainText('Public map data unavailable', { timeout: 20_000 })
   // Fitting the study window moves the camera, so a surviving basemap keeps
   // asking for tiles. A stripped style asks for none.
@@ -208,6 +211,7 @@ test('the form readout shows all five elements at once, in Lynch’s vocabulary'
   })
   await page.goto('/')
   await page.getByRole('button', { name: 'City image', exact: true }).click()
+  await page.getByRole('button', { name: 'Paths', exact: true }).click()
   const form = page.locator('.form-panel').first()
   await expect(form).toContainText('PATHS')
   await expect(form).toContainText('EDGES')
@@ -284,6 +288,7 @@ test('the form strip never strands a reading in a half-empty row', async ({ page
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/')
     await page.getByRole('button', { name: 'City image', exact: true }).click()
+  await page.getByRole('button', { name: 'Paths', exact: true }).click()
     await expect(page.locator('.form-strip')).toBeVisible()
 
     const grid = await page.locator('.form-strip').evaluate((strip) => {

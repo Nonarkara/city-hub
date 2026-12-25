@@ -8,6 +8,7 @@
  * - Green: ESA WorldCover 100% stacks, 300 m green-access bars
  * - Sun: shade and sun height by hour, one line per city
  * - Movement: interactive 1–12 min walk-reach curve, detour bars, fleet status
+ * - Space syntax: how much of the movement the busiest streets carry
  * - City image: cross-city Lynch structure bars (paths / edges / nodes / grain)
  */
 import type { CityConfig } from '../config/cities'
@@ -15,6 +16,8 @@ import type { FormBuildings, FormGreen } from '../data/city-form'
 import type { CityImage } from '../data/city-image'
 import { MAX_MINUTES, WALK_M_PER_MIN, type CityStops, type CityWalk } from '../data/city-walk'
 import { SHADE_HOURS, type CityShade } from '../data/city-shade'
+import type { WholeImage } from '../data/whole-image'
+import type { CitySyntax } from '../lib/space-syntax'
 import type { CityAQI } from '../data/openmeteo-aq'
 import type { CityWeather } from '../data/openmeteo'
 import type { FormLens } from '../lib/form-layers'
@@ -54,8 +57,10 @@ export interface PaneReadoutData {
   walk?: CityWalk | null
   stops?: CityStops | null
   shade?: CityShade | null
+  syntax?: CitySyntax | null
   fleetSummary?: [string, string, string] | null
   image?: CityImage | null
+  whole?: WholeImage | null
 }
 
 interface CompareDiagramsProps {
@@ -834,7 +839,74 @@ export function CompareDiagrams({
     )
   }
 
+  if (formLens === 'syntax') {
+    const rows = (value: (x: CitySyntax) => number, text: (v: number) => string) => cities.map((c, idx) => {
+      const x = paneDataByCity[c.id]?.syntax
+      return { id: c.id, code: c.hudClockLabel, color: SERIES_COLORS[idx % SERIES_COLORS.length], value: x ? value(x) : null, text: x ? text(value(x)) : '—' }
+    })
+    const drawn = cities.flatMap((c, idx) => { const x = paneDataByCity[c.id]?.syntax; return x ? [{ c, x, color: SERIES_COLORS[idx % SERIES_COLORS.length] }] : [] })
+    const px = (k: number) => 24 + (k / 20) * 206, py = (v: number) => 108 - v
+    const bars = { highlightedCityId, onHighlightCity, onExploreCity }
+    return (
+      <div className="bento-rail" aria-label="Space syntax diagrams">
+        <section className="bento-tile">
+          <div className="bento-head">
+            <span className="bento-k">THROUGH MOVEMENT</span>
+            <span className="bento-tag">MODEL, 800 M</span>
+          </div>
+          <h3 className="bento-title">How much of the walking the busiest streets carry</h3>
+          <svg className="bento-svg" viewBox="0 0 240 124" role="img" aria-label={`Share of modelled walking distance by share of street length. ${drawn.map(({ c, x }) => `${c.name}: the busiest tenth carries ${Math.round(x.top10)}%`).join('. ')}`}>
+            {[0, 50, 100].map((v) => <g key={v}>
+              <line x1={24} x2={230} y1={py(v)} y2={py(v)} stroke="rgba(247, 245, 239, 0.14)" />
+              <text className="bento-svg-tick" x={20} y={py(v) + 3} textAnchor="end">{v}</text>
+            </g>)}
+            <line x1={px(2)} x2={px(2)} y1={py(100)} y2={py(0)} stroke="var(--fg)" strokeDasharray="2 2" opacity={0.6} />
+            {drawn.map(({ c, x, color }) => <polyline key={c.id} fill="none" stroke={color} strokeWidth={highlightedCityId === c.id ? 3 : 1.6} points={x.curve.map((v, k) => `${px(k).toFixed(1)},${py(v).toFixed(1)}`).join(' ')} />)}
+            <text className="bento-svg-tick" x={px(2)} y={120} textAnchor="middle">10%</text>
+            <text className="bento-svg-axis" x={230} y={120} textAnchor="end">OF LENGTH, BUSIEST FIRST</text>
+          </svg>
+          <MagnitudeBars title="Walking on the busiest tenth" tag="% OF DISTANCE" maxOverride={100} rows={rows((x) => x.top10, (v) => `${Math.round(v)}%`)} {...bars} />
+        </section>
+        <section className="bento-tile">
+          <div className="bento-head">
+            <span className="bento-k">FINDING THE WAY</span>
+            <span className="bento-tag">LOWER = PLAINER</span>
+          </div>
+          <h3 className="bento-title">How much turning to reach a street nearby</h3>
+          <MagnitudeBars title="Average turning" tag="RIGHT ANGLES" rows={rows((x) => x.turns, (v) => v.toFixed(1))} {...bars} />
+          <MagnitudeBars title="Street pieces within 800 m" tag="ON FOOT" rows={rows((x) => x.near, (v) => Math.round(v).toLocaleString('en'))} {...bars} />
+          <p className="bento-note">After Hillier. A piece runs from one junction to the next. Footpaths count, so well-mapped cities show more pieces.</p>
+        </section>
+      </div>
+    )
+  }
+
   // ── Mode: City image (Lynch) ──────────────────────────────────────────────
+  if (cityElement === 'all') {
+    const bars = (title: string, tag: string, pick: (w: WholeImage) => number) => (
+      <MagnitudeBars title={title} tag={tag} highlightedCityId={highlightedCityId} onHighlightCity={onHighlightCity} onExploreCity={onExploreCity} rows={cities.map((c, idx) => {
+        const w = paneDataByCity[c.id]?.whole
+        return { id: c.id, code: c.hudClockLabel, color: SERIES_COLORS[idx % SERIES_COLORS.length], value: w ? pick(w) : null, text: w ? Math.round(pick(w)).toLocaleString('en') : '—' }
+      })} />
+    )
+    return (
+      <div className="bento-rail" aria-label="City image diagrams">
+        <section className="bento-tile">
+          <div className="bento-head">
+            <span className="bento-k">FIVE ELEMENTS</span>
+            <span className="bento-tag">4 × 4 KM</span>
+          </div>
+          <h3 className="bento-title">What each centre gives you to find your way by</h3>
+          {bars('Paths', 'KM DRAWN', (w) => w.amount.paths)}
+          {bars('Edges', 'KM DRAWN', (w) => w.amount.edges)}
+          {bars('Districts', 'NAMED', (w) => w.amount.districts)}
+          {bars('Nodes', 'STATIONS, MARKETS', (w) => w.amount.nodes)}
+          {bars('Landmarks', 'SIGHTS', (w) => w.amount.landmarks)}
+          <p className="bento-note">What volunteers have mapped, not what residents remember. A dual road counts twice.</p>
+        </section>
+      </div>
+    )
+  }
   if (cityElement) {
     const summaries = cities.map((c) => ({
       city: c,

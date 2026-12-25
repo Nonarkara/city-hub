@@ -1,20 +1,28 @@
 /**
- * Figure-ground, green and movement, drawn over whatever lens a pane shows.
- * The sheet hides the photo; what is left is exactly what data/city-form.ts and
- * data/city-walk.ts measured, and what data/live-fleet.ts heard.
+ * Two things at once, one on the other: a ground (buildings, green, shade, or the
+ * photo itself) and a structure read off it (walking reach, or space syntax).
+ * A drawn ground is on paper and hides the photo; over the photo the structure
+ * gets a dark veil and brighter ink. lib/layer-order.ts says what lies on what.
  */
 import type { CanvasSource, DataDrivenPropertyValueSpecification, GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl'
 import { FORM_WINDOW_M, squareAround, type Cover, type FormBuildings, type FormGreen } from '../data/city-form'
 import { WALK_M_PER_MIN, type CityStops, type CityWalk } from '../data/city-walk'
 import type { Track } from '../data/live-fleet'
 import { castShade, type CityShade } from '../data/city-shade'
-import { SCENE_FLOOR } from './city-3d'
+import type { CitySyntax } from './space-syntax'
+import { arrange } from './layer-order'
 import { PLACE_NAMES } from './place-names'
 import type { Sun } from './sun'
 
-export type FormLens = 'figure' | 'green' | 'shade' | 'move'
-const LAYERS = ['ly-form-sheet', 'ly-form-cover', 'ly-form-buildings', 'ly-form-shade', 'ly-form-roofs', 'ly-form-rails', 'ly-form-streets', 'ly-form-ring', 'ly-form-stops', 'ly-form-start', 'ly-form-trails', 'ly-form-fleet', 'ly-form-frame']
-const SOURCES = ['form-cover', 'form-buildings', 'form-shade', 'form-rails', 'form-streets', 'form-ring', 'form-stops', 'form-start', 'form-fleet', 'form-frame']
+export type Ground = 'figure' | 'green' | 'shade'
+/** What is read off the ground. Lynch's image of the city is lib/lynch-layers.ts. */
+export type Structure = 'move' | 'syntax' | 'image'
+/** The one whose numbers are shown: the structure if there is one. */
+export type FormLens = Ground | 'move' | 'syntax'
+/** Movement along a street, or to it. */
+export type Flow = 'through' | 'to'
+const LAYERS = ['ly-form-sheet', 'ly-form-cover', 'ly-form-buildings', 'ly-form-shade', 'ly-form-roofs', 'ly-form-rails', 'ly-form-syntax', 'ly-form-streets', 'ly-form-ring', 'ly-form-stops', 'ly-form-start', 'ly-form-trails', 'ly-form-fleet', 'ly-form-frame']
+const SOURCES = ['form-cover', 'form-buildings', 'form-shade', 'form-rails', 'form-syntax', 'form-streets', 'form-ring', 'form-stops', 'form-start', 'form-fleet', 'form-frame']
 /** Printed-map colours: one step per meaning, and the buildings recede on green. */
 const INK: Partial<Record<Cover, [number, number, number]>> = { tree: [46, 107, 62], low: [150, 184, 112], water: [176, 200, 212] }
 
@@ -49,9 +57,9 @@ export function updateShade(map: MapLibreMap, shade: CityShade, sun: Sun) {
 }
 
 /** What a lens draws. Null and undefined parts are left out. */
-export interface FormParts { buildings?: FormBuildings | null; green?: FormGreen | null; walk?: CityWalk | null; stops?: CityStops | null; shade?: CityShade | null; credit?: string }
+export interface FormParts { buildings?: FormBuildings | null; green?: FormGreen | null; walk?: CityWalk | null; stops?: CityStops | null; shade?: CityShade | null; syntax?: CitySyntax | null; credit?: string }
 /** What changes while the lens is open. */
-export interface FormNow { minutes: number; tracks: Iterable<Track>; sun: Sun }
+export interface FormNow { minutes: number; tracks: Iterable<Track>; sun: Sun; flow: Flow }
 
 /** Full size on two maps, smaller where eight share the screen and the dots would
  *  hide the streets under them. */
@@ -62,17 +70,40 @@ const empty: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: 
 const point = (coordinates: GeoJSON.Position, properties = {}): GeoJSON.Feature => ({ type: 'Feature', properties, geometry: { type: 'Point', coordinates } })
 
 /** Dark where you arrive first, bright where you arrive last, but never so bright
- *  that the edge of the walk fades into the paper. The ruler that sets
- *  the minutes is painted from the same three colours, so it is also the key. */
-const WALK_INK: Array<[number, string]> = [[0, '#4d2600'], [5, '#945200'], [12, '#cc7700']]
-export function walkInk(minute: number): string {
-  const to = Math.max(1, WALK_INK.findIndex(([m]) => m >= minute))
-  const [[m0, a], [m1, b]] = [WALK_INK[to - 1], WALK_INK[to]]
+ *  that the edge of the walk fades into the paper; the other way round over the
+ *  photo. The ruler that sets the minutes is painted from the same three colours,
+ *  so it is also the key. */
+type Ramp = Array<[number, string]>
+const WALK_INK: Ramp = [[0, '#4d2600'], [5, '#945200'], [12, '#cc7700']]
+const WALK_LIGHT: Ramp = [[0, '#fff4d8'], [5, '#fbb859'], [12, '#d97a06']]
+export function walkInk(minute: number, paper = true): string {
+  const ramp = paper ? WALK_INK : WALK_LIGHT
+  const to = Math.max(1, ramp.findIndex(([m]) => m >= minute))
+  const [[m0, a], [m1, b]] = [ramp[to - 1], ramp[to]]
   return `color-mix(in srgb, ${b} ${Math.round(((minute - m0) / (m1 - m0)) * 100)}%, ${a})`
 }
+const ramped = (value: unknown, ramp: Array<[number, string | number]>) => ['interpolate', ['linear'], value, ...ramp.flat()]
 /** Grey where you do not arrive in time. */
-const streetInk = (minutes: number): DataDrivenPropertyValueSpecification<string> => ['case', ['<=', ['coalesce', ['get', 't'], 99], minutes],
-  ['interpolate', ['linear'], ['get', 't'], ...WALK_INK.flat()] as unknown as string, '#d6d4cc']
+const streetInk = (minutes: number, paper: boolean) => ['case', ['<=', ['coalesce', ['get', 't'], 99], minutes],
+  ramped(['get', 't'], paper ? WALK_INK : WALK_LIGHT), paper ? '#d6d4cc' : '#4b5563'] as unknown as DataDrivenPropertyValueSpecification<string>
+
+/** Quiet, ordinary, busy, busiest: the same figures in every city, so one colour
+ *  means one thing on every map. */
+export const FLOW_STEPS: Record<Flow, [number, number, number, number]> = { through: [0.5, 0.95, 1.2, 1.4], to: [0.5, 0.8, 1.1, 1.6] }
+export const FLOW_INK = { paper: ['#c4ccd2', '#5b8ab0', '#b35f00', '#7a1f0c'], photo: ['#3d5468', '#5b8ab0', '#f99d1b', '#fff4d8'] }
+function flowPaint(flow: Flow, paper: boolean) {
+  const at = FLOW_STEPS[flow], ink = FLOW_INK[paper ? 'paper' : 'photo'], v = ['get', flow]
+  const wide = (k: number) => ramped(v, at.map((x, i) => [x, [0.5, 1, 2.4, 4.2][i] * k]))
+  return {
+    'line-color': ramped(v, at.map((x, i) => [x, ink[i]])) as unknown as DataDrivenPropertyValueSpecification<string>,
+    'line-width': ['interpolate', ['exponential', 1.6], ['zoom'], 12, wide(0.6), 15, wide(1.2), 18, wide(4)] as unknown as DataDrivenPropertyValueSpecification<number>,
+  }
+}
+export function updateFlow(map: MapLibreMap, flow: Flow, paper: boolean) {
+  if (!map.getLayer('ly-form-syntax')) return
+  for (const [k, v] of Object.entries(flowPaint(flow, paper))) map.setPaintProperty('ly-form-syntax', k as 'line-color', v as string)
+  map.setLayoutProperty('ly-form-syntax', 'line-sort-key', ['get', flow])
+}
 
 /** The walk in a straight line: what these minutes would reach with nothing in the way. */
 function ring([lng, lat]: [number, number], minutes: number): GeoJSON.Feature {
@@ -89,8 +120,8 @@ function fleet(tracks: Iterable<Track>): GeoJSON.FeatureCollection {
 }
 
 /** Bring minutes and vehicles up to date without drawing the city again. */
-export function updateMove(map: MapLibreMap, walk: CityWalk | null | undefined, now: FormNow) {
-  if (map.getLayer('ly-form-streets')) map.setPaintProperty('ly-form-streets', 'line-color', streetInk(now.minutes))
+export function updateMove(map: MapLibreMap, walk: CityWalk | null | undefined, now: FormNow, paper: boolean) {
+  if (map.getLayer('ly-form-streets')) map.setPaintProperty('ly-form-streets', 'line-color', streetInk(now.minutes, paper))
   if (walk) (map.getSource('form-ring') as GeoJSONSource | undefined)?.setData(ring(walk.start, now.minutes))
   ;(map.getSource('form-fleet') as GeoJSONSource | undefined)?.setData(fleet(now.tracks))
 }
@@ -104,60 +135,67 @@ function clear(map: MapLibreMap) {
 /** Keep the lens drawn while the caller wants it. It does not wait for the map to
  *  go quiet: with eight maps loading photos in 3D that takes long enough for the
  *  photo to stand under a heading that says figure-ground. */
-export function keepForm(map: MapLibreMap, lens: FormLens, center: [number, number], { buildings, green, walk, stops, shade, credit }: FormParts, now: { current: FormNow }): () => void {
+export function keepForm(map: MapLibreMap, ground: Ground | null, over: Structure | null, center: [number, number], { buildings, green, walk, stops, shade, syntax, credit }: FormParts, now: { current: FormNow }): () => void {
+  const paper = ground !== null, line = paper ? '#04060b' : '#f7f5ef', gap = paper ? '#f5f5f0' : '#04060b'
   const draw = () => {
     if (!map.getStyle()) return // `style.load` calls again
     clear(map)
-    // In 3D the sheet goes under the buildings, which leaves the names above it.
-    for (const id of PLACE_NAMES) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none')
-    const under = map.getLayer(SCENE_FLOOR) ? SCENE_FLOOR : undefined
-    map.addLayer({ id: 'ly-form-sheet', type: 'background', paint: { 'background-color': '#f5f5f0' } }, under)
-    if (lens === 'green' && green) {
+    // The names are lettered for a photo; on paper they would be smudges.
+    if (paper) for (const id of PLACE_NAMES) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none')
+    map.addLayer({ id: 'ly-form-sheet', type: 'background', paint: paper ? { 'background-color': '#f5f5f0' } : { 'background-color': '#04060b', 'background-opacity': 0.62 } })
+    if (ground === 'green' && green) {
       const b = squareAround(center, green.size * 10)
       // The canvas itself: MapLibre fetches a picture by address, and the site's
       // security policy (public/_headers) refuses data: addresses.
       map.addSource('form-cover', { type: 'canvas', canvas: coverPicture(green), animate: false, coordinates: [[b.west, b.north], [b.east, b.north], [b.east, b.south], [b.west, b.south]] })
-      map.addLayer({ id: 'ly-form-cover', type: 'raster', source: 'form-cover', paint: { 'raster-resampling': 'nearest', 'raster-fade-duration': 0 } }, under)
+      map.addLayer({ id: 'ly-form-cover', type: 'raster', source: 'form-cover', paint: { 'raster-resampling': 'nearest', 'raster-fade-duration': 0 } })
     }
-    if (lens === 'shade' && shade) {
+    if (ground === 'shade' && shade) {
       map.addSource('form-buildings', { type: 'geojson', data: shade.solids, tolerance: 0, attribution: shade.credit })
-      map.addLayer({ id: 'ly-form-buildings', type: 'fill', source: 'form-buildings', paint: { 'fill-color': ['case', ['has', 'h'], '#fffdf6', '#dedbd0'], 'fill-antialias': false } }, under)
+      map.addLayer({ id: 'ly-form-buildings', type: 'fill', source: 'form-buildings', paint: { 'fill-color': ['case', ['has', 'h'], '#fffdf6', '#dedbd0'], 'fill-antialias': false } })
       const b = squareAround(center, FORM_WINDOW_M), canvas = document.createElement('canvas')
       shadePicture(canvas, shade, now.current.sun)
       map.addSource('form-shade', { type: 'canvas', canvas, animate: false, coordinates: [[b.west, b.north], [b.east, b.north], [b.east, b.south], [b.west, b.south]] })
-      map.addLayer({ id: 'ly-form-shade', type: 'raster', source: 'form-shade', paint: { 'raster-fade-duration': 0 } }, under)
-      map.addLayer({ id: 'ly-form-roofs', type: 'line', source: 'form-buildings', paint: { 'line-color': '#04060b', 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 0.25, 16, 0.9], 'line-opacity': ['case', ['has', 'h'], 0.7, 0.3] } }, under)
+      map.addLayer({ id: 'ly-form-shade', type: 'raster', source: 'form-shade', paint: { 'raster-fade-duration': 0 } })
+      map.addLayer({ id: 'ly-form-roofs', type: 'line', source: 'form-buildings', paint: { 'line-color': '#04060b', 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 0.25, 16, 0.9], 'line-opacity': ['case', ['has', 'h'], 0.7, 0.3] } })
     }
-    if (buildings && lens !== 'shade') {
+    if (buildings && paper && ground !== 'shade') {
       map.addSource('form-buildings', { type: 'geojson', data: buildings.footprints, tolerance: 0, attribution: '© OpenStreetMap contributors · Overture Maps' })
-      map.addLayer({ id: 'ly-form-buildings', type: 'fill', source: 'form-buildings', paint: lens === 'figure' ? { 'fill-color': '#04060b' } : lens === 'move' ? { 'fill-color': '#e4e2d9', 'fill-antialias': false } : { 'fill-color': '#6e6c66', 'fill-opacity': 0.55, 'fill-antialias': false } /* soft edges would draw a line where two tiles meet */ }, under)
+      map.addLayer({ id: 'ly-form-buildings', type: 'fill', source: 'form-buildings', paint: ground === 'figure' ? (over ? { 'fill-color': '#e4e2d9', 'fill-antialias': false } : { 'fill-color': '#04060b' }) : { 'fill-color': '#6e6c66', 'fill-opacity': 0.55, 'fill-antialias': false } /* soft edges would draw a line where two tiles meet */ })
     }
-    if (lens === 'move') {
+    if (over === 'syntax' && syntax) {
+      map.addSource('form-syntax', { type: 'geojson', data: syntax.streets, attribution: `© OpenStreetMap contributors · Overture Maps ${syntax.release}` })
+      map.addLayer({ id: 'ly-form-syntax', type: 'line', source: 'form-syntax', layout: { 'line-cap': 'round', 'line-join': 'round' } })
+      updateFlow(map, now.current.flow, paper)
+    }
+    if (over === 'move') {
       const osm = '© OpenStreetMap contributors'
       if (walk) {
         map.addSource('form-rails', { type: 'geojson', data: walk.rails })
-        map.addLayer({ id: 'ly-form-rails', type: 'line', source: 'form-rails', paint: { 'line-color': '#04060b', 'line-width': 1, 'line-opacity': 0.55, 'line-dasharray': [5, 3] } }, under)
+        map.addLayer({ id: 'ly-form-rails', type: 'line', source: 'form-rails', paint: { 'line-color': line, 'line-width': 1, 'line-opacity': 0.55, 'line-dasharray': [5, 3] } })
         map.addSource('form-streets', { type: 'geojson', data: walk.streets, attribution: `${osm} · Overture Maps ${walk.release}` })
-        map.addLayer({ id: 'ly-form-streets', type: 'line', source: 'form-streets', layout: { 'line-cap': 'round' }, paint: { 'line-color': streetInk(now.current.minutes), 'line-width': ['interpolate', ['exponential', 2], ['zoom'], 12, 0.7, 15, 2.4, 18, 14] } }, under)
+        map.addLayer({ id: 'ly-form-streets', type: 'line', source: 'form-streets', layout: { 'line-cap': 'round' }, paint: { 'line-color': streetInk(now.current.minutes, paper), 'line-width': ['interpolate', ['exponential', 2], ['zoom'], 12, 0.7, 15, 2.4, 18, 14] } })
         map.addSource('form-ring', { type: 'geojson', data: ring(walk.start, now.current.minutes) })
-        map.addLayer({ id: 'ly-form-ring', type: 'line', source: 'form-ring', paint: { 'line-color': '#04060b', 'line-width': 1.5, 'line-dasharray': [3, 3] } }, under)
+        map.addLayer({ id: 'ly-form-ring', type: 'line', source: 'form-ring', paint: { 'line-color': line, 'line-width': 1.5, 'line-dasharray': [3, 3] } })
       }
       if (stops) {
         map.addSource('form-stops', { type: 'geojson', data: stops.points, attribution: `${osm} · OpenFreeMap` })
-        map.addLayer({ id: 'ly-form-stops', type: 'circle', source: 'form-stops', paint: { 'circle-radius': ['case', ['get', 'big'], 3.5, 1.75], 'circle-color': '#f5f5f0', 'circle-stroke-color': '#04060b', 'circle-stroke-width': ['case', ['get', 'big'], 1.5, 0.75] } }, under)
+        map.addLayer({ id: 'ly-form-stops', type: 'circle', source: 'form-stops', paint: { 'circle-radius': ['case', ['get', 'big'], 3.5, 1.75], 'circle-color': gap, 'circle-stroke-color': line, 'circle-stroke-width': ['case', ['get', 'big'], 1.5, 0.75] } })
       }
       if (walk) {
         map.addSource('form-start', { type: 'geojson', data: point(walk.start) })
-        map.addLayer({ id: 'ly-form-start', type: 'circle', source: 'form-start', paint: { 'circle-radius': 5, 'circle-color': WALK_INK[0][1], 'circle-stroke-color': '#f5f5f0', 'circle-stroke-width': 2 } }, under)
+        map.addLayer({ id: 'ly-form-start', type: 'circle', source: 'form-start', paint: { 'circle-radius': 5, 'circle-color': WALK_INK[0][1], 'circle-stroke-color': gap, 'circle-stroke-width': 2 } })
       }
       map.addSource('form-fleet', { type: 'geojson', data: empty, ...(credit ? { attribution: credit } : {}) })
-      map.addLayer({ id: 'ly-form-trails', type: 'line', source: 'form-fleet', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#04060b', 'line-width': 3, 'line-opacity': 0.45 } }, under)
-      map.addLayer({ id: 'ly-form-fleet', type: 'circle', source: 'form-fleet', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': dotSize, 'circle-color': '#04060b', 'circle-stroke-color': '#f5f5f0', 'circle-stroke-width': 1.5 } }, under)
-      updateMove(map, walk, now.current)
+      map.addLayer({ id: 'ly-form-trails', type: 'line', source: 'form-fleet', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': line, 'line-width': 3, 'line-opacity': 0.45 } })
+      map.addLayer({ id: 'ly-form-fleet', type: 'circle', source: 'form-fleet', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': dotSize, 'circle-color': line, 'circle-stroke-color': gap, 'circle-stroke-width': 1.5 } })
+      updateMove(map, walk, now.current, paper)
     }
+    if (!ground && over === 'image') { arrange(map); return } // nothing measured in the 2 km square
     const { west, south, east, north } = squareAround(center, FORM_WINDOW_M)
-    map.addSource('form-frame', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[west, south], [east, south], [east, north], [west, north], [west, south]] } }, ...(lens === 'green' ? { attribution: '© ESA WorldCover 2021, Copernicus Sentinel data' } : {}) })
-    map.addLayer({ id: 'ly-form-frame', type: 'line', source: 'form-frame', paint: { 'line-color': '#04060b', 'line-width': 1, 'line-opacity': 0.5 } }, under)
+    map.addSource('form-frame', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[west, south], [east, south], [east, north], [west, north], [west, south]] } }, ...(ground === 'green' ? { attribution: '© ESA WorldCover 2021, Copernicus Sentinel data' } : {}) })
+    map.addLayer({ id: 'ly-form-frame', type: 'line', source: 'form-frame', paint: { 'line-color': line, 'line-width': 1, 'line-opacity': 0.5 } })
+    arrange(map)
   }
   map.on('style.load', draw)
   try { draw() } catch { /* style mid-swap: `style.load` calls again */ }

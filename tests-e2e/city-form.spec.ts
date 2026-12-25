@@ -35,17 +35,26 @@ test('nothing answers: the pane says so', async ({ page }) => {
   await expect(page.locator('.split-pane-heights').first()).toHaveText(/No land cover data came back/)
 })
 
-test('one way of looking at a time, and the city facts come back afterwards', async ({ page }) => {
+test('one ground and one thing on it, and the city facts come back afterwards', async ({ page }) => {
   await open(page, 'all trees')
   const facts = page.locator('.split-pane').first().getByText('GDP/PC')
+  const on = async () => (await page.locator('.lens-strip button[aria-pressed="true"]').all()).length
   await expect(facts).toBeVisible()
   await lens(page, 'Figure-ground').click()
   await expect(facts).toHaveCount(0)
-  await lens(page, 'City image').click()
+  // What is on top stays when the ground under it changes, and the other way round.
+  for (const top of ['City image', 'Space syntax', 'Movement']) {
+    await lens(page, top).click()
+    await expect(lens(page, top)).toHaveAttribute('aria-pressed', 'true')
+    await expect(lens(page, 'Figure-ground')).toHaveAttribute('aria-pressed', 'true')
+    expect(await on()).toBe(2)
+  }
+  await lens(page, 'Green').click()
+  await expect(lens(page, 'Movement')).toHaveAttribute('aria-pressed', 'true')
   await expect(lens(page, 'Figure-ground')).toHaveAttribute('aria-pressed', 'false')
-  await lens(page, 'Green').click()
-  await expect(lens(page, 'City image')).toHaveAttribute('aria-pressed', 'false')
-  await lens(page, 'Green').click()
+  await expect.poll(() => { const q = new URL(page.url()).searchParams; return [q.get('view'), q.get('over')] }).toEqual(['green', 'move'])
+  await lens(page, 'Movement').click()
+  await lens(page, 'Satellite').click()
   await expect(facts).toBeVisible()
 })
 

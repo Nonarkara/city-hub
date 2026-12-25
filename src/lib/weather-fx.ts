@@ -21,12 +21,12 @@ const sky = (top: string, horizon: string, fog: string): SkySpecification => ({
   'sky-color': top, 'horizon-color': horizon, 'fog-color': fog, 'sky-horizon-blend': 0.8, 'horizon-fog-blend': 0.8, 'fog-ground-blend': 0.25,
 })
 /** The grade: photo saturation and brightness range, light on the buildings, sky. */
-export const GRADE: Record<Weather, { saturation: number; min: number; max: number; light: number; sky: SkySpecification; roofs?: string }> = {
+export const GRADE: Record<Weather, { saturation: number; min: number; max: number; light: number; sky: SkySpecification; roofs?: string; /** Wet ground is darker and shows more contrast; snow evens it out. */ contrast?: number }> = {
   fog:   { saturation: -0.55, min: 0.18, max: 0.82, light: 0.2, sky: sky('#a9b3ba', '#c2c9cd', '#c2c9cd') },
-  rain:  { saturation: -0.35, min: 0, max: 0.72, light: 0.25, sky: sky('#55636f', '#87939b', '#7c888f') },
-  heavy: { saturation: -0.5, min: 0, max: 0.55, light: 0.2, sky: sky('#38444e', '#5f6b73', '#59646b') },
-  storm: { saturation: -0.55, min: 0, max: 0.42, light: 0.2, sky: sky('#1c252e', '#414d57', '#37424b') },
-  snow:  { saturation: -0.85, min: 0.24, max: 0.88, light: 0.3, sky: sky('#97a5b0', '#d5dce0', '#d5dce0'), roofs: '#eef2f5' },
+  rain:  { saturation: -0.35, min: 0, max: 0.72, light: 0.25, sky: sky('#55636f', '#87939b', '#7c888f'), contrast: 0.12 },
+  heavy: { saturation: -0.5, min: 0, max: 0.55, light: 0.2, sky: sky('#38444e', '#5f6b73', '#59646b'), contrast: 0.24 },
+  storm: { saturation: -0.55, min: 0, max: 0.42, light: 0.2, sky: sky('#1c252e', '#414d57', '#37424b'), contrast: 0.28 },
+  snow:  { saturation: -0.92, min: 0.4, max: 0.97, contrast: -0.1, light: 0.3, sky: sky('#97a5b0', '#d5dce0', '#d5dce0'), roofs: '#eef2f5' },
 }
 
 /** Drops per 1,000 square pixels, fall in px/s, and the veil in front of it all. */
@@ -51,6 +51,8 @@ export function startWeather(map: MapLibreMap, kind: Weather): () => void {
   // depth 0 is far: small, slow, faint. 1 is close to the lens.
   let drops: Array<{ x: number; y: number; depth: number; sway: number }> = []
   let w = 0, h = 0, frame = 0, last = performance.now(), bearing = map.getBearing()
+  /** Where drops land: a ring that opens and is gone in a third of a second. */
+  let splashes: Array<{ x: number; y: number; age: number }> = []
   let bolt: Array<[number, number]> = [], struck = -1e9, next = last + 2500
 
   const size = () => {
@@ -58,6 +60,7 @@ export function startWeather(map: MapLibreMap, kind: Weather): () => void {
     h = canvas.height = map.getContainer().clientHeight
     const n = kind === 'fog' ? 9 : Math.min(1800, Math.round((w * h * density) / 1000))
     drops = Array.from({ length: n }, () => ({ x: Math.random() * w, y: Math.random() * h, depth: Math.random() ** 1.6, sway: Math.random() * 6.28 }))
+    splashes = Array.from({ length: density && kind !== 'snow' ? Math.min(260, Math.round((w * h * density) / 5000)) : 0 }, () => ({ x: Math.random() * w, y: Math.random() * h, age: Math.random() }))
     if (still) draw(0, last)
   }
 
@@ -81,13 +84,25 @@ export function startWeather(map: MapLibreMap, kind: Weather): () => void {
       }
       return
     }
+    // Wind comes in gusts: two slow waves that never line up the same way twice.
+    const gust = 1 + 0.45 * Math.sin(now / 2300) + 0.3 * Math.sin(now / 910)
+    if (splashes.length) {
+      ctx.beginPath()
+      for (const s of splashes) {
+        s.age += dt * 3
+        if (s.age > 1) { s.age %= 1; s.x = Math.random() * w; s.y = Math.random() * h }
+        const r = 1 + s.age * 5
+        ctx.moveTo(s.x + r, s.y); ctx.ellipse(s.x, s.y, r, r * 0.45, 0, 0, 6.29)
+      }
+      ctx.strokeStyle = 'rgba(224, 234, 241, 0.3)'; ctx.lineWidth = 0.8; ctx.stroke()
+    }
     // Three strokes for the whole sky, one per distance, not one per drop.
     for (const band of [0, 1, 2]) {
       ctx.beginPath()
       for (const d of drops) {
         if (Math.min(2, Math.floor(d.depth * 3)) !== band) continue
         const near = 0.45 + d.depth
-        const vy = speed * near, vx = (kind === 'snow' ? wind + Math.sin(now / 900 + d.sway) * 26 : wind) * near
+        const vy = speed * near, vx = (kind === 'snow' ? wind * gust + Math.sin(now / 900 + d.sway) * 26 : wind * gust) * near
         d.x += vx * dt - turn * 6 * near
         d.y += vy * dt
         if (d.y > h) { d.y -= h + 30; d.x = Math.random() * w }

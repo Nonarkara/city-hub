@@ -16,7 +16,8 @@ import {
 } from '../data/nasa-gibs'
 import { gibsAerosolTileTemplate } from '../data/nasa'
 import { OSM_LABEL_TILES, OSM_TILE_ATTRIBUTION } from '../lib/osm/tiles'
-import { PLACE_LAYERS, PLACE_SOURCE } from '../lib/place-names'
+import { keepNamesSingle, PLACE_LAYERS, PLACE_SOURCE } from '../lib/place-names'
+import { startWeather, type Weather } from '../lib/weather-fx'
 import { keepCity3D, wireBuildingPopup } from '../lib/city-3d'
 
 // Mapbox token — optional. Unlocks Mapbox vector + Satellite Streets basemaps.
@@ -331,10 +332,12 @@ interface MapViewProps {
   globeView?: boolean
   /** Show the 3D city's buildings (the Bangkok layer list can turn them off). */
   buildings?: boolean
+  /** Weather drawn over the map: an effect, which the HUD labels as one. */
+  weather?: Weather | null
   onMapReady?: (map: MapLibreMap | null) => void
 }
 
-export const MapView = memo(function MapView({ city, basemap, activeDate, globeView, buildings = true, onMapReady }: MapViewProps) {
+export const MapView = memo(function MapView({ city, basemap, activeDate, globeView, buildings = true, weather, onMapReady }: MapViewProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const currentBasemapRef = useRef<BasemapId>(basemap)
@@ -372,6 +375,7 @@ export const MapView = memo(function MapView({ city, basemap, activeDate, globeV
       map.off('data', foldCredits)
     }
     map.on('data', foldCredits)
+    keepNamesSingle(map)
 
     return () => {
       map.remove()
@@ -474,8 +478,12 @@ export const MapView = memo(function MapView({ city, basemap, activeDate, globeV
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
-    return keepCity3D(map, city.threeD ? city : null, buildings)
-  }, [city, buildings])
+    return keepCity3D(map, city.threeD ? city : null, buildings, undefined, { weather: weather ?? undefined })
+  }, [city, buildings, weather])
+
+  useEffect(() => {
+    if (mapRef.current && weather) return startWeather(mapRef.current, weather)
+  }, [weather])
 
   useEffect(() => (mapRef.current ? wireBuildingPopup(mapRef.current) : undefined), [city, buildings])
 

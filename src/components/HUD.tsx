@@ -9,6 +9,7 @@ import type { CityConfig } from '../config/cities'
 import { fetchWeather, type CityWeather } from '../data/openmeteo'
 import { cachedFetch } from '../lib/cached-fetch'
 import { useUIStore } from '../store/uiStore'
+import { WEATHER_NAME } from '../lib/weather-fx'
 import { cityClaim, viewClause } from '../lib/city-reading'
 import { frameFromBounds, type FrameStats } from '../lib/viewport-math'
 import { getPlate } from '../lib/wada-engine'
@@ -44,6 +45,8 @@ export function HUD({ map, activeCity }: HUDProps) {
     lat: activeCity.center[1],
     zoom: activeCity.zoom,
   })
+  const simulated = useUIStore((s) => s.cockpitWeather)
+  const setSimulated = useUIStore((s) => s.setCockpitWeather)
   const [wx, setWx] = useState<CityWeather | null>(null)
   const [frame, setFrame] = useState<FrameStats | null>(null)
   const setResearchOpen = useUIStore((s) => s.setResearchOpen)
@@ -118,7 +121,11 @@ export function HUD({ map, activeCity }: HUDProps) {
         </button>
         <span className="hud-sep" />
         <span className="hud-cell">{viewClause(frame) || fmtCoord(center.lng, center.lat)}</span>
-        {wx && (
+        {simulated ? (
+          <button type="button" className="hud-sim" aria-label={`Simulated ${WEATHER_NAME[simulated]}, not a reading. Turn off`} onClick={() => setSimulated(null)} title="Drawn over the map. The real reading comes back when it is off.">
+            Simulated {WEATHER_NAME[simulated]}, not a reading <span aria-hidden>✕</span>
+          </button>
+        ) : wx && (
           <>
             <span className="hud-sep" />
             <span className="hud-cell hud-cell-wx">{wx.temp}° {wx.condition}</span>

@@ -34,7 +34,13 @@ import { fetchFleet, FLEETS, follow, pace, type Track } from '../data/live-fleet
 import { fetchCityShade, SHADE_HOURS, type CityShade } from '../data/city-shade'
 import { atLocalHour, compass, sunAt, type Sun } from '../lib/sun'
 import { startWeather, WEATHER_NAME, WEATHERS, weatherNow, type Weather, type WeatherChoice } from '../lib/weather-fx'
-import { keepForm, updateMove, updateShade, walkInk, type FormLens, type FormNow } from '../lib/form-layers'
+import { FLOW_INK, keepForm, updateFlow, updateMove, updateShade, walkInk, type Flow, type FormLens, type FormNow, type Ground, type Structure } from '../lib/form-layers'
+import { clearImage, drawWholeImage, LYNCH_INK } from '../lib/lynch-layers'
+import { keepNamesSingle } from '../lib/place-names'
+import { arrange } from '../lib/layer-order'
+import { fetchWholeImage, type WholeImage } from '../data/whole-image'
+import { startTraces } from '../lib/flow-traces'
+import { fetchCitySyntax, type CitySyntax } from '../data/city-syntax'
 import { CLOSEST_MPP, finestScale, fromGround, metresPerPixel, toGround, WIDEST_MPP, zoomForScale, type CameraView, type GroundView } from '../lib/linked-camera'
 import { pearson } from '../lib/stats'
 import { populationDensityPerKm2 } from '../lib/city-facts'
@@ -250,7 +256,7 @@ function PaneMetricDock({ city, live, loading }: { city: CityConfig; live: Compa
 // shorter form, not a wider box — widening would cost the map space the same
 // way the reading column did.
 const feedEnvelope = (fetchedAt: number | null | undefined, ttlMs: number): string => {
-    if (!fetchedAt) return 'OPEN-METEO · NO DATA'
+    if (!fetchedAt) return 'NO DATA'
     const tier = Date.now() - fetchedAt <= ttlMs ? 'FEED' : 'CACHE'
     // The source is already named by the metric's own title attribute; the tier
     // and the age are what cannot be inferred from the number.
@@ -287,9 +293,9 @@ const feedEnvelope = (fetchedAt: number | null | undefined, ttlMs: number): stri
 }
 
 /** Undefined while it loads, null when the source had no answer. */
-interface CityForm { buildings?: FormBuildings | null; green?: FormGreen | null; walk?: CityWalk | null; stops?: CityStops | null; shade?: CityShade | null }
+interface CityForm { buildings?: FormBuildings | null; green?: FormGreen | null; walk?: CityWalk | null; stops?: CityStops | null; shade?: CityShade | null; syntax?: CitySyntax | null }
 
-function useCityForm(city: CityConfig, lens: FormLens | null, solids: boolean): CityForm & { retry: () => void } {
+function useCityForm(city: CityConfig, ground: Ground | null, over: Structure | null, solids: boolean): CityForm & { retry: () => void } {
   const [form, setForm] = useState<{ key: string } & CityForm>({ key: '' })
   const [attempt, setAttempt] = useState(0)
   const key = city.center.join()
@@ -297,24 +303,20 @@ function useCityForm(city: CityConfig, lens: FormLens | null, solids: boolean): 
     let live = true
     const keep = (part: CityForm) => { if (live) setForm((f) => ({ ...(f.key === key ? f : { key }), ...part })) }
     // What failed before is being asked for again: say so, not that it failed.
-    setForm((f) => ({ ...f, buildings: f.buildings ?? undefined, green: f.green ?? undefined, walk: f.walk ?? undefined, stops: f.stops ?? undefined, shade: f.shade ?? undefined }))
-    if (lens === 'shade') {
-      fetchCityShade(city).then((shade) => keep({ shade }), () => keep({ shade: null }))
-      return () => { live = false }
-    }
-    // Under Movement the streets are the answer: they get the line to themselves
-    // first, and the buildings behind them follow.
-    const first = lens === 'move' ? fetchCityWalk(city).catch(() => {}) : Promise.resolve()
-    if (lens || solids) first.then(() => fetchFormBuildings(city)).then((buildings) => keep({ buildings }), () => keep({ buildings: null }))
-    if (lens === 'move') {
-      fetchCityWalk(city).then((walk) => keep({ walk }), () => keep({ walk: null }))
-      fetchCityStops(city).then((stops) => keep({ stops }), () => keep({ stops: null }))
-    } else if (lens) fetchFormGreen(city).then((green) => keep({ green }), () => keep({ green: null }))
+    setForm((f) => ({ ...f, buildings: f.buildings ?? undefined, green: f.green ?? undefined, walk: f.walk ?? undefined, stops: f.stops ?? undefined, shade: f.shade ?? undefined, syntax: f.syntax ?? undefined }))
+    // The streets a walk is made of are quick: they get the line to themselves
+    // first. Space syntax reads far more, so its ground does not wait for it.
+    const streets = over === 'move' ? fetchCityWalk(city).then((walk) => keep({ walk }), () => keep({ walk: null })) : Promise.resolve()
+    if (over === 'syntax') fetchCitySyntax(city).then((syntax) => keep({ syntax }), () => keep({ syntax: null }))
+    if (over === 'move') fetchCityStops(city).then((stops) => keep({ stops }), () => keep({ stops: null }))
+    if (ground === 'shade') streets.then(() => fetchCityShade(city)).then((shade) => keep({ shade }), () => keep({ shade: null }))
+    else if (ground || solids) streets.then(() => fetchFormBuildings(city)).then((buildings) => keep({ buildings }), () => keep({ buildings: null }))
+    if (ground === 'figure' || ground === 'green') fetchFormGreen(city).then((green) => keep({ green }), () => keep({ green: null }))
     return () => { live = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    // `lens` as such, not only whether there is one: what failed is asked for
+    // The layers as such, not only whether there are any: what failed is asked for
     // again on the next press, and what arrived comes back from memory.
-  }, [key, lens, solids, attempt])
+  }, [key, ground, over, solids, attempt])
   return { ...(form.key === key ? form : {}), retry: () => { setForm({ key: '' }); setAttempt(attempt + 1) } }
 }
 
@@ -368,7 +370,7 @@ function liveRow(city: CityConfig, live: Live | null): [string, string, string] 
 const pct = (v: number) => `${v < 10 ? v.toFixed(1) : Math.round(v)}%`
 
 /** What the drawing measures, above the drawing. */
-function FormDock({ city, lens, form: { buildings: b, green: g, walk: w, stops: s, shade: d }, minutes, hour, sun, live }: { city: CityConfig; lens: FormLens; form: CityForm; minutes: number; hour: number; sun: Sun; live: Live | null }) {
+function FormDock({ city, lens, form: { buildings: b, green: g, walk: w, stops: s, shade: d, syntax: x }, minutes, hour, sun, live, sunlit }: { sunlit: boolean; city: CityConfig; lens: FormLens; form: CityForm; minutes: number; hour: number; sun: Sun; live: Live | null }) {
   const say = <T,>(from: T | null | undefined, value: (from: T) => string) => (from === undefined ? '…' : from === null ? '—' : value(from))
   const near = b && g ? b.centres.filter(([lng, lat]) => g.near(lng, lat)).length / b.centres.length : b === null || g === null ? null : undefined
   const rows: Array<[string, string, string]> = lens === 'figure' ? [
@@ -381,6 +383,11 @@ function FormDock({ city, lens, form: { buildings: b, green: g, walk: w, stops: 
     ['Detour', say(w, (v) => (v.detour === null ? '—' : `×${v.detour.toFixed(2)}`)), 'vs line'],
     ['Stops', say(s, (v) => v.count.toLocaleString('en')), 'mapped'],
     liveRow(city, live),
+  ] : lens === 'syntax' ? [
+    ['Busiest 10%', say(x, (v) => pct(v.top10)), 'of walking'],
+    ['Turning', say(x, (v) => v.turns.toFixed(1)), 'right angles'],
+    ['In reach', say(x, (v) => Math.round(v.near).toLocaleString('en')), 'street pieces'],
+    ['Measured', say(x, (v) => v.count.toLocaleString('en')), 'street pieces'],
   ] : lens === 'shade' ? [
     ['In shade', sun.altitude <= 0 ? 'Night' : say(d, (v) => { const at = v.day.find((x) => x.hour === hour)?.pct; return at == null ? '—' : `${v.coverage.satellite + (v.coverage.estimated ?? 0) ? '~' : v.coverage.unknown ? '≥' : ''}${pct(at)}` }), sun.altitude <= 0 ? 'sun is down' : d && d.known < 0.5 ? 'few heights' : 'open ground'],
     ['Sun height', sun.altitude <= 0 ? '—' : `${Math.round(sun.altitude)}°`, 'above horizon'],
@@ -394,7 +401,7 @@ function FormDock({ city, lens, form: { buildings: b, green: g, walk: w, stops: 
   ]
   return (
     <div className="split-pane-stats" aria-label={`${city.name} measured form`}>
-      <strong className="split-pane-city">{city.name}<small>{lens === 'shade' ? `${atLocalHour(city.timezone, hour).toLocaleDateString('en-GB', { timeZone: city.timezone, day: 'numeric', month: 'short' })}, ${hour}:00 there` : 'central 2 × 2 km'}{lens === 'move' && `, ${new Date().toLocaleTimeString('en-GB', { timeZone: city.timezone, hour: '2-digit', minute: '2-digit' })} there`}</small></strong>
+      <strong className="split-pane-city">{city.name}<small>{sunlit ? `${atLocalHour(city.timezone, hour).toLocaleDateString('en-GB', { timeZone: city.timezone, day: 'numeric', month: 'short' })}, ${hour}:00 there` : 'central 2 × 2 km'}{lens === 'move' && !sunlit && `, ${new Date().toLocaleTimeString('en-GB', { timeZone: city.timezone, hour: '2-digit', minute: '2-digit' })} there`}</small></strong>
       {rows.map(([label, value, unit]) => (
         <div key={label} className="split-pane-stat">
           <span className="split-pane-stat-label">{label}</span>
@@ -407,17 +414,21 @@ function FormDock({ city, lens, form: { buildings: b, green: g, walk: w, stops: 
 }
 
 /** One line on the map: where the drawing comes from and what it leaves out. */
-function formLine(lens: FormLens, { buildings: b, green: g, walk: w, shade: d }: CityForm, tilted: boolean, city: CityConfig, live: Live | null): string {
+function formLine(lens: FormLens, { buildings: b, green: g, walk: w, shade: d, syntax: x }: CityForm, tilted: boolean, city: CityConfig, live: Live | null, paper: boolean, flow: Flow): string {
   if (lens === 'shade') {
     if (!d) return d === undefined ? 'Reading building heights…' : 'No building heights came back. Nothing is drawn.'
     const c = d.coverage, n = (v: number) => v.toLocaleString('en'), guessed = c.satellite + (c.estimated ?? 0)
     return `${d.known < 0.5 ? 'Too few heights here to measure shade. ' : ''}Shadows from ${n(c.total - c.unknown)} of ${n(c.total)} buildings${guessed ? `, ${n(guessed)} heights estimated` : ''}. Grey: height unknown, no shadow drawn. Trees, hills and buildings outside the square are left out.`
   }
   const heights = tilted && b ? ` Heights for ${(b.count - b.coverage.unknown).toLocaleString('en')} of ${b.count.toLocaleString('en')} buildings${b.coverage.estimated ? `, ${b.coverage.estimated.toLocaleString('en')} of them estimated` : ''}, the rest flat.` : ''
+  if (lens === 'syntax') return x === undefined ? 'Reading and measuring the streets. This can take half a minute.' : x === null ? 'No street network came back.'
+    : flow === 'to' ? 'A model, not a count. Colour: how little turning leads to a street from about 800 m around. Dots still walk through.'
+      : 'A model, not a count: dots walk the ways with the least turning, about 800 m.'
   if (lens === 'move') {
-    const black = live && !live.failed ? { transit: ' Black: buses, trams.', bikes: ' Black: bikes to hire.', taxis: ' Black: free taxis.' }[FLEETS[city.id].kind] : ''
+    const ink = paper ? 'Black' : 'White'
+    const black = live && !live.failed ? { transit: ` ${ink}: buses, trams.`, bikes: ` ${ink}: bikes to hire.`, taxis: ` ${ink}: free taxis.` }[FLEETS[city.id].kind] : ''
     return (w === undefined ? 'Reading the street network…' : w === null ? 'No street network came back.'
-      : `Amber: reached on foot. Grey: not reached in time. Ring: with nothing in the way. White: stops.${black}`) + heights
+      : `Amber: reached on foot. Grey: not reached in time. Ring: with nothing in the way. Small circles: stops.${black}`) + heights
   }
   if (lens === 'green') return (g === undefined ? 'Reading the satellite land cover…' : g === null ? 'No land cover data came back.'
     : b === null ? 'Dark: trees. Light: grass, shrubs. ESA 2021. No building outlines.'
@@ -427,11 +438,19 @@ function formLine(lens: FormLens, { buildings: b, green: g, walk: w, shade: d }:
     + (g === null ? ' No land cover data.' : '')
 }
 
+/** The same for a ground with something on top of it: what the line above leaves unsaid. */
+function groundLine(ground: Ground | null, form: CityForm, city: CityConfig): string {
+  if (!ground) return ''
+  const whole = ground === 'shade' ? !!form.shade && form.shade.known >= 0.5 : !!form.buildings && !!form.green
+  if (!whole) return ` ${formLine(ground, form, false, city, null, true, 'through')}`
+  return ground === 'shade' && form.shade ? ` Shadows from ${(form.shade.coverage.total - form.shade.coverage.unknown).toLocaleString('en')} of ${form.shade.coverage.total.toLocaleString('en')} buildings${form.shade.coverage.satellite + (form.shade.coverage.estimated ?? 0) ? ', some heights estimated' : ''}. Grey buildings: height unknown.` : ''
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Single map pane
 // ─────────────────────────────────────────────────────────────────────────────
 function CompareMapPane({
-  state, onChange, onRemove, onExplore, cities, tokenAvailable, index, canRemove, trafficOn, live, liveLoading, cityElement, formLens, minutes, hour, weather, isPrimary,
+  state, onChange, onRemove, onExplore, cities, tokenAvailable, index, canRemove, trafficOn, live, liveLoading, cityElement, ground, over, flow, minutes, hour, weather, isPrimary,
   view3d, viewFor, onHome, onCity, onMap, onPaneReadout, highlighted,
 }: {
   state:          PaneState
@@ -445,8 +464,10 @@ function CompareMapPane({
   trafficOn:      boolean
   live:           CompareSnapshot | null
   liveLoading:    boolean
-  cityElement:    CityElement | null
-  formLens:       FormLens | null
+  cityElement:    CityElement | 'all' | null
+  ground:         Ground | null
+  over:           Structure | null
+  flow:           Flow
   minutes:        number
   hour:           number
   weather:        WeatherChoice
@@ -479,6 +500,10 @@ function CompareMapPane({
   const coarse = useRef(isTemporalBasemap(state.basemap))
   const [image, setImage] = useState<CityImage | null>(null)
   const [imageError, setImageError] = useState(false)
+  /** All five elements, quickly: undefined while it is read, null when nothing came back. */
+  const [whole, setWhole] = useState<WholeImage | null>()
+  /** What joins and what divides is slow to measure, so only one element at a time asks for it. */
+  const measured = !!cityElement && cityElement !== 'all'
   // The city-image query is a real 40–60 seconds of upstream work the first time
   // a city is asked for, then cached for 24h. Show elapsed time so a long wait
   // reads as work in progress rather than a hang — and so a user who does not
@@ -490,20 +515,23 @@ function CompareMapPane({
 
   const city = cities.find((c) => c.id === state.cityId) ?? cities[0]
   const temporal = isTemporalBasemap(state.basemap)
-  const study = cityElement ? STUDY_WINDOW_M : formLens ? FORM_WINDOW_M : null
-  const form = useCityForm(city, formLens, view3d && !city.buildings3dUrl)
+  /** Whose numbers the pane shows: the structure on top, else the ground. */
+  const formLens: FormLens | null = over === 'image' ? null : over ?? ground
+  const paper = ground !== null
+  const study = ground || formLens ? FORM_WINDOW_M : cityElement ? STUDY_WINDOW_M : null
+  const form = useCityForm(city, ground, over, view3d && !city.buildings3dUrl)
   const fleet = useFleet(city.id, formLens === 'move')
-  const when = useMemo(() => (formLens === 'shade' ? atLocalHour(city.timezone, hour) : new Date()), [formLens, hour, city, view3d])
+  const when = useMemo(() => (ground === 'shade' ? atLocalHour(city.timezone, hour) : new Date()), [ground, hour, city, view3d])
   const sun = useMemo(() => sunAt(when, city.center), [when, city])
   /** What falls in front of this map: only over the photo, and only in 3D. */
-  const effects = view3d && !formLens && !cityElement && weather !== 'off'
+  const effects = view3d && !paper && weather !== 'off'
   const falling: Weather | undefined = !effects ? undefined : weather === 'live' ? weatherNow(live?.weather) : weather
-  const now = useRef<FormNow>({ minutes, tracks: [], sun })
-  now.current = { sun, minutes, tracks: fleet ? inSquare(city, fleet.tracks) : [] }
-  const outlines = formLens === 'shade' ? form.shade : formLens || !city.buildings3dUrl ? form.buildings : undefined
+  const now = useRef<FormNow>({ minutes, tracks: [], sun, flow })
+  now.current = { sun, minutes, flow, tracks: fleet ? inSquare(city, fleet.tracks) : [] }
+  const outlines = ground === 'shade' ? form.shade : ground || !city.buildings3dUrl ? form.buildings : undefined
   // A long note takes one line of the map until it is asked for.
   const [noteOpen, setNoteOpen] = useState(false)
-  const folds = formLens === 'shade' ? !!form.shade : !formLens && (!!city.buildings3dUrl || !!outlines)
+  const folds = formLens && ground === 'shade' ? !!form.shade : !formLens && (!!city.buildings3dUrl || !!outlines)
   const fleetSummary = useMemo(() => (formLens === 'move' ? liveRow(city, fleet) : null), [city, fleet, formLens])
   useEffect(() => {
     onPaneReadout(city.id, {
@@ -512,15 +540,17 @@ function CompareMapPane({
       walk: form.walk,
       stops: form.stops,
       shade: form.shade,
+      syntax: form.syntax,
       fleetSummary,
       image,
+      whole,
     })
-  }, [city.id, form.buildings, form.green, form.walk, form.stops, form.shade, fleetSummary, image, onPaneReadout])
+  }, [city.id, form.buildings, form.green, form.walk, form.stops, form.shade, form.syntax, fleetSummary, image, whole, onPaneReadout])
   // The square stays whole when the pane changes size or tilts, unless the
   // reader has moved the map: then it is theirs.
   refit.current = () => {
     const map = mapRef.current
-    if (!map || !formLens) return
+    if (!map || study !== FORM_WINDOW_M) return
     const { lng, lat } = map.getCenter()
     const at = toGround({ center: [lng, lat], zoom: map.getZoom(), bearing: 0, pitch: 0 }, city.center)
     const fit = studyScale(map, FORM_WINDOW_M, view3d)
@@ -544,6 +574,7 @@ function CompareMapPane({
       attributionControl: { compact: true },
     })
     mapRef.current = map
+    keepNamesSingle(map)
     map.addControl(new ScaleControl({ maxWidth: 90 }), 'bottom-left')
     map.getContainer().addEventListener('click', (e) => {
       if ((e.target as Element).closest('.maplibregl-ctrl-attrib-button')) map.getContainer().dataset.creditsAsked = '1'
@@ -565,6 +596,14 @@ function CompareMapPane({
 
   useEffect(() => {
     if (!cityElement) return
+    let live = true
+    setWhole(undefined)
+    fetchWholeImage(city).then((w) => { if (live) setWhole(w) }, () => { if (live) setWhole(null) })
+    return () => { live = false }
+  }, [city, !!cityElement, retryImage])
+
+  useEffect(() => {
+    if (!measured) return
     let cancelled = false
     setImage(null)
     setImageError(false)
@@ -577,19 +616,23 @@ function CompareMapPane({
     fetchCityImage(city).then((result) => { if (!cancelled) { setImage(result); setImageWaitMs(0) } })
       .catch(() => { if (!cancelled) { setImageError(true); setImageWaitMs(0) } })
     return () => { cancelled = true; clearInterval(tick) }
-  }, [city.id, !!cityElement, retryImage])
+  }, [city.id, measured, retryImage])
 
   useEffect(() => {
     const map = mapRef.current
     if (!map || !cityElement) return
     const draw = () => {
-      // Retry when idle: `style.load` has already fired if only tiles are pending.
-      if (!map.isStyleLoaded()) { map.once('idle', draw); return }
+      if (!map.getStyle()) return // `style.load` calls again
+      if (!measured || !image) {
+        const features = (whole?.collection.features ?? []).filter((f) => !measured || f.properties?.kind === cityElement)
+        drawWholeImage(map, { type: 'FeatureCollection', features }, paper)
+        return
+      }
       if (!map.getSource('city-image')) map.addSource('city-image', {
-        type: 'geojson', data: image?.collection ?? { type: 'FeatureCollection', features: [] },
+        type: 'geojson', data: image.collection,
         attribution: '© OpenStreetMap contributors',
       })
-      else (map.getSource('city-image') as import('maplibre-gl').GeoJSONSource).setData(image?.collection ?? { type: 'FeatureCollection', features: [] })
+      else (map.getSource('city-image') as import('maplibre-gl').GeoJSONSource).setData(image.collection)
       if (!map.getLayer('city-image-context')) map.addLayer({ id: 'city-image-context', source: 'city-image', type: 'line', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': '#cfd6d8', 'line-width': 1, 'line-opacity': 0.7 } })
       const filter: import('maplibre-gl').FilterSpecification = ['==', ['get', 'kind'], cityElement]
 
@@ -687,11 +730,13 @@ function CompareMapPane({
       else map.setFilter('city-image-node-verdict', verdictFilter)
       if (!map.getLayer('city-image-points')) map.addLayer({ id: 'city-image-points', source: 'city-image', type: 'circle', filter: ['all', filter, ['==', ['geometry-type'], 'Point']], paint: { 'circle-color': '#8a4b08', 'circle-radius': cityElement === 'districts' ? 9 : 5, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } })
       else map.setFilter('city-image-points', ['all', filter, ['==', ['geometry-type'], 'Point']])
+      arrange(map)
     }
-    draw()
+    // As keepForm does: tiles still on their way are no reason to wait.
     map.on('style.load', draw)
-    return () => { map.off('style.load', draw); map.off('idle', draw) }
-  }, [image, cityElement])
+    try { draw() } catch { /* style mid-swap: `style.load` calls again */ }
+    return () => { map.off('style.load', draw); try { clearImage(map) } catch { /* the map is gone, or its style is being replaced */ } }
+  }, [image, whole, cityElement, paper])
 
   // Toggle traffic without changing the basemap
   useEffect(() => {
@@ -714,7 +759,7 @@ function CompareMapPane({
       // is real, labelled context rather than a claim about the city image.
       // Frame the 4 km study window on entering; after that the view is the
       // reader's, across lenses and city changes alike.
-      if (wasStudy.current !== study) onHome(state.id, fitted.current = studyScale(map, study, view3d && !!formLens))
+      if (wasStudy.current !== study) onHome(state.id, fitted.current = studyScale(map, study, view3d && study === FORM_WINDOW_M))
       wasStudy.current = study
       return
     }
@@ -739,7 +784,7 @@ function CompareMapPane({
     const map = mapRef.current
     if (!map || curCity.current === state.cityId) return
     curCity.current = state.cityId
-    onCity(state.id, study ? studyScale(map, study, view3d && !!formLens) : temporal ? COARSE_LENS_MPP : undefined)
+    onCity(state.id, study ? studyScale(map, study, view3d && study === FORM_WINDOW_M) : temporal ? COARSE_LENS_MPP : undefined)
   }, [state.cityId, city.center, city.zoom])
 
   // The same 3D scene the single-city view uses.
@@ -748,11 +793,11 @@ function CompareMapPane({
     if (!map) return
     // Under a lens the outlines measured here are the only ones shown: the city's
     // own file covers other ground, and the numbers above would not be its numbers.
-    return keepCity3D(map, !view3d ? null : formLens ? { ...city, buildings3dUrl: undefined } : city, true, outlines, {
+    return keepCity3D(map, !view3d ? null : ground ? { ...city, buildings3dUrl: undefined } : city, true, outlines, {
       // Under the walk, amber means streets reached in time; under shade, only light and dark mean anything.
-      colour: formLens === 'move' ? '#a9a7a0' : formLens === 'shade' ? '#f3f0e6' : undefined, when, weather: falling,
+      colour: ground === 'shade' ? '#f3f0e6' : formLens === 'move' || formLens === 'syntax' ? (paper ? '#a9a7a0' : '#3d4756') : undefined, when, weather: falling,
     })
-  }, [view3d, city, outlines, formLens, when, falling])
+  }, [view3d, city, outlines, ground, formLens, when, falling])
 
   useEffect(() => {
     const map = mapRef.current
@@ -763,18 +808,26 @@ function CompareMapPane({
 
   useEffect(() => {
     const map = mapRef.current
-    if (!map || !formLens) return
-    return keepForm(map, formLens, city.center, { ...form, credit: FLEETS[city.id]?.credit }, now)
-  }, [formLens, city, form.buildings, form.green, form.walk, form.stops, form.shade, view3d])
+    if (!map || !(ground || over)) return
+    return keepForm(map, ground, over, city.center, { ...form, credit: FLEETS[city.id]?.credit }, now)
+  }, [ground, over, city, form.buildings, form.green, form.walk, form.stops, form.shade, form.syntax, view3d])
 
   useEffect(() => {
-    if (mapRef.current && formLens === 'shade' && form.shade) updateShade(mapRef.current, form.shade, sun)
-  }, [sun, formLens, form.shade])
+    if (mapRef.current && over === 'syntax') updateFlow(mapRef.current, flow, paper)
+  }, [flow, over, paper])
+
+  useEffect(() => {
+    if (mapRef.current && over === 'syntax' && form.syntax) return startTraces(mapRef.current, form.syntax.trips, squareAround(city.center, FORM_WINDOW_M), paper)
+  }, [over, form.syntax, city, paper])
+
+  useEffect(() => {
+    if (mapRef.current && ground === 'shade' && form.shade) updateShade(mapRef.current, form.shade, sun)
+  }, [sun, ground, form.shade])
 
   useEffect(() => {
     const map = mapRef.current
-    if (map && formLens === 'move' && map.getSource('form-fleet')) updateMove(map, form.walk, now.current)
-  }, [minutes, fleet, formLens, form.walk])
+    if (map && formLens === 'move' && map.getSource('form-fleet')) updateMove(map, form.walk, now.current, paper)
+  }, [minutes, fleet, formLens, form.walk, paper])
 
   // The credits open by themselves when a map loads, over the square and over
   // the line that names the sources. Here they start folded behind the ⓘ.
@@ -788,6 +841,12 @@ function CompareMapPane({
     return () => { clearTimeout(done); map.off('sourcedata', fold) }
   }, [!!formLens])
 
+  const weatherNote = effects && <span className="weather-note">{weather !== 'live' ? `Simulated ${WEATHER_NAME[weather as Weather]}, not a reading. `
+    : !live?.weather ? (liveLoading || !live ? 'Reading the weather… ' : 'No weather reading came back. ')
+      : `Now: ${falling ? WEATHER_NAME[falling] : 'nothing falling'}, ${Math.round(live.weather.temp)} °C. Open-Meteo. `}</span>
+  const again = Object.values(form).some((part) => part === null) && <button type="button" onClick={form.retry}>Try again</button>
+  const beneath = groundLine(ground, form, city)
+
   return (
     <div className={`split-pane ${highlighted ? 'split-pane--highlighted' : ''}`}>
       <div className="split-pane-map" ref={containerRef} />
@@ -795,17 +854,24 @@ function CompareMapPane({
       {/* Pane index badge */}
       <div className="split-pane-badge">{index + 1}</div>
 
-      {formLens ? <FormDock city={city} lens={formLens} form={form} minutes={minutes} hour={hour} sun={sun} live={fleet} /> : !cityElement && <PaneMetricDock city={city} live={live} loading={liveLoading} />}
+      {formLens ? <FormDock city={city} lens={formLens} sunlit={ground === 'shade'} form={form} minutes={minutes} hour={hour} sun={sun} live={fleet} /> : !cityElement && <PaneMetricDock city={city} live={live} loading={liveLoading} />}
       {cityElement && <div className={`city-image-caption ${captionOpen ? '' : 'city-image-caption--collapsed'}`} aria-live="polite">
         <strong>{city.name}</strong>
         <button type="button" className="city-image-caption-toggle" onClick={() => setCaptionOpen((v) => !v)} aria-expanded={captionOpen} aria-label={captionOpen ? `Collapse ${city.name} notes` : `Expand ${city.name} notes`}>{captionOpen ? '−' : '+'}</button>
+        {weatherNote}
+        {beneath && <small className="caption-ground">{beneath.trim()} {again}</small>}
         {/* The count line. Suppressed on the primary pane: the form strip above
             the grid is that same city's readout and already prints the split
             (linked / sparse / detached), so the caption repeating it puts two
             copies of one number on one screen. Secondary panes have no strip,
             so they keep it — otherwise a two-pane comparison would drop the
             second city's evidence entirely. */}
-        {!(isPrimary && image) && <span>{imageError
+        {!measured && <>
+          <span>{whole ? `In 4 × 4 km: ${whole.amount.paths.toFixed(0)} km of paths, ${whole.amount.edges.toFixed(0)} km of edges, ${whole.amount.districts} districts, ${whole.amount.nodes} nodes, ${whole.amount.landmarks} landmarks` : whole === null ? 'Public map data unavailable — basemap unchanged' : 'Reading OpenStreetMap…'}</span>
+          <small className="lynch-key">{CITY_ELEMENTS.map(({ id, label }) => <span key={id} data-kind={id} style={{ '--ink': LYNCH_INK[id] } as React.CSSProperties}>{label}</span>)}</small>
+          {whole === null && <button type="button" onClick={() => setRetryImage((value) => value + 1)}>Retry</button>}
+        </>}
+        {measured && !(isPrimary && image) && <span>{imageError
           ? 'Public map data unavailable — basemap unchanged'
           : !image
             ? `Reading OpenStreetMap… ${imageWaitMs > 3000 ? `${Math.round(imageWaitMs / 1000)}s` : ''}`.trim()
@@ -843,9 +909,9 @@ function CompareMapPane({
             Red junctions are doing real work with nothing around them a person could name — Scollay Square, the switch point at Beacon Hill, which no one could remember beyond the subway station. Amber junctions are seen clearly whatever they do — Copley Square, less important, remembered by its buildings. Functional importance and image strength are different quantities. Lynch 1960, p.72–76.
           </small>
         )}
-        {imageError && <button type="button" onClick={() => setRetryImage((value) => value + 1)}>Retry</button>}
-        {!imageError && !image && <small>First read of a city takes up to a minute. It is then kept for a day. The basemap stays live underneath while you wait.</small>}
-        {image && (
+        {measured && imageError && <button type="button" onClick={() => setRetryImage((value) => value + 1)}>Retry</button>}
+        {measured && !image && <small>{imageError ? 'What joins and what divides was not measured. The plain picture is drawn instead.' : 'Measuring what joins and what divides takes up to a minute the first time. The plain picture is drawn meanwhile.'}</small>}
+        {image && measured && (
           <small>
             {[...new Set(imageFeatures.map((feature) => feature.properties?.name))]
               .filter((name): name is string => typeof name === 'string' && name.length > 0)
@@ -860,17 +926,15 @@ function CompareMapPane({
               )}
           </small>
         )}
-        {image && <small>OSM reference · retrieved {freshnessLabel(image.fetchedAt)}{image.sourceTime ? ` · source ${image.sourceTime.slice(0, 10)}` : ' · source date unavailable'}</small>}
+        {image && measured && <small>OSM reference · retrieved {freshnessLabel(image.fetchedAt)}{image.sourceTime ? ` · source ${image.sourceTime.slice(0, 10)}` : ' · source date unavailable'}</small>}
       </div>}
 
       {(formLens || (view3d && !cityElement)) && <p className={`split-pane-heights ${formLens ? 'split-pane-heights--form' : ''} ${folds && !noteOpen ? 'split-pane-heights--folded' : ''}`}>
-        {effects && <span className="weather-note">{weather !== 'live' ? `Simulated ${WEATHER_NAME[weather as Weather]}, not a reading. `
-          : !live?.weather ? (liveLoading || !live ? 'Reading the weather… ' : 'No weather reading came back. ')
-            : `Now: ${falling ? WEATHER_NAME[falling] : 'nothing falling'}, ${Math.round(live.weather.temp)} °C. Open-Meteo. `}</span>}
-        <span>{formLens ? formLine(formLens, form, view3d, city, fleet)
+        {weatherNote}
+        <span>{formLens ? formLine(formLens, form, view3d, city, fleet, paper, flow) + (over ? groundLine(ground, form, city) : '')
           : city.buildings3dUrl || outlines ? (near || outlines ? coverageLine(city, outlines) : 'Zoom in to see buildings.')
           : outlines === undefined ? 'Reading building outlines…' : 'No building outlines came back. Terrain only.'}</span>
-        {((!city.buildings3dUrl || formLens) && form.buildings === null || (formLens === 'figure' || formLens === 'green') && form.green === null || formLens === 'shade' && form.shade === null || formLens === 'move' && (form.walk === null || form.stops === null)) && <button type="button" onClick={form.retry}>Try again</button>}
+        {again}
         {folds && <button type="button" aria-expanded={noteOpen} aria-label={`What this view of ${city.name} knows`} onClick={() => setNoteOpen(!noteOpen)}>{noteOpen ? 'Less' : 'More'}</button>}
       </p>}
 
@@ -958,8 +1022,12 @@ export function SplitCompare() {
   const compareSet   = useCityStore((s) => s.compareSet)
   const setSplitOpen = useUIStore((s) => s.setSplitOpen)
   const activeDate   = useUIStore((s) => s.activeDate)
-  const compareLens       = useUIStore((s) => s.compareLens)
-  const setCompareLens    = useUIStore((s) => s.setCompareLens)
+  const ground    = useUIStore((s) => s.compareGround)
+  const setGround = useUIStore((s) => s.setCompareGround)
+  const over      = useUIStore((s) => s.compareOver)
+  const setOver   = useUIStore((s) => s.setCompareOver)
+  const flow      = useUIStore((s) => s.compareFlow)
+  const setFlow   = useUIStore((s) => s.setCompareFlow)
   const compareElement    = useUIStore((s) => s.compareElement)
   const setCompareElement = useUIStore((s) => s.setCompareElement)
   const compare3d         = useUIStore((s) => s.compare3d)
@@ -986,7 +1054,7 @@ export function SplitCompare() {
   const [trafficOn, setTrafficOn] = useState(false)
   const [syncLens, setSyncLens] = useState(true)
   // Map-first: the notes rail is open on wide screens, tucked away on phones.
-  const [notesOpen, setNotesOpen] = useState(() => typeof window === 'undefined' || window.innerWidth >= 768)
+  const [notesOpen, setNotesOpen] = useState(() => window.innerWidth >= 768 && !matchMedia('(max-width: 1100px) and (orientation: landscape)').matches)
   const [liveByCity, setLiveByCity] = useState<Record<string, CompareSnapshot>>({})
   const [liveLoading, setLiveLoading] = useState(false)
   const [xMetric, setXMetric] = useState<CompareMetricId>('green')
@@ -995,8 +1063,8 @@ export function SplitCompare() {
   const [highlightedCityId, setHighlightedCityId] = useState<string | null>(null)
   const [shareCopied, setShareCopied] = useState(false)
   const [refreshTick, setRefreshTick] = useState(0)
-  const formLens: FormLens | null = compareLens && compareLens !== 'image' ? compareLens : null
-  const cityElement: CityElement | null = compareLens === 'image' ? compareElement : null
+  const formLens: FormLens | null = over === 'image' ? null : over ?? ground
+  const cityElement = over === 'image' ? compareElement : null
   const minutes = compareMinutes
   const hour = useUIStore((s) => s.compareHour)
   const setHour = useUIStore((s) => s.setCompareHour)
@@ -1005,17 +1073,6 @@ export function SplitCompare() {
   const setMinutes = setCompareMinutes
   const view3d = compare3d
   const setView3d = setCompare3d
-  const setCityElement = (el: CityElement | null) => {
-    if (el === null) {
-      setCompareLens(null)
-    } else {
-      setCompareElement(el)
-      setCompareLens('image')
-    }
-  }
-  const setFormLens = (lens: FormLens | null) => {
-    setCompareLens(lens)
-  }
   const [paneDataByCity, setPaneDataByCity] = useState<Record<string, PaneReadoutData>>({})
   const onPaneReadout = useCallback((cityId: string, data: PaneReadoutData) => {
     setPaneDataByCity((prev) => {
@@ -1027,9 +1084,11 @@ export function SplitCompare() {
         cur.walk === data.walk &&
         cur.stops === data.stops &&
         cur.shade === data.shade &&
+        cur.syntax === data.syntax &&
         cur.fleetSummary?.[0] === data.fleetSummary?.[0] &&
         cur.fleetSummary?.[1] === data.fleetSummary?.[1] &&
         cur.fleetSummary?.[2] === data.fleetSummary?.[2] &&
+        cur.whole === data.whole &&
         cur.image === data.image
       ) return prev
       return { ...prev, [cityId]: data }
@@ -1047,11 +1106,13 @@ export function SplitCompare() {
   const [passing, setPassing] = useState(false)
   useEffect(() => {
     if (!passing) return
-    if (hour >= 18 || formLens !== 'shade') { setPassing(false); return }
+    if (hour >= 18 || ground !== 'shade') { setPassing(false); return }
     const step = setTimeout(() => setHour(hour + 1), 600)
     return () => clearTimeout(step)
-  }, [passing, hour, formLens, setHour])
-  const pickForm = (lens: FormLens) => { setFormLens(formLens === lens ? null : lens) }
+  }, [passing, hour, ground, setHour])
+  // Pressing what is on takes it off again.
+  const pickGround = (g: Ground) => setGround(ground === g ? null : g)
+  const pickOver = (o: Structure) => setOver(over === o ? null : o)
   useEffect(() => {
     const timer = setInterval(() => setRefreshTick((tick) => tick + 1), 10 * 60_000)
     return () => clearInterval(timer)
@@ -1332,9 +1393,11 @@ export function SplitCompare() {
     : CITIES[0]
   const [formImage, setFormImage] = useState<import('../data/city-image').CityImage | null>(null)
   const [formError, setFormError] = useState(false)
+  /** One element at a time is measured in full; all five together are a picture. */
+  const measured = !!cityElement && cityElement !== 'all'
 
   useEffect(() => {
-    if (!cityElement) return
+    if (!measured) return
     let cancelled = false
     setFormImage(null)
     setFormError(false)
@@ -1342,47 +1405,57 @@ export function SplitCompare() {
       .then((result) => { if (!cancelled) setFormImage(result) })
       .catch(() => { if (!cancelled) setFormError(true) })
     return () => { cancelled = true }
-  }, [primaryCity.id, !!cityElement])
+  }, [primaryCity.id, measured])
 
   return (
     <div className="split-compare">
       <div className="city-image-nav">
-        <div className="lens-strip" role="group" aria-label="Comparison lens">
-          <button type="button" className="city-image-mode" aria-label="Satellite" aria-pressed={!formLens && !cityElement} title="Satellite and spectral imagery with live readings" onClick={() => setCompareLens(null)}>Sat<span className="nav-long">ellite</span></button>
-          <button type="button" className="city-image-mode" aria-label="Figure-ground" aria-pressed={formLens === 'figure'} title="Buildings black, everything else blank: the same 2 × 2 km of every city" onClick={() => pickForm('figure')}>Figure<span className="nav-long">-ground</span></button>
-          <button type="button" className="city-image-mode" aria-pressed={formLens === 'green'} title="Trees, grass and shrubs as satellites see them, measured the same way in every city" onClick={() => pickForm('green')}>Green</button>
-          <button type="button" className="city-image-mode" aria-label="Sun and shade" aria-pressed={formLens === 'shade'} title="Where the sun reaches the ground, hour by hour, from the buildings whose height is known" onClick={() => pickForm('shade')}>Sun</button>
-          <button type="button" className="city-image-mode" aria-label="Movement" aria-pressed={formLens === 'move'} title="How far you get on foot from the centre, and what is moving now where the city publishes it" onClick={() => pickForm('move')}>Move<span className="nav-long">ment</span></button>
-          <button type="button" className="city-image-mode" aria-pressed={cityElement !== null} onClick={() => setCityElement(cityElement ? null : compareElement)} aria-label="City image"><span className="nav-long">City </span>image</button>
+        <div className="lens-strip" role="group" aria-label="Ground: one at a time">
+          <span className="lens-k" aria-hidden="true">Ground</span>
+          <button type="button" className="city-image-mode" aria-label="Satellite" aria-pressed={!ground} title="Satellite and spectral imagery" onClick={() => setGround(null)}>Sat<span className="nav-long">ellite</span></button>
+          <button type="button" className="city-image-mode" aria-label="Figure-ground" aria-pressed={ground === 'figure'} title="Buildings black, everything else blank: the same 2 × 2 km of every city" onClick={() => pickGround('figure')}>Figure<span className="nav-long">-ground</span></button>
+          <button type="button" className="city-image-mode" aria-pressed={ground === 'green'} title="Trees, grass and shrubs as satellites see them, measured the same way in every city" onClick={() => pickGround('green')}>Green</button>
+          <button type="button" className="city-image-mode" aria-label="Sun and shade" aria-pressed={ground === 'shade'} title="Where the sun reaches the ground, hour by hour, from the buildings whose height is known" onClick={() => pickGround('shade')}>Sun</button>
         </div>
-        {cityElement ? <>
-          <nav aria-label="Lynch city elements">{CITY_ELEMENTS.map((element) => <button type="button" key={element.id} aria-pressed={cityElement === element.id} onClick={() => setCityElement(element.id)}>{element.label}</button>)}</nav>
-          <span className="city-image-scale">Approx. 4 × 4 km study windows</span>
-        </> : formLens === 'move' ? <div className="walk-minutes">
-          <button type="button" className="city-image-mode" aria-label="Walk" onClick={() => { setMinutes(1); setWalking(true) }} title="Set off from every centre at once"><span aria-hidden="true">▶</span> Walk</button>
-          <div className="walk-ruler">
-            {Array.from({ length: MAX_MINUTES }, (_, i) => i + 1).map((m) => (
-              <span key={m} aria-hidden="true" data-on={m <= minutes} style={m <= minutes ? { background: walkInk(m), color: m < 9 ? '#fff' : '#04060b' } : undefined}>{m}</span>
-            ))}
-            <input type="range" min={1} max={MAX_MINUTES} value={minutes} aria-label="Minutes on foot" aria-valuetext={`${minutes} minutes, ${minutes * WALK_M_PER_MIN} metres`} onChange={(e) => { setWalking(false); setMinutes(Number(e.target.value)) }} />
-          </div>
-          <output>min<span className="nav-long">, {minutes * WALK_M_PER_MIN} m</span></output>
-        </div> : formLens === 'shade' ? <div className="walk-minutes">
+        <div className="lens-strip" role="group" aria-label="Drawn on top: one, or none">
+          <span className="lens-k" aria-hidden="true">On top</span>
+          <button type="button" className="city-image-mode" aria-label="City image" aria-pressed={over === 'image'} title="Kevin Lynch: the paths, edges, districts, nodes and landmarks people find their way by" onClick={() => pickOver('image')}><span className="nav-long">City </span>image</button>
+          <button type="button" className="city-image-mode" aria-label="Space syntax" aria-pressed={over === 'syntax'} title="Bill Hillier: how the layout of the streets alone spreads movement over them" onClick={() => pickOver('syntax')}><span className="nav-long">Space </span>syntax</button>
+          <button type="button" className="city-image-mode" aria-label="Movement" aria-pressed={over === 'move'} title="How far you get on foot from the centre, and what is moving now where the city publishes it" onClick={() => pickOver('move')}>Move<span className="nav-long">ment</span></button>
+        </div>
+        {ground === 'shade' && <div className="walk-minutes">
           <button type="button" className="city-image-mode" aria-label="Play the day" onClick={() => { setHour(7); setPassing(true) }} title="Seven in the morning to six in the evening, on each city's own clock"><span aria-hidden="true">▶</span> Day</button>
           <div className="walk-ruler walk-ruler--hours">
             {SHADE_HOURS.map((h) => <span key={h} aria-hidden="true" data-on={h === hour}>{h}</span>)}
             <input type="range" min={7} max={18} value={hour} aria-label="Hour of the day" aria-valuetext={`${hour}:00 local time`} onChange={(e) => { setPassing(false); setHour(Number(e.target.value)) }} />
           </div>
           <output>:00<span className="nav-long"> local</span></output>
-        </div> : <span className="city-image-intro">{formLens ? 'The same 2 × 2 km of every city, measured the same way.' : 'Compare cities across imagery, urban form, green cover, sun and walking reach.'}</span>}
+        </div>}
+        {over === 'move' && <div className="walk-minutes">
+          <button type="button" className="city-image-mode" aria-label="Walk" onClick={() => { setMinutes(1); setWalking(true) }} title="Set off from every centre at once"><span aria-hidden="true">▶</span> Walk</button>
+          <div className="walk-ruler">
+            {Array.from({ length: MAX_MINUTES }, (_, i) => i + 1).map((m) => (
+              <span key={m} aria-hidden="true" data-on={m <= minutes} style={m <= minutes ? { background: walkInk(m, !!ground), color: ground && m < 9 ? '#fff' : '#04060b' } : undefined}>{m}</span>
+            ))}
+            <input type="range" min={1} max={MAX_MINUTES} value={minutes} aria-label="Minutes on foot" aria-valuetext={`${minutes} minutes, ${minutes * WALK_M_PER_MIN} metres`} onChange={(e) => { setWalking(false); setMinutes(Number(e.target.value)) }} />
+          </div>
+          <output>min<span className="nav-long">, {minutes * WALK_M_PER_MIN} m</span></output>
+        </div>}
+        {over === 'syntax' && <div className="flow-pick" role="group" aria-label="Movement along each street, or to it">
+          <button type="button" className="city-image-mode" aria-pressed={flow === 'through'} title="Choice: how many ways between other streets pass along this one" onClick={() => setFlow('through')}>Through</button>
+          <button type="button" className="city-image-mode" aria-pressed={flow === 'to'} title="Integration: how little turning reaches this street from around it" onClick={() => setFlow('to')}>To</button>
+          <span className="flow-key">quiet{FLOW_INK[ground ? 'paper' : 'photo'].map((ink) => <i key={ink} style={{ background: ink }} />)}busy</span>
+        </div>}
+        {cityElement && <nav aria-label="Lynch city elements">{[{ id: 'all', label: 'All five' } as const, ...CITY_ELEMENTS].map((element) => <button type="button" key={element.id} aria-pressed={cityElement === element.id} onClick={() => setCompareElement(element.id)}>{element.label}</button>)}</nav>}
+        {!ground && !over && <span className="city-image-intro">Choose a ground, then draw one thing on it.</span>}
         <div className="view-modes" role="group" aria-label="View">
-          <button type="button" className="city-image-mode" aria-pressed={linked} title="Every map covers the same distance on the ground, and they move together" onClick={() => {
+          <button type="button" className="city-image-mode" aria-label="Same scale" aria-pressed={linked} title="Every map covers the same distance on the ground, and they move together" onClick={() => {
             setLinked(!linked)
             if (!linked) follow(panes[0].id)
-          }}>Same scale</button>
+          }}><span className="nav-word">Same </span>scale</button>
           <button type="button" className="city-image-mode" aria-pressed={view3d} title="Terrain, and the buildings whose height someone recorded" onClick={toggle3d}>3D</button>
         </div>
-        {view3d && !formLens && !cityElement && <label className="weather-pick">Weather <small>beta</small>
+        {view3d && !ground && <label className="weather-pick">Weather <small>beta</small>
           <select value={weather} aria-label="Weather over the 3D view" onChange={(e) => setWeather(e.target.value as WeatherChoice)}>
             <option value="off">Off</option>
             <option value="live">Live now</option>
@@ -1390,7 +1463,7 @@ export function SplitCompare() {
           </select>
         </label>}
       </div>
-      {cityElement && <CityFormPanel city={primaryCity} image={formImage} error={formError} />}
+      {measured && <CityFormPanel city={primaryCity} image={formImage} error={formError} />}
       {/* Provenance, not chrome. This line says what the overlay is and how far
           to trust it ("OSM proxies; coverage varies"), so it must not depend on
           a panel being opened — a reader who never finds the notes toggle would
@@ -1399,7 +1472,7 @@ export function SplitCompare() {
           It also sits OUTSIDE .twin-map-workspace: as a flex child of that
           row-direction container it became a full-height column beside the
           maps — 489x667px for 39px of text, costing a third of the map width. */}
-      {cityElement && !explorerCity && <div className="city-image-reading"><strong>{CITY_ELEMENTS.find((element) => element.id === cityElement)?.question}</strong><span>{CITY_ELEMENTS.find((element) => element.id === cityElement)?.proxy}. <a href="https://mitpress.mit.edu/9780262620017/the-image-of-the-city/" target="_blank" rel="noreferrer">Kevin Lynch, 1960</a></span></div>}
+      {cityElement && !explorerCity && <div className="city-image-reading">{cityElement === 'all' ? <><strong>What do people find their way by?</strong><span>Open-map stand-ins. Districts are places, not boundaries; squares are missing.</span></> : <><strong>{CITY_ELEMENTS.find((element) => element.id === cityElement)?.question}</strong><span>{CITY_ELEMENTS.find((element) => element.id === cityElement)?.proxy}.</span></>} <a href="https://mitpress.mit.edu/9780262620017/the-image-of-the-city/" target="_blank" rel="noreferrer">Kevin Lynch, 1960</a></div>}
       <div className="twin-map-workspace">
       <div className={gridClass}>
         {panes.map((pane, i) => (
@@ -1417,7 +1490,9 @@ export function SplitCompare() {
             live={liveByCity[pane.cityId] ?? null}
             liveLoading={liveLoading}
             cityElement={cityElement}
-            formLens={formLens}
+            ground={ground}
+            over={over}
+            flow={flow}
             minutes={minutes}
             hour={hour}
             weather={weather}

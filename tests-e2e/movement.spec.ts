@@ -52,13 +52,15 @@ test('the minutes move every map together, by hand or by walking', async ({ page
   await page.getByRole('button', { name: 'Walk', exact: true }).click()
   await expect(slider).toHaveValue('12', { timeout: 8000 })
   await page.getByRole('button', { name: 'Green', exact: true }).click()
+  await expect(slider).toBeVisible() // the ground changed, the walk on it did not
+  await page.getByRole('button', { name: 'Movement', exact: true }).click()
   await expect(slider).toHaveCount(0)
 })
 
 for (const width of [768, 820, 834, 1024, 1101, 1150, 1440]) test(`at ${width} px every view button can be pressed, in every view`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 })
   await open(page, 'tallinn', () => null)
-  for (const view of ['City image', 'Figure-ground', 'Green', 'Movement']) {
+  for (const view of ['City image', 'Space syntax', 'Figure-ground', 'Green', 'Movement', 'Sun and shade']) {
     await page.getByRole('button', { name: view, exact: true }).click()
     for (const button of await page.locator('.city-image-nav button').all()) {
       const box = (await button.boundingBox())!

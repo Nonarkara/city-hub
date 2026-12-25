@@ -4,19 +4,24 @@
  * Keeps URLs compact and backward-compatible:
  * - Default Compare mode omits `mode=`
  * - Default 2-pane `[activeCity, kranj || bangkok]` omits `cities=`
- * - Default Lynch element (`paths`) omits `el=`
+ * - `view=` is the ground and `over=` what is drawn on it; links from before
+ *   there were two (`view=move`, `view=image`) still open what they showed
+ * - All five Lynch elements at once (`all`) omits `el=`
  * - Default Movement window (`10`) omits `min=`
  * - Default Shade hour (`15`) omits `hour=`
  */
 import type { BasemapId } from '../config/cities'
 import { WEATHERS, type WeatherChoice } from './weather-fx'
 
-export type ShareCompareLens = 'figure' | 'green' | 'shade' | 'move' | 'image'
-export type ShareCityElement = 'paths' | 'edges' | 'districts' | 'nodes' | 'landmarks'
+import type { CityElement } from '../data/city-image'
+import type { Flow, Ground, Structure } from './form-layers'
+
+export type ShareCityElement = CityElement | 'all'
 
 export const KNOWN_OVERLAYS = new Set(['quakes', 'radar', 'night', 'heat', 'green', 'haze'])
-export const VALID_COMPARE_LENSES = new Set<ShareCompareLens>(['figure', 'green', 'shade', 'move', 'image'])
-export const VALID_ELEMENTS = new Set<ShareCityElement>(['paths', 'edges', 'districts', 'nodes', 'landmarks'])
+const GROUNDS = new Set<Ground>(['figure', 'green', 'shade'])
+const STRUCTURES = new Set<Structure>(['move', 'syntax', 'image'])
+export const VALID_ELEMENTS = new Set<ShareCityElement>(['all', 'paths', 'edges', 'districts', 'nodes', 'landmarks'])
 
 export interface ParsedShareView {
   cityKey: string | null
@@ -25,7 +30,9 @@ export interface ParsedShareView {
   overlays: string[]
   globe: boolean
   mode: 'compare' | 'cockpit'
-  view: ShareCompareLens | null
+  ground: Ground | null
+  over: Structure | null
+  flow: Flow
   el: ShareCityElement
   min: number
   hour: number
@@ -41,7 +48,9 @@ export interface SerializedShareView {
   overlays: Set<string> | string[]
   globeView: boolean
   splitOpen: boolean
-  compareLens: ShareCompareLens | null
+  compareGround: Ground | null
+  compareOver: Structure | null
+  compareFlow: Flow
   compareElement: ShareCityElement
   compareMinutes: number
   compareHour: number
@@ -77,12 +86,12 @@ export function parseShareView(
   const lens = rawLens && validBasemaps.includes(rawLens) ? (rawLens as BasemapId) : null
   const date = rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : null
   const mode = rawMode === 'cockpit' ? 'cockpit' : 'compare'
-  const view = rawView && VALID_COMPARE_LENSES.has(rawView as ShareCompareLens)
-    ? (rawView as ShareCompareLens)
-    : null
+  const structure = (v: string | null) => (STRUCTURES.has(v as Structure) ? (v as Structure) : null)
+  const over = structure(p.get('over')) ?? structure(rawView)
+  const ground = GROUNDS.has(rawView as Ground) ? (rawView as Ground) : rawView === 'move' ? 'figure' : null
   const el = rawEl && VALID_ELEMENTS.has(rawEl as ShareCityElement)
     ? (rawEl as ShareCityElement)
-    : 'paths'
+    : rawView === 'image' ? 'paths' : 'all'
 
   let min = 10
   if (rawMin && /^\d+$/.test(rawMin)) {
@@ -109,7 +118,9 @@ export function parseShareView(
     overlays,
     globe: p.get('globe') === '1',
     mode,
-    view,
+    ground,
+    over,
+    flow: p.get('flow') === 'to' ? 'to' : 'through',
     el,
     min,
     hour,
@@ -131,15 +142,13 @@ export function serializeShareView(state: SerializedShareView): string {
   if (!state.splitOpen) {
     p.set('mode', 'cockpit')
   } else {
-    if (state.compareLens) {
-      p.set('view', state.compareLens)
-      if (state.compareLens === 'image' && state.compareElement !== 'paths') {
-        p.set('el', state.compareElement)
-      }
-      if (state.compareLens === 'shade' && state.compareHour !== 15) p.set('hour', String(state.compareHour))
-      if (state.compareLens === 'move' && state.compareMinutes !== 10) {
-        p.set('min', String(Math.max(1, Math.min(12, Math.round(state.compareMinutes)))))
-      }
+    if (state.compareGround) p.set('view', state.compareGround)
+    if (state.compareOver) p.set('over', state.compareOver)
+    if (state.compareOver === 'image' && state.compareElement !== 'all') p.set('el', state.compareElement)
+    if (state.compareOver === 'syntax' && state.compareFlow === 'to') p.set('flow', 'to')
+    if (state.compareGround === 'shade' && state.compareHour !== 15) p.set('hour', String(state.compareHour))
+    if (state.compareOver === 'move' && state.compareMinutes !== 10) {
+      p.set('min', String(Math.max(1, Math.min(12, Math.round(state.compareMinutes)))))
     }
     if (state.compare3d) p.set('3d', '1')
     if (state.compare3d && state.compareWeather !== 'off') p.set('wx', state.compareWeather)

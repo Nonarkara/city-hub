@@ -5,7 +5,7 @@
  * Names are English or romanised. The font server's Thai is a looped face, and
  * this product does not set Thai in one.
  */
-import type { ExpressionSpecification, SymbolLayerSpecification, VectorSourceSpecification } from 'maplibre-gl'
+import type { ExpressionSpecification, FilterSpecification, Map as MapLibreMap, SymbolLayerSpecification, VectorSourceSpecification } from 'maplibre-gl'
 
 export const PLACE_SOURCE: VectorSourceSpecification = {
   type: 'vector', url: 'https://tiles.openfreemap.org/planet',
@@ -41,3 +41,33 @@ export const PLACE_LAYERS: SymbolLayerSpecification[] = [
   },
 ]
 export const PLACE_NAMES = PLACE_LAYERS.map((l) => l.id)
+
+const LEVELS = ['city', 'town', 'suburb', 'quarter', 'village', 'neighbourhood']
+export interface Named { name: string; level: string; at: [number, number] }
+
+/** One place is often mapped at two levels, a suburb and the quarter of the same
+ *  name, and both were lettered. The lower one goes: `level|name` of each. Two
+ *  places far apart may share a name, and both keep it. */
+export function doubledNames(places: Named[]): string[] {
+  const near = (a: Named, b: Named) => Math.hypot((a.at[0] - b.at[0]) * Math.cos((a.at[1] * Math.PI) / 180), a.at[1] - b.at[1]) < 0.03 // 3 km
+  const out = new Set<string>()
+  for (const a of places) if (places.some((b) => b.name === a.name && LEVELS.indexOf(b.level) < LEVELS.indexOf(a.level) && near(a, b))) out.add(`${a.level}|${a.name}`)
+  return [...out].sort()
+}
+
+/** Keep every place lettered once as tiles arrive, until the returned function is called. */
+export function keepNamesSingle(map: MapLibreMap): () => void {
+  const base = PLACE_LAYERS[2].filter as ExpressionSpecification
+  const check = () => {
+    if (!map.getLayer('ly-place-names')) return
+    const places = map.querySourceFeatures('places', { sourceLayer: 'place' }).flatMap(({ properties: p, geometry: g }): Named[] => {
+      const name = p['name:en'] ?? p['name:latin']
+      return name && g.type === 'Point' && LEVELS.includes(p.class) ? [{ name, level: p.class, at: g.coordinates as [number, number] }] : []
+    })
+    const filter = ['all', base, ['!', ['in', ['concat', ['get', 'class'], '|', NAME], ['literal', doubledNames(places)]]]] as FilterSpecification
+    // Only when it changes: setting it draws the map again, which ends in another idle.
+    if (JSON.stringify(map.getFilter('ly-place-names')) !== JSON.stringify(filter)) map.setFilter('ly-place-names', filter)
+  }
+  map.on('idle', check)
+  return () => { map.off('idle', check) }
+}

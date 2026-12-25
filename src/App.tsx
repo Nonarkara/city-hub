@@ -11,6 +11,7 @@ import { AlertPanel, DraftModal } from './components/AlertPanel'
 import { LiteCityPanel } from './components/LiteCityPanel'
 const DistrictPanel = lazy(() => import('./components/DistrictPanel').then((m) => ({ default: m.DistrictPanel })))
 import { HUD } from './components/HUD'
+import { WEATHERS, WEATHER_NAME } from './lib/weather-fx'
 import { CommandPalette } from './components/CommandPalette'
 import { FreshnessPanel } from './components/FreshnessPanel'
 import { TimeScrubber } from './components/TimeScrubber'
@@ -154,7 +155,9 @@ export default function App() {
   const setMobileSheetOpen = useUIStore((s) => s.setMobileSheetOpen)
   const splitOpen = useUIStore((s) => s.splitOpen)
   const setSplitOpen = useUIStore((s) => s.setSplitOpen)
-  const setCompareLens = useUIStore((s) => s.setCompareLens)
+  const cockpitWeather = useUIStore((s) => s.cockpitWeather)
+  const setCockpitWeather = useUIStore((s) => s.setCockpitWeather)
+  const openCompare = useUIStore((s) => s.openCompare)
   const chatOpen = useUIStore((s) => s.chatOpen)
   const setChatOpen = useUIStore((s) => s.setChatOpen)
   const actionCenterOpen = useUIStore((s) => s.actionCenterOpen)
@@ -327,7 +330,7 @@ export default function App() {
       {settingsOpen && <Suspense fallback={null}><SettingsPanel onClose={() => setSettingsOpen(false)} /></Suspense>}
 
       {!splitOpen && (
-        <MapView city={activeCity} basemap={basemap} activeDate={activeDate} globeView={globeView} buildings={!bangkokMode || activeLayers.has('buildings-3d')} onMapReady={setMap} />
+        <MapView city={activeCity} basemap={basemap} activeDate={activeDate} globeView={globeView} buildings={!bangkokMode || activeLayers.has('buildings-3d')} weather={cockpitWeather} onMapReady={setMap} />
       )}
 
       {splitOpen && (
@@ -393,10 +396,7 @@ export default function App() {
           setCompare3d(!compare3d)
           if (!splitOpen) setSplitOpen(true)
         }}
-        onOpenCompareLens={(lens) => {
-          setCompareLens(lens)
-          setSplitOpen(true)
-        }}
+        onOpenCompareLens={openCompare}
       />
 
       {!splitOpen && bangkokMode && <FreshnessPanel />}
@@ -512,6 +512,7 @@ export default function App() {
                       ['green', 'Green cover (ESA 10 m)'],
                       ['shade', 'Sun and shade (by hour)'],
                       ['move', 'Movement (walk reach)'],
+                      ['syntax', 'Space syntax (Hillier)'],
                       ['image', 'City image (Lynch)'],
                     ] as const).map(([lens, label]) => (
                       <li key={lens} role="none">
@@ -519,8 +520,7 @@ export default function App() {
                           role="menuitem"
                           className="basemap-menu-item"
                           onClick={() => {
-                            setCompareLens(lens)
-                            setSplitOpen(true)
+                            openCompare(lens)
                             setBasemapMenuOpen(false)
                           }}
                         >
@@ -610,6 +610,25 @@ export default function App() {
                     })}
                   </ul>
                 </li>
+
+                {!splitOpen && (
+                  <li role="presentation">
+                    <div className="basemap-menu-group">Weather, simulated (beta)</div>
+                    <ul className="basemap-menu-sublist" role="group" aria-label="simulated weather">
+                      {WEATHERS.map((w) => {
+                        const on = cockpitWeather === w
+                        return (
+                          <li key={w} role="none">
+                            <button role="menuitemcheckbox" aria-checked={on} aria-label={`Simulated ${WEATHER_NAME[w]}`} className={`basemap-menu-item ${on ? 'basemap-menu-item--active' : ''}`} onClick={() => { setCockpitWeather(on ? null : w); setBasemapMenuOpen(false) }}>
+                              <span className="basemap-menu-dot" style={{ background: on ? 'var(--amber)' : 'transparent' }} aria-hidden />
+                              <span className="basemap-menu-label" style={{ textTransform: 'capitalize' }}>{WEATHER_NAME[w]}</span>
+                            </button>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  </li>
+                )}
 
                 {/* VIEW — projection */}
                 <li role="presentation">

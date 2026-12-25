@@ -825,9 +825,15 @@
     letter-spacing: 0.01em;
   }
   .hud-ribbon .hud-cell,
-  .hud-ribbon .hud-sep { display: none; }
+  .hud-ribbon .hud-sep,
+  .hud-ribbon:has(.hud-sim) .hud-reading,
+  .hud-ribbon:has(.hud-sim) .hud-pulse { display: none; }
   .hud-reticle { display: none; }
 }
+
+/* Weather drawn over the map is never mistaken for a reading: it says so on
+   every screen, and the same words turn it off. */
+.hud-sim { flex-shrink: 0; height: 28px; padding: 0 8px; border: 0; background: var(--amber); color: #04060b; font: 600 12px var(--font-body); white-space: nowrap; pointer-events: auto; cursor: pointer; }
 
 /* Panels clear the title bar (44px) + the reading line (28px) = 72px. */
 

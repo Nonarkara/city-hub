@@ -18,6 +18,8 @@ const mapShare = (page: Page) => page.evaluate(() => {
 // Audit 26 Dec 2026: Compare on an upright tablet left the maps 52.8%.
 for (const [name, query] of [['satellite', ''], ['sun', '&view=shade'], ['3D in a storm', '&3d=1&wx=storm']]) test(`Compare gives the maps 60% of an upright tablet: ${name}`, async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 1024 })
+  // The longest words the numbers can carry: a feed that gives nothing.
+  await page.route(/air-quality/, (r) => r.abort())
   await page.goto(`/?city=bangkok${query}`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('.maplibregl-ctrl-scale').first()).toBeAttached()
   await expect(page.locator('.bento-rail')).toBeVisible()

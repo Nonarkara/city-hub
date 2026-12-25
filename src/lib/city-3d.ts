@@ -14,6 +14,7 @@ import { METRES_PER_FLOOR } from '../data/city-form'
 import { daylight, sunAt } from './sun'
 import { GRADE, type Weather } from './weather-fx'
 import { PLACE_NAMES } from './place-names'
+import { arrange } from './layer-order'
 import coverage from '../config/building-coverage.json'
 
 const TERRAIN = 'terrain-dem'
@@ -90,9 +91,12 @@ export function applyCity3D(map: MapLibreMap, city: CityConfig | null, buildings
   const grade = weather && GRADE[weather]
   try {
     if (map.getLayer('basemap')) {
-      map.setPaintProperty('basemap', 'raster-saturation', city && grade ? grade.saturation : 0)
-      map.setPaintProperty('basemap', 'raster-brightness-min', city && grade ? grade.min : 0)
-      map.setPaintProperty('basemap', 'raster-brightness-max', city && grade ? grade.max : 1)
+      const photo = { 'raster-saturation': grade?.saturation ?? 0, 'raster-brightness-min': grade?.min ?? 0, 'raster-brightness-max': grade?.max ?? 1, 'raster-contrast': grade?.contrast ?? 0 }
+      for (const [k, v] of Object.entries(photo)) {
+        // At once: over terrain the map keeps the picture it drew when the fade began.
+        map.setPaintProperty('basemap', `${k}-transition` as 'raster-saturation', { duration: 0 } as never)
+        map.setPaintProperty('basemap', k as 'raster-saturation', v)
+      }
     }
     if (!city) {
       map.setTerrain(null)
@@ -168,6 +172,7 @@ export function applyCity3D(map: MapLibreMap, city: CityConfig | null, buildings
     }
     map.setPaintProperty(SOLID, 'fill-extrusion-color', colour ?? grade?.roofs ?? BY_HEIGHT)
     for (const id of SCENE) map.setLayoutProperty(id, 'visibility', buildings ? 'visible' : 'none')
+    if (map.getLayer('ly-form-sheet') || map.getLayer('city-image-context')) arrange(map)
     return true
   } catch {
     return false // style mid-swap
