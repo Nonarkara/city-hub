@@ -1,0 +1,145 @@
+/**
+ * Pure URL serialization & parsing helpers for shareable City Hub views.
+ *
+ * Keeps URLs compact and backward-compatible:
+ * - Default Compare mode omits `mode=`
+ * - Default 2-pane `[activeCity, kranj || bangkok]` omits `cities=`
+ * - Default Lynch element (`paths`) omits `el=`
+ * - Default Movement window (`10`) omits `min=`
+ */
+import type { BasemapId } from '../config/cities'
+
+export type ShareCompareLens = 'figure' | 'green' | 'move' | 'image'
+export type ShareCityElement = 'paths' | 'edges' | 'districts' | 'nodes' | 'landmarks'
+
+export const KNOWN_OVERLAYS = new Set(['quakes', 'radar', 'night', 'heat', 'green', 'haze'])
+export const VALID_COMPARE_LENSES = new Set<ShareCompareLens>(['figure', 'green', 'move', 'image'])
+export const VALID_ELEMENTS = new Set<ShareCityElement>(['paths', 'edges', 'districts', 'nodes', 'landmarks'])
+
+export interface ParsedShareView {
+  cityKey: string | null
+  lens: BasemapId | null
+  date: string | null
+  overlays: string[]
+  globe: boolean
+  mode: 'compare' | 'cockpit'
+  view: ShareCompareLens | null
+  el: ShareCityElement
+  min: number
+  is3d: boolean
+  cities: string[]
+}
+
+export interface SerializedShareView {
+  cityId: string
+  basemap: BasemapId
+  date: string
+  overlays: Set<string> | string[]
+  globeView: boolean
+  splitOpen: boolean
+  compareLens: ShareCompareLens | null
+  compareElement: ShareCityElement
+  compareMinutes: number
+  compare3d: boolean
+  comparePaneCities: string[]
+}
+
+export function defaultSecondCityId(primaryCityId: string): string {
+  return primaryCityId !== 'kranj' ? 'kranj' : 'bangkok'
+}
+
+export function parseShareView(
+  search: string,
+  validBasemaps: readonly string[],
+  validCityIds?: readonly string[],
+): ParsedShareView {
+  const p = new URLSearchParams(search)
+  const rawCity = p.get('city')
+  const rawLens = p.get('lens')
+  const rawDate = p.get('date')
+  const rawOverlays = p.get('overlays')
+  const rawMode = p.get('mode')
+  const rawView = p.get('view')
+  const rawEl = p.get('el')
+  const rawMin = p.get('min')
+  const rawCities = p.get('cities')
+
+  const overlays = rawOverlays
+    ? rawOverlays.split(',').map((s) => s.trim()).filter((id) => KNOWN_OVERLAYS.has(id))
+    : []
+
+  const lens = rawLens && validBasemaps.includes(rawLens) ? (rawLens as BasemapId) : null
+  const date = rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : null
+  const mode = rawMode === 'cockpit' ? 'cockpit' : 'compare'
+  const view = rawView && VALID_COMPARE_LENSES.has(rawView as ShareCompareLens)
+    ? (rawView as ShareCompareLens)
+    : null
+  const el = rawEl && VALID_ELEMENTS.has(rawEl as ShareCityElement)
+    ? (rawEl as ShareCityElement)
+    : 'paths'
+
+  let min = 10
+  if (rawMin && /^\d+$/.test(rawMin)) {
+    const parsed = Number(rawMin)
+    if (Number.isFinite(parsed)) min = Math.max(1, Math.min(12, parsed))
+  }
+
+  const citySet = validCityIds ? new Set(validCityIds) : null
+  const cities = rawCities
+    ? rawCities
+      .split(',')
+      .map((s) => s.trim())
+      .filter((id) => id.length > 0 && (!citySet || citySet.has(id)))
+      .slice(0, 8)
+    : []
+
+  return {
+    cityKey: rawCity ? rawCity.trim() : null,
+    lens,
+    date,
+    overlays,
+    globe: p.get('globe') === '1',
+    mode,
+    view,
+    el,
+    min,
+    is3d: p.get('3d') === '1',
+    cities,
+  }
+}
+
+export function serializeShareView(state: SerializedShareView): string {
+  const p = new URLSearchParams()
+  p.set('city', state.cityId)
+  p.set('lens', state.basemap)
+  if (state.date) p.set('date', state.date)
+  const overlayList = Array.isArray(state.overlays) ? state.overlays : [...state.overlays]
+  if (overlayList.length) p.set('overlays', overlayList.join(','))
+  if (state.globeView) p.set('globe', '1')
+
+  if (!state.splitOpen) {
+    p.set('mode', 'cockpit')
+  } else {
+    if (state.compareLens) {
+      p.set('view', state.compareLens)
+      if (state.compareLens === 'image' && state.compareElement !== 'paths') {
+        p.set('el', state.compareElement)
+      }
+      if (state.compareLens === 'move' && state.compareMinutes !== 10) {
+        p.set('min', String(Math.max(1, Math.min(12, Math.round(state.compareMinutes)))))
+      }
+    }
+    if (state.compare3d) p.set('3d', '1')
+
+    const paneCities = state.comparePaneCities
+    const isDefaultPair =
+      paneCities.length === 2 &&
+      paneCities[0] === state.cityId &&
+      paneCities[1] === defaultSecondCityId(state.cityId)
+    if (paneCities.length >= 2 && !isDefaultPair) {
+      p.set('cities', paneCities.slice(0, 8).join(','))
+    }
+  }
+
+  return p.toString()
+}

@@ -5,6 +5,8 @@ import {
   buildLandPartition,
   buildRadarProfiles,
   buildWalkSeries,
+  decollideLabels,
+  placeScatterLabels,
   scatterBounds,
 } from '../src/lib/compare-diagrams'
 
@@ -81,4 +83,56 @@ test('scatterBounds guards empty, single, and constant inputs without NaN', () =
   const signed = scatterBounds([-10, 20])
   expect(signed.min).toBeLessThan(-10)
   expect(signed.max).toBeGreaterThan(20)
+})
+
+test('decollideLabels separates close labels and clamps within bounds', () => {
+  const placed = decollideLabels(
+    [
+      { id: 'a', y: 100 },
+      { id: 'b', y: 101 },
+      { id: 'c', y: 102 },
+    ],
+    10,
+    20,
+    110,
+  )
+  const ys = [placed.a, placed.b, placed.c].sort((m, n) => m - n)
+  expect(ys[1] - ys[0]).toBeGreaterThanOrEqual(10)
+  expect(ys[2] - ys[1]).toBeGreaterThanOrEqual(10)
+  for (const y of ys) {
+    expect(y).toBeGreaterThanOrEqual(20)
+    expect(y).toBeLessThanOrEqual(110)
+  }
+})
+
+test('placeScatterLabels avoids overlapping labels for adjacent dots', () => {
+  const placements = placeScatterLabels(
+    [
+      { id: 'bkk', x: 100, y: 60, textWidth: 22 },
+      { id: 'krj', x: 102, y: 61, textWidth: 22 },
+    ],
+    { left: 36, right: 252, top: 16, bottom: 100 },
+  )
+  expect(placements.bkk.anchor).not.toBe(placements.krj.anchor)
+  for (const p of [placements.bkk, placements.krj]) {
+    expect(p.x).toBeGreaterThanOrEqual(36)
+    expect(p.x).toBeLessThanOrEqual(252)
+    expect(p.y).toBeGreaterThanOrEqual(16)
+    expect(p.y).toBeLessThanOrEqual(100)
+  }
+})
+
+test('radar profiles handle missing first axis without breaking presence count', () => {
+  const base = CITIES.find((c) => c.id === 'bangkok')!
+  const synthetic = {
+    ...base,
+    id: 'synthetic-no-green',
+    demographics: {
+      ...base.demographics!,
+      greenSpacePct: undefined,
+    },
+  }
+  const [profile] = buildRadarProfiles([synthetic], { 'synthetic-no-green': 40 })
+  expect(profile.values[0]).toBeNull()
+  expect(profile.presentCount).toBeGreaterThanOrEqual(3)
 })

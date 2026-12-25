@@ -17,16 +17,18 @@ interface Props {
   activeCity: CityConfig
 }
 
+const hasThai = (s?: string) => Boolean(s && /[\u0E00-\u0E7F]/.test(s))
+
 const URGENCY_COLOR: Record<string, string> = {
-  สูง: '#e53935',
-  ปานกลาง: '#fb8c00',
-  ต่ำ: '#fdd835',
+  '\u0E2A\u0E39\u0E07': '#e53935',
+  '\u0E1B\u0E32\u0E19\u0E01\u0E25\u0E32\u0E07': '#fb8c00',
+  '\u0E15\u0E48\u0E33': '#fdd835',
 }
 
 const URGENCY_EN: Record<string, string> = {
-  สูง: 'HIGH',
-  ปานกลาง: 'MED',
-  ต่ำ: 'LOW',
+  '\u0E2A\u0E39\u0E07': 'HIGH',
+  '\u0E1B\u0E32\u0E19\u0E01\u0E25\u0E32\u0E07': 'MED',
+  '\u0E15\u0E48\u0E33': 'LOW',
 }
 
 export function CitizenReportsSection({ activeCity }: Props) {
@@ -52,7 +54,7 @@ export function CitizenReportsSection({ activeCity }: Props) {
   if (features.length === 0) return null
 
   const stats = summarizeReports({ type: 'FeatureCollection', features })
-  const high = stats.byUrgency['สูง'] ?? 0
+  const high = stats.byUrgency['\u0E2A\u0E39\u0E07'] ?? 0
 
   return (
     <div className="reports-section">
@@ -77,11 +79,12 @@ export function CitizenReportsSection({ activeCity }: Props) {
                   color: URGENCY_COLOR[urg] ?? 'var(--fg-dim)',
                   borderColor: URGENCY_COLOR[urg] ?? 'var(--line)',
                 }}
+                lang={hasThai(urg) ? 'th' : undefined}
                 title={urg}
               >
                 {URGENCY_EN[urg] ?? '?'}
               </span>
-              <span className="report-type">{p.type}</span>
+              <span className="report-type" lang={hasThai(p.type) ? 'th' : undefined}>{p.type}</span>
               <span className="report-age" title={ts?.toLocaleString() ?? ''}>
                 {ago !== null && ago < 60 ? `${ago}m` : ago !== null ? `${Math.floor(ago / 60)}h` : '—'}
               </span>

@@ -94,3 +94,25 @@ test('map keeps >= 60% width and zero horizontal overflow with Bento rail open',
     }
   }
 })
+
+test('URL deep-link restores Movement lens, minutes, 3D, and custom city pair', async ({ page }) => {
+  await page.route(/arcgisonline|cartocdn|gibs\.earthdata|elevation-tiles-prod|overturemaps|planetarycomputer|openfreemap/, (r) => r.abort())
+  await page.goto('/?city=bangkok&view=move&min=6&3d=1&cities=bangkok,singapore', { waitUntil: 'domcontentloaded' })
+  await expect(page.locator('.maplibregl-ctrl-scale').first()).toBeAttached()
+  await expect(page.getByRole('button', { name: 'Movement', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: '3D', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('slider', { name: 'Minutes on foot' })).toHaveValue('6')
+  await expect(page.locator('.split-pane').nth(0).locator('select').first()).toHaveValue('bangkok')
+  await expect(page.locator('.split-pane').nth(1).locator('select').first()).toHaveValue('singapore')
+})
+
+test('Bento rail hover highlights the matching map pane and click opens Explorer', async ({ page }) => {
+  await openCompare(page)
+  await ensureDiagramsOpen(page)
+  const codeBtn = page.locator('.bento-code-btn').first()
+  await expect(codeBtn).toBeVisible()
+  await codeBtn.hover()
+  await expect(page.locator('.split-pane--highlighted')).toHaveCount(1)
+  await codeBtn.click()
+  await expect(page.locator('.twin-workbench')).toBeVisible()
+})

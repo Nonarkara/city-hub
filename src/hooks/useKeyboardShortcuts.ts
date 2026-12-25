@@ -66,20 +66,23 @@ export function useKeyboardShortcuts(h: Handlers) {
           break
         }
 
-        // Globe toggle
+        // Globe toggle (single-city cockpit only)
         case 'g': case 'G':
+          if (h.splitOpen) break
           h.setGlobeView(!h.globeView)
           e.preventDefault()
           break
 
-        // Forecast
+        // Forecast (single-city cockpit only)
         case 'f': case 'F':
+          if (h.splitOpen) break
           h.setForecastOpen(!h.forecastOpen)
           e.preventDefault()
           break
 
-        // Intel drawer
+        // Intel drawer (single-city cockpit only)
         case 'i': case 'I':
+          if (h.splitOpen) break
           if (h.setIntelOpen) {
             h.setIntelOpen(!h.intelOpen)
             e.preventDefault()
@@ -106,8 +109,9 @@ export function useKeyboardShortcuts(h: Handlers) {
           }
           break
 
-        // Run insight scan
+        // Run / toggle insights (single-city cockpit only)
         case 'r': case 'R':
+          if (h.splitOpen) break
           if (h.onRunInsightScan) {
             h.onRunInsightScan()
             e.preventDefault()

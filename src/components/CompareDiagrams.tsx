@@ -22,7 +22,9 @@ import {
   buildLynchSummary,
   buildRadarProfiles,
   buildWalkSeries,
+  decollideLabels,
   nearGreenShare,
+  placeScatterLabels,
   RADAR_AXES,
   scatterBounds,
   SERIES_COLORS,
@@ -69,9 +71,41 @@ interface CompareDiagramsProps {
   correlation: { r: number; n: number; p: number } | null
   correlationPoints: Array<{ city: CityConfig; x: number; y: number }>
   relationshipLabel: (r: number) => string
+  highlightedCityId?: string | null
+  onHighlightCity?: (cityId: string | null) => void
+  onExploreCity?: (cityId: string) => void
 }
 
 const fmtShort = (v: number) => (v < 10 ? v.toFixed(1) : `${Math.round(v)}`)
+
+function CityCode({
+  cityId,
+  code,
+  onExploreCity,
+  onHighlightCity,
+}: {
+  cityId?: string
+  code: string
+  onExploreCity?: (id: string) => void
+  onHighlightCity?: (id: string | null) => void
+}) {
+  if (cityId && onExploreCity) {
+    return (
+      <button
+        type="button"
+        className="bento-code bento-code-btn"
+        onClick={() => onExploreCity(cityId)}
+        onFocus={() => onHighlightCity?.(cityId)}
+        onBlur={() => onHighlightCity?.(null)}
+        title={`Explore ${code}`}
+        aria-label={`Explore ${code}`}
+      >
+        {code}
+      </button>
+    )
+  }
+  return <span className="bento-code">{code}</span>
+}
 
 function MagnitudeBars({
   title,
@@ -79,12 +113,18 @@ function MagnitudeBars({
   rows,
   maxOverride,
   benchmark,
+  highlightedCityId,
+  onHighlightCity,
+  onExploreCity,
 }: {
   title: string
   tag: string
   rows: Array<{ id: string; code: string; color: string; value: number | null; text: string }>
   maxOverride?: number
   benchmark?: { value: number; label: string }
+  highlightedCityId?: string | null
+  onHighlightCity?: (cityId: string | null) => void
+  onExploreCity?: (cityId: string) => void
 }) {
   const valid = rows.map((r) => r.value).filter((v): v is number => v !== null && Number.isFinite(v))
   const max = Math.max(maxOverride ?? 0, benchmark?.value ?? 0, ...valid, 1)
@@ -98,9 +138,15 @@ function MagnitudeBars({
       <div className="bento-bars">
         {rows.map((row) => {
           const pct = row.value !== null ? Math.max(2, Math.min(100, (row.value / max) * 100)) : 0
+          const active = highlightedCityId === row.id
           return (
-            <div key={row.id} className="bento-bar-row">
-              <span className="bento-code">{row.code}</span>
+            <div
+              key={row.id}
+              className={`bento-bar-row ${active ? 'bento-row--active' : ''}`}
+              onMouseEnter={() => onHighlightCity?.(row.id)}
+              onMouseLeave={() => onHighlightCity?.(null)}
+            >
+              <CityCode cityId={row.id} code={row.code} onExploreCity={onExploreCity} onHighlightCity={onHighlightCity} />
               <span className="bento-track">
                 {row.value !== null && (
                   <span className="bento-fill" style={{ width: `${pct}%`, background: row.color }} />
@@ -178,8 +224,14 @@ function CityRadar({
             {drawn.map((profile) => {
               const coords = profile.values.map((val, i) => (val !== null ? pt(i, val / 100) : null))
               const complete = coords.every((c) => c !== null)
+              let started = false
               const d = coords
-                .map((c, i) => (c ? `${i === 0 ? 'M' : 'L'}${c[0].toFixed(1)},${c[1].toFixed(1)}` : ''))
+                .map((c) => {
+                  if (!c) return ''
+                  const cmd = started ? 'L' : 'M'
+                  started = true
+                  return `${cmd}${c[0].toFixed(1)},${c[1].toFixed(1)}`
+                })
                 .filter(Boolean)
                 .join(' ')
               return (
@@ -215,6 +267,7 @@ function CityRadar({
           </div>
           <p className="bento-note">
             Missing axes stay blank, never zero. Higher is better; air uses live US AQI.
+            {cities.length > 4 && <> Showing first 4 of {cities.length} cities.</>}
             {profiles.some((p) => p.presentCount < 3) && (
               <> Omitted (&lt;3/5 axes): {profiles.filter((p) => p.presentCount < 3).map((p) => p.city.hudClockLabel).join(', ')}.</>
             )}
@@ -252,6 +305,10 @@ function LabeledScatter({
   const by = scatterBounds(points.map((p) => p.y))
   const sx = (v: number) => PL + ((v - bx.min) / bx.span) * (W - PL - PR)
   const sy = (v: number) => H - PB - ((v - by.min) / by.span) * (H - PT - PB)
+  const labelPos = placeScatterLabels(
+    points.map((p) => ({ id: p.id, x: sx(p.x), y: sy(p.y), textWidth: Math.max(18, p.code.length * 6) })),
+    { left: PL + 2, right: W - 4, top: PT - 2, bottom: H - PB - 2 },
+  )
 
   return (
     <svg className="split-correlation-plot bento-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={ariaLabel}>
@@ -266,13 +323,13 @@ function LabeledScatter({
       {points.map((p) => {
         const px = sx(p.x)
         const py = sy(p.y)
-        const flip = px > W - PR - 28
+        const lp = labelPos[p.id] ?? { x: px + 6, y: py + 3, anchor: 'start' as const }
         return (
           <g key={p.id}>
             <circle cx={px} cy={py} r="3.6" fill={p.color} stroke="#04060b" strokeWidth="1">
               <title>{p.name}: {formatX(p.x)}, {formatY(p.y)}</title>
             </circle>
-            <text x={flip ? px - 6 : px + 6} y={py + 3} textAnchor={flip ? 'end' : 'start'} className="bento-svg-code">
+            <text x={lp.x} y={lp.y} textAnchor={lp.anchor} className="bento-svg-code">
               {p.code}
             </text>
           </g>
@@ -283,18 +340,31 @@ function LabeledScatter({
 }
 
 function StackedRow({
+  cityId,
   code,
   segments,
   summary,
+  highlightedCityId,
+  onHighlightCity,
+  onExploreCity,
 }: {
+  cityId?: string
   code: string
   segments: Array<{ id: string; pct: number; color: string; label: string; border?: string }>
   summary: string
+  highlightedCityId?: string | null
+  onHighlightCity?: (cityId: string | null) => void
+  onExploreCity?: (cityId: string) => void
 }) {
+  const active = Boolean(cityId && highlightedCityId === cityId)
   return (
-    <div className="bento-stack-row">
+    <div
+      className={`bento-stack-row ${active ? 'bento-row--active' : ''}`}
+      onMouseEnter={cityId ? () => onHighlightCity?.(cityId) : undefined}
+      onMouseLeave={cityId ? () => onHighlightCity?.(null) : undefined}
+    >
       <div className="bento-stack-head">
-        <span className="bento-code">{code}</span>
+        <CityCode cityId={cityId} code={code} onExploreCity={onExploreCity} onHighlightCity={onHighlightCity} />
         <span className="bento-val">{summary}</span>
       </div>
       <div className="bento-stack" role="img" aria-label={`${code}: ${summary}`}>
@@ -337,6 +407,12 @@ function WalkReachChart({
   const sx = (m: number) => PL + ((m - 1) / (MAX_MINUTES - 1)) * (W - PL - PR)
   const sy = (pct: number) => H - PB - (pct / 100) * (H - PT - PB)
   const colW = (W - PL - PR) / (MAX_MINUTES - 1)
+  const labelYs = decollideLabels(
+    series.map((s) => ({ id: s.city.id, y: sy(s.points[s.points.length - 1].pct) + 3 })),
+    10,
+    PT + 6,
+    H - PB + 2,
+  )
 
   return (
     <section className="bento-tile" aria-label="Walking reach curve">
@@ -371,16 +447,19 @@ function WalkReachChart({
                       <title>{s.city.name} at {minutes} min: {fmtShort(cur.pct)}%</title>
                     </circle>
                   )}
-                  <text x={W - PR + 4} y={sy(last.pct) + 3} className="bento-svg-code" fill={s.color}>
+                  <text x={W - PR + 4} y={labelYs[s.city.id] ?? sy(last.pct) + 3} className="bento-svg-code" fill={s.color}>
                     {s.city.hudClockLabel}
                   </text>
                 </g>
               )
             })}
-            {/* Clickable minute columns to scrub all maps from the diagram */}
+            {/* Clickable & keyboard-accessible minute columns to scrub all maps from the diagram */}
             {Array.from({ length: MAX_MINUTES }, (_, i) => i + 1).map((m) => (
               <rect
                 key={`scrub-${m}`}
+                role="button"
+                tabIndex={0}
+                aria-label={`Jump to ${m} minutes`}
                 x={Math.max(PL, sx(m) - colW / 2)}
                 y={PT}
                 width={colW}
@@ -388,6 +467,12 @@ function WalkReachChart({
                 fill="transparent"
                 style={{ cursor: 'pointer' }}
                 onClick={() => onSelectMinutes(m)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    onSelectMinutes(m)
+                  }
+                }}
               >
                 <title>Jump to {m} min ({m * WALK_M_PER_MIN} m)</title>
               </rect>
@@ -418,6 +503,9 @@ export function CompareDiagrams({
   correlation,
   correlationPoints,
   relationshipLabel,
+  highlightedCityId,
+  onHighlightCity,
+  onExploreCity,
 }: CompareDiagramsProps) {
   const colorFor = (cityId: string) => {
     const idx = cities.findIndex((c) => c.id === cityId)
@@ -450,7 +538,11 @@ export function CompareDiagrams({
                 {partitions.map(({ city, part }) => part ? (
                   <StackedRow
                     key={city.id}
+                    cityId={city.id}
                     code={city.hudClockLabel}
+                    highlightedCityId={highlightedCityId}
+                    onHighlightCity={onHighlightCity}
+                    onExploreCity={onExploreCity}
                     summary={`${fmtShort(part.builtPct)}% built · ${fmtShort(part.greenPct)}% green`}
                     segments={[
                       { id: 'built', pct: part.builtPct, color: '#04060b', border: 'rgba(247,245,239,0.5)', label: 'Built footprint' },
@@ -505,8 +597,13 @@ export function CompareDiagrams({
           </div>
           <div className="bento-kv-list">
             {partitions.map(({ city, buildings }) => (
-              <div key={city.id} className="bento-kv">
-                <span className="bento-code">{city.hudClockLabel}</span>
+              <div
+                key={city.id}
+                className={`bento-kv ${highlightedCityId === city.id ? 'bento-row--active' : ''}`}
+                onMouseEnter={() => onHighlightCity?.(city.id)}
+                onMouseLeave={() => onHighlightCity?.(null)}
+              >
+                <CityCode cityId={city.id} code={city.hudClockLabel} onExploreCity={onExploreCity} onHighlightCity={onHighlightCity} />
                 <span>{buildings ? `${buildings.count.toLocaleString('en')} bldg` : '—'}</span>
                 <span className="bento-muted">{buildings ? `${Math.round(buildings.tracedPct)}% ML` : 'no data'}</span>
               </div>
@@ -538,7 +635,11 @@ export function CompareDiagrams({
                 {covers.map(({ city, bd }) => bd ? (
                   <StackedRow
                     key={city.id}
+                    cityId={city.id}
                     code={city.hudClockLabel}
+                    highlightedCityId={highlightedCityId}
+                    onHighlightCity={onHighlightCity}
+                    onExploreCity={onExploreCity}
                     summary={`${fmtShort(bd.treePct)}% trees · ${fmtShort(bd.lowPct)}% low`}
                     segments={[
                       { id: 'tree', pct: bd.treePct, color: '#2e6b3e', label: 'Trees' },
@@ -578,6 +679,9 @@ export function CompareDiagrams({
             title="Share of footprints"
             tag="ESA + OVERTURE"
             maxOverride={100}
+            highlightedCityId={highlightedCityId}
+            onHighlightCity={onHighlightCity}
+            onExploreCity={onExploreCity}
             rows={covers.map(({ city, near }, idx) => ({
               id: city.id,
               code: city.hudClockLabel,
@@ -623,6 +727,9 @@ export function CompareDiagrams({
             title="Detour ratio"
             tag="×1.0 = STRAIGHT"
             benchmark={{ value: 1.0, label: 'Dashed line = straight-line ideal (×1.0)' }}
+            highlightedCityId={highlightedCityId}
+            onHighlightCity={onHighlightCity}
+            onExploreCity={onExploreCity}
             rows={detourRows}
           />
           <div className="bento-kv-list">
@@ -633,8 +740,13 @@ export function CompareDiagrams({
                 ? `${summary[0]} ${summary[1]} · ${summary[2]}`
                 : 'no open feed'
               return (
-                <div key={c.id} className="bento-kv">
-                  <span className="bento-code">{c.hudClockLabel}</span>
+                <div
+                  key={c.id}
+                  className={`bento-kv ${highlightedCityId === c.id ? 'bento-row--active' : ''}`}
+                  onMouseEnter={() => onHighlightCity?.(c.id)}
+                  onMouseLeave={() => onHighlightCity?.(null)}
+                >
+                  <CityCode cityId={c.id} code={c.hudClockLabel} onExploreCity={onExploreCity} onHighlightCity={onHighlightCity} />
                   <span>{stops ? `${stops.count.toLocaleString('en')} stops` : '— stops'}</span>
                   <span className="bento-muted">{fleetText}</span>
                 </div>
@@ -677,9 +789,14 @@ export function CompareDiagrams({
                 const et = Math.max(1, summary.edges.total)
                 const nt = Math.max(1, summary.nodes.total)
                 return (
-                  <div key={city.id} className="bento-lynch-city">
+                  <div
+                    key={city.id}
+                    className={`bento-lynch-city ${highlightedCityId === city.id ? 'bento-row--active' : ''}`}
+                    onMouseEnter={() => onHighlightCity?.(city.id)}
+                    onMouseLeave={() => onHighlightCity?.(null)}
+                  >
                     <div className="bento-stack-head">
-                      <span className="bento-code">{city.hudClockLabel}</span>
+                      <CityCode cityId={city.id} code={city.hudClockLabel} onExploreCity={onExploreCity} onHighlightCity={onHighlightCity} />
                       <span className="bento-muted">
                         {summary.grained ? `grain ${summary.grainPct}%` : 'no dominant grain'}
                       </span>
@@ -762,6 +879,9 @@ export function CompareDiagrams({
             title="Green / person"
             tag="REF"
             benchmark={{ value: 9, label: 'WHO 9 m²/person benchmark (dashed line)' }}
+            highlightedCityId={highlightedCityId}
+            onHighlightCity={onHighlightCity}
+            onExploreCity={onExploreCity}
             rows={cities.map((c, idx) => {
               const v = greenM2.value(c, liveByCity[c.id] ?? null)
               return { id: c.id, code: c.hudClockLabel, color: SERIES_COLORS[idx % SERIES_COLORS.length], value: v, text: v != null ? greenM2.format(v) : '—' }
@@ -772,6 +892,9 @@ export function CompareDiagrams({
           <MagnitudeBars
             title="GDP / capita (output)"
             tag="REF"
+            highlightedCityId={highlightedCityId}
+            onHighlightCity={onHighlightCity}
+            onExploreCity={onExploreCity}
             rows={cities.map((c, idx) => {
               const v = gdpPc.value(c, liveByCity[c.id] ?? null)
               return { id: c.id, code: c.hudClockLabel, color: SERIES_COLORS[idx % SERIES_COLORS.length], value: v, text: v != null ? gdpPc.format(v) : '—' }
@@ -782,6 +905,10 @@ export function CompareDiagrams({
           <MagnitudeBars
             title="Current US AQI"
             tag="LIVE"
+            benchmark={{ value: 50, label: 'US EPA Good / Moderate cut-off (AQI 50)' }}
+            highlightedCityId={highlightedCityId}
+            onHighlightCity={onHighlightCity}
+            onExploreCity={onExploreCity}
             rows={cities.map((c, idx) => {
               const v = aqiDef.value(c, liveByCity[c.id] ?? null)
               return { id: c.id, code: c.hudClockLabel, color: SERIES_COLORS[idx % SERIES_COLORS.length], value: v, text: v != null ? aqiDef.format(v) : '—' }

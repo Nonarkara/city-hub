@@ -14,6 +14,8 @@ import { searchBMADatasets, bmaDatasetCount, type BMADataItem } from '../data/da
 
 type Tab = 'national' | 'bma'
 
+const hasThai = (s?: string) => Boolean(s && /[\u0E00-\u0E7F]/.test(s))
+
 export function DataFeedPanel() {
   const [tab, setTab] = useState<Tab>('bma')
   const [nationalItems, setNationalItems] = useState<DataGoItem[]>([])
@@ -33,7 +35,7 @@ export function DataFeedPanel() {
   const items = tab === 'national' ? nationalItems : bmaItems
   const countLabel = tab === 'national' ? nationalItems.length : bmaTotal || bmaItems.length
   const portalHref = tab === 'national'
-    ? 'https://data.go.th/search?q=กรุงเทพ'
+    ? 'https://data.go.th/search?q=%E0%B8%81%E0%B8%A3%E0%B8%B8%E0%B8%87%E0%B9%80%E0%B8%97%E0%B8%9E'
     : 'https://data.bangkok.go.th/dataset'
 
   return (
@@ -88,9 +90,9 @@ export function DataFeedPanel() {
                 className="feed-item"
                 title={item.notes}
               >
-                <div className="feed-item-title">{item.title}</div>
+                <div className="feed-item-title" lang={hasThai(item.title) ? 'th' : undefined}>{item.title}</div>
                 <div className="feed-item-meta">
-                  <span className="feed-item-org">{item.organization}</span>
+                  <span className="feed-item-org" lang={hasThai(item.organization) ? 'th' : undefined}>{item.organization}</span>
                   {item.format && <span className="feed-item-format">{item.format}</span>}
                 </div>
               </a>

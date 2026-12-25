@@ -20,7 +20,7 @@ import { useAnomalies } from './hooks/useAnomalies'
 import { ASEANStrip } from './components/ASEANStrip'
 import { useBangkokLayers } from './components/map-layers/use-bangkok-layers'
 import { useGlobalOverlays } from './components/map-layers/use-global-overlays'
-import { InsightPanel, type InsightTemplate } from './components/InsightPanel'
+import type { InsightTemplate } from './components/InsightPanel'
 import { CityFactsCard } from './components/CityFactsCard'
 import { ActiveInsightBanner } from './components/ActiveInsightBanner'
 import { useCityStress } from './hooks/useCityStress'
@@ -29,29 +29,22 @@ import { useLayerStore } from './store/layerStore'
 import { useUIStore } from './store/uiStore'
 import { useSelectionStore } from './store/selectionStore'
 import { trackEvent } from './lib/firebase'
-import { ActionCenter } from './components/ActionCenter'
 import { ShareButton } from './components/ShareButton'
 import { useShareableView } from './hooks/useShareableView'
-import { AboutModal } from './components/AboutModal'
-import { ResearchPanel } from './components/ResearchPanel'
 import { applyWadaPlate, getPlateForCity, getPlate } from './lib/wada-engine'
-import { PlanOverlay } from './components/PlanOverlay'
 import { lookLabel, PRODUCT_VERSION } from './lib/city-reading'
 import { useCityRisk } from './hooks/useCityRisk'
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
 import { CounterpartStrip } from './components/CounterpartStrip'
 import { MultiCityChart } from './components/MultiCityChart'
 import { SmallMultiplesGrid } from './components/SmallMultiplesGrid'
-import { DistrictComparePanel } from './components/DistrictComparePanel'
 import { ToastSystem } from './components/ToastSystem'
-import { SettingsPanel } from './components/SettingsPanel'
-import { useToastStore } from './store/toastStore'
 import { useEscalationAlerts } from './hooks/useEscalationAlerts'
 import { SituationBrief } from './components/SituationBrief'
 import { CopernicusAlert } from './components/CopernicusAlert'
 import { DisasterAlerts } from './components/DisasterAlerts'
 import { SmokeConeOverlay } from './components/SmokeConeOverlay'
-import { DataSourceStatus, DataStatusChip } from './components/DataSourceStatus'
+import { DataStatusChip } from './components/DataSourceStatus'
 import { sourceCountForCity } from './data/source-registry'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { cityHasTwin } from './components/CityIntelligence'
@@ -62,6 +55,14 @@ const CityOnboardingModal = lazy(() => import('./components/CityOnboardingModal'
 const SplitCompare = lazy(() => import('./components/SplitCompare').then((m) => ({ default: m.SplitCompare })))
 const CityChat = lazy(() => import('./components/CityChat').then((m) => ({ default: m.CityChat })))
 const ForecastPanel = lazy(() => import('./components/ForecastPanel').then((m) => ({ default: m.ForecastPanel })))
+const AboutModal = lazy(() => import('./components/AboutModal').then((m) => ({ default: m.AboutModal })))
+const ResearchPanel = lazy(() => import('./components/ResearchPanel').then((m) => ({ default: m.ResearchPanel })))
+const PlanOverlay = lazy(() => import('./components/PlanOverlay').then((m) => ({ default: m.PlanOverlay })))
+const ActionCenter = lazy(() => import('./components/ActionCenter').then((m) => ({ default: m.ActionCenter })))
+const InsightPanel = lazy(() => import('./components/InsightPanel').then((m) => ({ default: m.InsightPanel })))
+const DataSourceStatus = lazy(() => import('./components/DataSourceStatus').then((m) => ({ default: m.DataSourceStatus })))
+const SettingsPanel = lazy(() => import('./components/SettingsPanel').then((m) => ({ default: m.SettingsPanel })))
+const DistrictComparePanel = lazy(() => import('./components/DistrictComparePanel').then((m) => ({ default: m.DistrictComparePanel })))
 
 // Real-time global overlays that ride on top of any lens, any city.
 const LIVE_OVERLAYS: { id: string; label: string }[] = [
@@ -166,10 +167,14 @@ export default function App() {
   const setForecastOpen = useUIStore((s) => s.setForecastOpen)
   const intelOpen = useUIStore((s) => s.intelOpen)
   const setIntelOpen = useUIStore((s) => s.setIntelOpen)
+  const aboutOpen = useUIStore((s) => s.aboutOpen)
   const setAboutOpen = useUIStore((s) => s.setAboutOpen)
+  const researchOpen = useUIStore((s) => s.researchOpen)
   const setResearchOpen = useUIStore((s) => s.setResearchOpen)
   const planOpen = useUIStore((s) => s.planOpen)
   const setPlanOpen = useUIStore((s) => s.setPlanOpen)
+  const compare3d = useUIStore((s) => s.compare3d)
+  const setCompare3d = useUIStore((s) => s.setCompare3d)
 
   // ── Onboarding modal ────────────────────────────────────────────────────────
   const [onboardingOpen, setOnboardingOpen] = useState(false)
@@ -304,12 +309,7 @@ export default function App() {
     cmdkOpen, setCmdkOpen,
     settingsOpen, setSettingsOpen,
     onRunInsightScan: () => {
-      useToastStore.getState().addToast({
-        type: 'info',
-        title: 'Insight Scan Running',
-        message: 'Analyzing all data sources for patterns...',
-        duration: 3000,
-      })
+      setInsightOpen(!insightOpen)
     },
   })
 
@@ -324,7 +324,7 @@ export default function App() {
   return (
     <Suspense fallback={<CompareLoading />}>
       <ToastSystem />
-      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
+      {settingsOpen && <Suspense fallback={null}><SettingsPanel onClose={() => setSettingsOpen(false)} /></Suspense>}
 
       {!splitOpen && (
         <MapView city={activeCity} basemap={basemap} activeDate={activeDate} globeView={globeView} buildings={!bangkokMode || activeLayers.has('buildings-3d')} onMapReady={setMap} />
@@ -388,6 +388,15 @@ export default function App() {
         onSetSplit={setSplitOpen}
         chatOpen={chatOpen}
         onSetChat={setChatOpen}
+        compare3d={compare3d}
+        onToggleCompare3d={() => {
+          setCompare3d(!compare3d)
+          if (!splitOpen) setSplitOpen(true)
+        }}
+        onOpenCompareLens={(lens) => {
+          setCompareLens(lens)
+          setSplitOpen(true)
+        }}
       />
 
       {!splitOpen && bangkokMode && <FreshnessPanel />}
@@ -462,11 +471,11 @@ export default function App() {
           <span className="topbar-split-label">Compare</span>
         </button>
 
-        {dataStatusOpen && <DataSourceStatus onClose={() => setDataStatusOpen(false)} />}
+        {dataStatusOpen && <Suspense fallback={null}><DataSourceStatus onClose={() => setDataStatusOpen(false)} /></Suspense>}
 
         {/* Action Center (Governor SitRep) */}
         {actionCenterOpen && (
-          <ActionCenter onClose={() => setActionCenterOpen(false)} />
+          <Suspense fallback={null}><ActionCenter onClose={() => setActionCenterOpen(false)} /></Suspense>
         )}
 
         {/* Mobile dropdown */}
@@ -689,16 +698,20 @@ export default function App() {
 
       {/* Keep the fixed dialog outside the blurred topbar. Backdrop filters
           create a containing block that would otherwise pin it to 44px. */}
-      <AboutModal />
-      <ResearchPanel />
-      <PlanOverlay city={activeCity} />
+      {aboutOpen && <Suspense fallback={null}><AboutModal /></Suspense>}
+      {researchOpen && <Suspense fallback={null}><ResearchPanel /></Suspense>}
+      {planOpen && <Suspense fallback={null}><PlanOverlay city={activeCity} /></Suspense>}
 
-      <InsightPanel
-        open={insightOpen}
-        onClose={() => setInsightOpen(false)}
-        activeCity={activeCity}
-        onApply={applyInsight}
-      />
+      {insightOpen && (
+        <Suspense fallback={null}>
+          <InsightPanel
+            open={insightOpen}
+            onClose={() => setInsightOpen(false)}
+            activeCity={activeCity}
+            onApply={applyInsight}
+          />
+        </Suspense>
+      )}
 
       <ErrorBoundary fallback={null}>
         <Suspense fallback={null}>
@@ -733,7 +746,7 @@ export default function App() {
           <ErrorBoundary fallback={null}><Suspense fallback={null}><ComparisonPanel /></Suspense></ErrorBoundary>
         ) : bangkokMode ? (
           districtComparePair ? (
-            <DistrictComparePanel />
+            <Suspense fallback={null}><DistrictComparePanel /></Suspense>
           ) : governorMode
             ? (selectedDistrict
                 ? (

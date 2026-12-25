@@ -27,6 +27,10 @@ interface UIStore {
   intelOpen: boolean
   activeWadaPlateId: number
   compareLens: 'figure' | 'green' | 'move' | 'image' | null
+  compareElement: 'paths' | 'edges' | 'districts' | 'nodes' | 'landmarks'
+  compare3d: boolean
+  compareMinutes: number
+  comparePaneCities: string[]
 
   setGovernorMode: (v: boolean) => void
   toggleGovernorMode: () => void
@@ -51,6 +55,10 @@ interface UIStore {
   setIntelOpen: (v: boolean) => void
   setActiveWadaPlateId: (id: number) => void
   setCompareLens: (lens: 'figure' | 'green' | 'move' | 'image' | null) => void
+  setCompareElement: (el: 'paths' | 'edges' | 'districts' | 'nodes' | 'landmarks') => void
+  setCompare3d: (v: boolean) => void
+  setCompareMinutes: (m: number) => void
+  setComparePaneCities: (ids: string[]) => void
 }
 
 export const useUIStore = create<UIStore>()((set) => ({
@@ -78,6 +86,10 @@ export const useUIStore = create<UIStore>()((set) => ({
   intelOpen: false,
   activeWadaPlateId: 2,
   compareLens: null,
+  compareElement: 'paths',
+  compare3d: false,
+  compareMinutes: 10,
+  comparePaneCities: [],
 
   setGovernorMode: (v) => set({ governorMode: v }),
   toggleGovernorMode: () => set((s) => ({ governorMode: !s.governorMode })),
@@ -106,4 +118,8 @@ export const useUIStore = create<UIStore>()((set) => ({
   setIntelOpen: (v) => set({ intelOpen: v }),
   setActiveWadaPlateId: (id) => set({ activeWadaPlateId: id }),
   setCompareLens: (lens) => set({ compareLens: lens }),
+  setCompareElement: (el) => set({ compareElement: el }),
+  setCompare3d: (v) => set({ compare3d: v }),
+  setCompareMinutes: (m) => set({ compareMinutes: Math.max(1, Math.min(12, Math.round(m))) }),
+  setComparePaneCities: (ids) => set({ comparePaneCities: ids }),
 }))

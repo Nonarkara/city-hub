@@ -1,0 +1,101 @@
+import { expect, test } from '@playwright/test'
+import { parseShareView, serializeShareView } from '../src/lib/shareable-view'
+
+const VALID_BASEMAPS = ['esri-imagery', 'nasa-true-color', 'nasa-ndvi', 'osm-standard']
+const VALID_CITIES = ['bangkok', 'kranj', 'singapore', 'tallinn', 'barcelona']
+
+test('default pair URLs stay compact and backward compatible', () => {
+  const query = serializeShareView({
+    cityId: 'kranj',
+    basemap: 'esri-imagery',
+    date: '2026-12-25',
+    overlays: [],
+    globeView: false,
+    splitOpen: true,
+    compareLens: null,
+    compareElement: 'paths',
+    compareMinutes: 10,
+    compare3d: false,
+    comparePaneCities: ['kranj', 'bangkok'],
+  })
+  expect(query).toBe('city=kranj&lens=esri-imagery&date=2026-12-25')
+
+  const parsed = parseShareView('?city=kranj&lens=esri-imagery', VALID_BASEMAPS, VALID_CITIES)
+  expect(parsed.cityKey).toBe('kranj')
+  expect(parsed.lens).toBe('esri-imagery')
+  expect(parsed.mode).toBe('compare')
+  expect(parsed.view).toBeNull()
+  expect(parsed.min).toBe(10)
+  expect(parsed.is3d).toBe(false)
+})
+
+test('compare Movement, 3D, and custom cities round-trip cleanly', () => {
+  const query = serializeShareView({
+    cityId: 'bangkok',
+    basemap: 'esri-imagery',
+    date: '2026-12-25',
+    overlays: ['night', 'radar'],
+    globeView: false,
+    splitOpen: true,
+    compareLens: 'move',
+    compareElement: 'paths',
+    compareMinutes: 6,
+    compare3d: true,
+    comparePaneCities: ['bangkok', 'singapore', 'tallinn'],
+  })
+  const parsed = parseShareView(`?${query}`, VALID_BASEMAPS, VALID_CITIES)
+  expect(parsed.view).toBe('move')
+  expect(parsed.min).toBe(6)
+  expect(parsed.is3d).toBe(true)
+  expect(parsed.cities).toEqual(['bangkok', 'singapore', 'tallinn'])
+  expect(parsed.overlays).toEqual(['night', 'radar'])
+})
+
+test('city image element and cockpit mode round-trip cleanly', () => {
+  const imageQuery = serializeShareView({
+    cityId: 'bangkok',
+    basemap: 'esri-imagery',
+    date: '',
+    overlays: [],
+    globeView: false,
+    splitOpen: true,
+    compareLens: 'image',
+    compareElement: 'edges',
+    compareMinutes: 10,
+    compare3d: false,
+    comparePaneCities: ['bangkok', 'kranj'],
+  })
+  const parsedImg = parseShareView(`?${imageQuery}`, VALID_BASEMAPS, VALID_CITIES)
+  expect(parsedImg.view).toBe('image')
+  expect(parsedImg.el).toBe('edges')
+
+  const cockpitQuery = serializeShareView({
+    cityId: 'bangkok',
+    basemap: 'esri-imagery',
+    date: '',
+    overlays: [],
+    globeView: false,
+    splitOpen: false,
+    compareLens: 'move',
+    compareElement: 'edges',
+    compareMinutes: 6,
+    compare3d: true,
+    comparePaneCities: ['bangkok', 'singapore'],
+  })
+  expect(cockpitQuery).toContain('mode=cockpit')
+  expect(cockpitQuery).not.toContain('view=')
+  expect(cockpitQuery).not.toContain('cities=')
+  expect(parseShareView(`?${cockpitQuery}`, VALID_BASEMAPS, VALID_CITIES).mode).toBe('cockpit')
+})
+
+test('unknown cities, out-of-range minutes, and invalid lens values are clamped/dropped', () => {
+  const parsed = parseShareView(
+    '?view=bogus&el=fake&min=99&cities=bangkok,mars,singapore',
+    VALID_BASEMAPS,
+    VALID_CITIES,
+  )
+  expect(parsed.view).toBeNull()
+  expect(parsed.el).toBe('paths')
+  expect(parsed.min).toBe(12)
+  expect(parsed.cities).toEqual(['bangkok', 'singapore'])
+})

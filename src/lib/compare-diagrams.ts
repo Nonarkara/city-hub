@@ -213,6 +213,125 @@ export function buildLynchSummary(image: CityImage | null | undefined): LynchBre
   }
 }
 
+export interface LabelYItem {
+  id: string
+  y: number
+}
+
+/** Spread vertically close chart labels apart by at least `minGap` within `[minY, maxY]`. */
+export function decollideLabels(
+  items: LabelYItem[],
+  minGap: number,
+  minY: number,
+  maxY: number,
+): Record<string, number> {
+  if (items.length === 0) return {}
+  const sorted = items
+    .map((item) => ({ id: item.id, y: Math.max(minY, Math.min(maxY, item.y)) }))
+    .sort((a, b) => a.y - b.y)
+
+  for (let i = 1; i < sorted.length; i++) {
+    if (sorted[i].y - sorted[i - 1].y < minGap) {
+      sorted[i].y = sorted[i - 1].y + minGap
+    }
+  }
+
+  // Pull back up from maxY if the forward pass pushed past the bottom bound.
+  if (sorted[sorted.length - 1].y > maxY) {
+    sorted[sorted.length - 1].y = maxY
+    for (let i = sorted.length - 2; i >= 0; i--) {
+      if (sorted[i + 1].y - sorted[i].y < minGap) {
+        sorted[i].y = sorted[i + 1].y - minGap
+      }
+    }
+    if (sorted[0].y < minY) {
+      sorted[0].y = minY
+      for (let i = 1; i < sorted.length; i++) {
+        if (sorted[i].y - sorted[i - 1].y < minGap) {
+          sorted[i].y = Math.min(maxY, sorted[i - 1].y + minGap)
+        }
+      }
+    }
+  }
+
+  const out: Record<string, number> = {}
+  for (const item of sorted) out[item.id] = item.y
+  return out
+}
+
+export interface ScatterLabelPoint {
+  id: string
+  x: number
+  y: number
+  textWidth?: number
+}
+
+export interface ScatterLabelPlacement {
+  x: number
+  y: number
+  anchor: 'start' | 'end' | 'middle'
+}
+
+interface Box {
+  left: number
+  right: number
+  top: number
+  bottom: number
+}
+
+const boxesOverlap = (a: Box, b: Box) =>
+  a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+
+/** Place short scatter labels on the first non-colliding candidate around each dot. */
+export function placeScatterLabels(
+  points: ScatterLabelPoint[],
+  bounds: { left: number; right: number; top: number; bottom: number },
+): Record<string, ScatterLabelPlacement> {
+  const placed: Box[] = []
+  const dotBoxes: Box[] = points.map((p) => ({
+    left: p.x - 4.5,
+    right: p.x + 4.5,
+    top: p.y - 4.5,
+    bottom: p.y + 4.5,
+  }))
+  const LH = 10
+  const out: Record<string, ScatterLabelPlacement> = {}
+
+  for (let idx = 0; idx < points.length; idx++) {
+    const p = points[idx]
+    const w = p.textWidth ?? 22
+    const candidates: Array<ScatterLabelPlacement & { box: Box }> = [
+      { x: p.x + 6, y: p.y + 3, anchor: 'start', box: { left: p.x + 5, right: p.x + 6 + w, top: p.y - 6, bottom: p.y + 4 } },
+      { x: p.x - 6, y: p.y + 3, anchor: 'end', box: { left: p.x - 6 - w, right: p.x - 5, top: p.y - 6, bottom: p.y + 4 } },
+      { x: p.x, y: p.y - 7, anchor: 'middle', box: { left: p.x - w / 2, right: p.x + w / 2, top: p.y - 7 - LH, bottom: p.y - 6 } },
+      { x: p.x, y: p.y + 13, anchor: 'middle', box: { left: p.x - w / 2, right: p.x + w / 2, top: p.y + 5, bottom: p.y + 5 + LH } },
+    ]
+    const inside = (b: Box) =>
+      b.left >= bounds.left && b.right <= bounds.right && b.top >= bounds.top && b.bottom <= bounds.bottom
+
+    let best = candidates[0]
+    let found = false
+    for (const c of candidates) {
+      if (!inside(c.box)) continue
+      const hitsLabel = placed.some((b) => boxesOverlap(c.box, b))
+      const hitsOtherDot = dotBoxes.some((b, j) => j !== idx && boxesOverlap(c.box, b))
+      if (!hitsLabel && !hitsOtherDot) {
+        best = c
+        found = true
+        break
+      }
+    }
+    if (!found) {
+      const anyInside = candidates.find((c) => inside(c.box))
+      if (anyInside) best = anyInside
+    }
+    placed.push(best.box)
+    out[p.id] = { x: best.x, y: best.y, anchor: best.anchor }
+  }
+
+  return out
+}
+
 export function nearGreenShare(
   buildings: Pick<FormBuildings, 'centres'> | null | undefined,
   green: Pick<FormGreen, 'near'> | null | undefined,

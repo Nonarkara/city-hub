@@ -415,7 +415,7 @@ function formLine(lens: FormLens, { buildings: b, green: g, walk: w }: CityForm,
 // ─────────────────────────────────────────────────────────────────────────────
 function CompareMapPane({
   state, onChange, onRemove, onExplore, cities, tokenAvailable, index, canRemove, trafficOn, live, liveLoading, cityElement, formLens, minutes, isPrimary,
-  view3d, viewFor, onHome, onCity, onMap, onPaneReadout,
+  view3d, viewFor, onHome, onCity, onMap, onPaneReadout, highlighted,
 }: {
   state:          PaneState
   onChange:       (next: PaneState) => void
@@ -443,6 +443,7 @@ function CompareMapPane({
   onCity:         (id: number, mpp?: number) => void
   onMap:          (id: number, map: MapLibreMap | null) => void
   onPaneReadout:  (cityId: string, data: PaneReadoutData) => void
+  highlighted?:   boolean
 }) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef       = useRef<MapLibreMap | null>(null)
@@ -748,7 +749,7 @@ function CompareMapPane({
   }, [!!formLens])
 
   return (
-    <div className="split-pane">
+    <div className={`split-pane ${highlighted ? 'split-pane--highlighted' : ''}`}>
       <div className="split-pane-map" ref={containerRef} />
 
       {/* Pane index badge */}
@@ -913,8 +914,15 @@ export function SplitCompare() {
   const compareSet   = useCityStore((s) => s.compareSet)
   const setSplitOpen = useUIStore((s) => s.setSplitOpen)
   const activeDate   = useUIStore((s) => s.activeDate)
-  const compareLens  = useUIStore((s) => s.compareLens)
-  const setCompareLens = useUIStore((s) => s.setCompareLens)
+  const compareLens       = useUIStore((s) => s.compareLens)
+  const setCompareLens    = useUIStore((s) => s.setCompareLens)
+  const compareElement    = useUIStore((s) => s.compareElement)
+  const setCompareElement = useUIStore((s) => s.setCompareElement)
+  const compare3d         = useUIStore((s) => s.compare3d)
+  const setCompare3d      = useUIStore((s) => s.setCompare3d)
+  const compareMinutes    = useUIStore((s) => s.compareMinutes)
+  const setCompareMinutes = useUIStore((s) => s.setCompareMinutes)
+  const setComparePaneCities = useUIStore((s) => s.setComparePaneCities)
 
   // Includes the active city, not only the atlas and the saved custom ones. A
   // city found through search lives ephemerally in `activeCity` and is in
@@ -940,10 +948,26 @@ export function SplitCompare() {
   const [xMetric, setXMetric] = useState<CompareMetricId>('green')
   const [yMetric, setYMetric] = useState<CompareMetricId>('gdp-pc')
   const [explorerCityId, setExplorerCityId] = useState<string | null>(null)
+  const [highlightedCityId, setHighlightedCityId] = useState<string | null>(null)
+  const [shareCopied, setShareCopied] = useState(false)
   const [refreshTick, setRefreshTick] = useState(0)
-  const [cityElement, setCityElement] = useState<CityElement | null>(null)
-  const [formLens, setFormLens] = useState<FormLens | null>(null)
-  const [minutes, setMinutes] = useState(10)
+  const formLens: FormLens | null = compareLens && compareLens !== 'image' ? compareLens : null
+  const cityElement: CityElement | null = compareLens === 'image' ? compareElement : null
+  const minutes = compareMinutes
+  const setMinutes = setCompareMinutes
+  const view3d = compare3d
+  const setView3d = setCompare3d
+  const setCityElement = (el: CityElement | null) => {
+    if (el === null) {
+      setCompareLens(null)
+    } else {
+      setCompareElement(el)
+      setCompareLens('image')
+    }
+  }
+  const setFormLens = (lens: FormLens | null) => {
+    setCompareLens(lens)
+  }
   const [paneDataByCity, setPaneDataByCity] = useState<Record<string, PaneReadoutData>>({})
   const onPaneReadout = useCallback((cityId: string, data: PaneReadoutData) => {
     setPaneDataByCity((prev) => {
@@ -962,18 +986,6 @@ export function SplitCompare() {
       return { ...prev, [cityId]: data }
     })
   }, [])
-  // Honor one-click jumps from the single-city cockpit Look menu.
-  useEffect(() => {
-    if (!compareLens) return
-    if (compareLens === 'image') {
-      setFormLens(null)
-      setCityElement('paths')
-    } else {
-      setCityElement(null)
-      setFormLens(compareLens)
-    }
-    setCompareLens(null)
-  }, [compareLens, setCompareLens])
   // Everyone sets off at once, in every city: a minute of walking every third of a second.
   const [walking, setWalking] = useState(false)
   useEffect(() => {
@@ -981,22 +993,28 @@ export function SplitCompare() {
     if (minutes >= MAX_MINUTES || formLens !== 'move') { setWalking(false); return }
     const step = setTimeout(() => setMinutes(minutes + 1), 330)
     return () => clearTimeout(step)
-  }, [walking, minutes, formLens])
-  const pickForm = (lens: FormLens) => { setCityElement(null); setFormLens(formLens === lens ? null : lens) }
+  }, [walking, minutes, formLens, setMinutes])
+  const pickForm = (lens: FormLens) => { setFormLens(formLens === lens ? null : lens) }
   useEffect(() => {
     const timer = setInterval(() => setRefreshTick((tick) => tick + 1), 10 * 60_000)
     return () => clearInterval(timer)
   }, [])
 
-  // Start from the user's pinned comparison when one exists. Otherwise pair
-  // the active city with Kranj, the project's established second-city case,
-  // then fall back to the next available city.
+  // Seed panes from URL deep-link when present, then pinned compareSet, else
+  // pair the active city with Kranj (or next available city).
   const [panes, setPanes] = useState<PaneState[]>(() => {
+    const urlIds = useUIStore.getState().comparePaneCities
+    const fromUrl = urlIds
+      .map((id) => cities.find((city) => city.id === id))
+      .filter((city): city is CityConfig => !!city)
+      .slice(0, 8)
     const pinned = compareSet
       .map((id) => cities.find((city) => city.id === id))
       .filter((city): city is CityConfig => !!city)
       .slice(0, 8)
-    const seeded = pinned.length >= MIN_PANES
+    const seeded = fromUrl.length >= MIN_PANES
+      ? fromUrl
+      : pinned.length >= MIN_PANES
       ? pinned
       : [
           activeCity,
@@ -1006,6 +1024,12 @@ export function SplitCompare() {
         ]
     return seeded.map((city) => ({ id: ++lastPaneId, cityId: city.id, basemap: 'esri-imagery', date: today }))
   })
+
+  const paneCityKey = panes.map((p) => p.cityId).join(',')
+  useEffect(() => {
+    setComparePaneCities(panes.map((p) => p.cityId))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paneCityKey, setComparePaneCities])
 
   const previousActiveCityId = useRef(activeCity.id)
   useEffect(() => {
@@ -1076,7 +1100,6 @@ export function SplitCompare() {
   // Same ground scale by default: two cities at two arbitrary zooms invite a
   // comparison of size and grain that the picture does not support.
   const [linked, setLinked] = useState(true)
-  const [view3d, setView3d] = useState(false)
   const maps = useRef(new globalThis.Map<number, MapLibreMap>())
   /** The one view every linked pane is worked out from. */
   const shared = useRef<GroundView | null>(null)
@@ -1159,18 +1182,34 @@ export function SplitCompare() {
   const toggle3d = () => {
     const next = !view3d
     setView3d(next)
-    const tilt = next ? { bearing: 20, pitch: 60 } : { bearing: 0, pitch: 0 }
+  }
+
+  // Keep camera tilt in sync with shared compare3d state (works from button and Cmd+K).
+  const prev3dRef = useRef(view3d)
+  useEffect(() => {
+    if (prev3dRef.current === view3d) return
+    prev3dRef.current = view3d
+    const tilt = view3d ? { bearing: 20, pitch: 60 } : { bearing: 0, pitch: 0 }
     if (shared.current) shared.current = { ...shared.current, ...tilt }
     drive(() => {
       maps.current.forEach((map) => map.stop())
       maps.current.forEach((map, id) => {
-        // The whole camera when linked, not only the tilt: stopping a glide over
-        // hills makes the map settle on its own zoom and centre first.
         const city = now.current.cityOf.get(id)
         const view = linked && shared.current && city ? fromGround(shared.current, city.center) : tilt
         map.easeTo({ ...view, duration: 500 }, OURS)
       })
     })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view3d])
+
+  const shareCompare = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href)
+      setShareCopied(true)
+      window.setTimeout(() => setShareCopied(false), 1600)
+    } catch {
+      // Clipboard blocked in insecure contexts / denied permission
+    }
   }
 
   const correlationPoints = useMemo(() => {
@@ -1250,11 +1289,11 @@ export function SplitCompare() {
     <div className="split-compare">
       <div className="city-image-nav">
         <div className="lens-strip" role="group" aria-label="Comparison lens">
-          <button type="button" className="city-image-mode" aria-label="Satellite" aria-pressed={!formLens && !cityElement} title="Satellite and spectral imagery with live readings" onClick={() => { setFormLens(null); setCityElement(null) }}>Sat<span className="nav-long">ellite</span></button>
+          <button type="button" className="city-image-mode" aria-label="Satellite" aria-pressed={!formLens && !cityElement} title="Satellite and spectral imagery with live readings" onClick={() => setCompareLens(null)}>Sat<span className="nav-long">ellite</span></button>
           <button type="button" className="city-image-mode" aria-label="Figure-ground" aria-pressed={formLens === 'figure'} title="Buildings black, everything else blank: the same 2 × 2 km of every city" onClick={() => pickForm('figure')}>Figure<span className="nav-long">-ground</span></button>
           <button type="button" className="city-image-mode" aria-pressed={formLens === 'green'} title="Trees, grass and shrubs as satellites see them, measured the same way in every city" onClick={() => pickForm('green')}>Green</button>
           <button type="button" className="city-image-mode" aria-label="Movement" aria-pressed={formLens === 'move'} title="How far you get on foot from the centre, and what is moving now where the city publishes it" onClick={() => pickForm('move')}>Move<span className="nav-long">ment</span></button>
-          <button type="button" className="city-image-mode" aria-pressed={cityElement !== null} onClick={() => { setFormLens(null); setCityElement(cityElement ? null : 'paths') }} aria-label="City image"><span className="nav-long">City </span>image</button>
+          <button type="button" className="city-image-mode" aria-pressed={cityElement !== null} onClick={() => setCityElement(cityElement ? null : compareElement)} aria-label="City image"><span className="nav-long">City </span>image</button>
         </div>
         {cityElement ? <>
           <nav aria-label="Lynch city elements">{CITY_ELEMENTS.map((element) => <button type="button" key={element.id} aria-pressed={cityElement === element.id} onClick={() => setCityElement(element.id)}>{element.label}</button>)}</nav>
@@ -1313,6 +1352,7 @@ export function SplitCompare() {
             onCity={onCity}
             onMap={onMap}
             onPaneReadout={onPaneReadout}
+            highlighted={highlightedCityId === pane.cityId}
           />
         ))}
       </div>
@@ -1339,6 +1379,9 @@ export function SplitCompare() {
             correlation={correlation}
             correlationPoints={correlationPoints}
             relationshipLabel={relationshipLabel}
+            highlightedCityId={highlightedCityId}
+            onHighlightCity={setHighlightedCityId}
+            onExploreCity={(cityId) => setExplorerCityId(cityId)}
           />
         </aside>
       )}
@@ -1409,6 +1452,14 @@ export function SplitCompare() {
           aria-pressed={notesOpen}
           title="Show or hide comparison diagrams (N)"
         >DIAGRAMS</button>
+
+        <button
+          type="button"
+          className={`split-count-btn split-share-btn ${shareCopied ? 'split-count-btn--active' : ''}`}
+          onClick={shareCompare}
+          aria-label="Share this comparison view"
+          title="Copy a link to this exact comparison"
+        >{shareCopied ? 'COPIED' : 'SHARE'}</button>
 
         <button
           className="split-toolbar-btn split-toolbar-btn--exit"

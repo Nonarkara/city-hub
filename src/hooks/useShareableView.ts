@@ -1,20 +1,16 @@
 /**
  * useShareableView — two-way sync between the dashboard view and the URL.
  *
- * On first mount: reads ?city=&lens=&date=&overlays=&globe= and applies it,
- * so a shared link opens the exact same view. Thereafter: mirrors view state
- * back into the URL via replaceState (no history spam), so the address bar —
- * and the SHARE button — always reflect what you're looking at.
- *
- * This is the link you paste in WhatsApp: it reopens precisely your view.
+ * On first mount: reads ?city=&lens=&date=&overlays=&globe=&mode=&view=&el=&min=&3d=&cities=
+ * and applies it, so a shared link opens the exact same view. Thereafter: mirrors
+ * view state back into the URL via replaceState (no history spam).
  */
 import { useEffect, useRef } from 'react'
-import { CITIES, type BasemapId } from '../config/cities'
+import { CITIES } from '../config/cities'
 import { useCityStore } from '../store/cityStore'
 import { useUIStore } from '../store/uiStore'
 import { BASEMAPS } from '../components/MapView'
-
-const KNOWN_OVERLAYS = new Set(['quakes', 'radar'])
+import { parseShareView, serializeShareView } from '../lib/shareable-view'
 
 export function useShareableView() {
   const applied = useRef(false)
@@ -23,43 +19,73 @@ export function useShareableView() {
   useEffect(() => {
     if (applied.current) return
     applied.current = true
-    const p = new URLSearchParams(window.location.search)
     const cs = useCityStore.getState()
     const us = useUIStore.getState()
+    const all = [...CITIES, ...cs.customCities]
+    const parsed = parseShareView(
+      window.location.search,
+      BASEMAPS as string[],
+      all.map((c) => c.id),
+    )
 
-    const cityKey = p.get('city')
-    if (cityKey) {
-      const all = [...CITIES, ...cs.customCities]
-      const city = all.find((c) => c.id === cityKey || c.hudClockLabel.toLowerCase() === cityKey.toLowerCase())
+    if (parsed.cityKey) {
+      const city = all.find(
+        (c) => c.id === parsed.cityKey || c.hudClockLabel.toLowerCase() === parsed.cityKey!.toLowerCase(),
+      )
       if (city) cs.setActiveCity(city)
+    } else if (parsed.cities.length >= 2) {
+      const first = all.find((c) => c.id === parsed.cities[0])
+      if (first) cs.setActiveCity(first)
     }
-    const lens = p.get('lens')
-    if (lens && (BASEMAPS as string[]).includes(lens)) us.setBasemap(lens as BasemapId)
 
-    const date = p.get('date')
-    if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) us.setActiveDate(date)
+    if (parsed.lens) us.setBasemap(parsed.lens)
+    if (parsed.date) us.setActiveDate(parsed.date)
+    parsed.overlays.forEach((id) => us.toggleOverlay(id))
+    if (parsed.globe) us.setGlobeView(true)
 
-    const overlays = p.get('overlays')
-    if (overlays) overlays.split(',').filter((id) => KNOWN_OVERLAYS.has(id)).forEach((id) => us.toggleOverlay(id))
-
-    if (p.get('globe') === '1') us.setGlobeView(true)
+    if (parsed.mode === 'cockpit') {
+      us.setSplitOpen(false)
+    } else {
+      if (parsed.view) us.setCompareLens(parsed.view)
+      if (parsed.el !== 'paths') us.setCompareElement(parsed.el)
+      if (parsed.min !== 10) us.setCompareMinutes(parsed.min)
+      if (parsed.is3d) us.setCompare3d(true)
+      if (parsed.cities.length >= 2) us.setComparePaneCities(parsed.cities)
+    }
   }, [])
 
   // state → URL
-  const activeCity     = useCityStore((s) => s.activeCity)
-  const customCities   = useCityStore((s) => s.customCities)
-  const basemap        = useUIStore((s) => s.basemap)
-  const activeDate     = useUIStore((s) => s.activeDate)
-  const activeOverlays = useUIStore((s) => s.activeOverlays)
-  const globeView      = useUIStore((s) => s.globeView)
+  const activeCity        = useCityStore((s) => s.activeCity)
+  const customCities      = useCityStore((s) => s.customCities)
+  const basemap           = useUIStore((s) => s.basemap)
+  const activeDate        = useUIStore((s) => s.activeDate)
+  const activeOverlays    = useUIStore((s) => s.activeOverlays)
+  const globeView         = useUIStore((s) => s.globeView)
+  const splitOpen         = useUIStore((s) => s.splitOpen)
+  const compareLens       = useUIStore((s) => s.compareLens)
+  const compareElement    = useUIStore((s) => s.compareElement)
+  const compareMinutes    = useUIStore((s) => s.compareMinutes)
+  const compare3d         = useUIStore((s) => s.compare3d)
+  const comparePaneCities = useUIStore((s) => s.comparePaneCities)
 
   useEffect(() => {
-    const p = new URLSearchParams()
-    p.set('city', activeCity.id)
-    p.set('lens', basemap)
-    if (activeDate) p.set('date', activeDate)
-    if (activeOverlays.size) p.set('overlays', [...activeOverlays].join(','))
-    if (globeView) p.set('globe', '1')
-    window.history.replaceState(null, '', `${window.location.pathname}?${p.toString()}`)
-  }, [activeCity.id, basemap, activeDate, activeOverlays, globeView, customCities])
+    const query = serializeShareView({
+      cityId: activeCity.id,
+      basemap,
+      date: activeDate,
+      overlays: activeOverlays,
+      globeView,
+      splitOpen,
+      compareLens,
+      compareElement,
+      compareMinutes,
+      compare3d,
+      comparePaneCities,
+    })
+    window.history.replaceState(null, '', `${window.location.pathname}?${query}`)
+  }, [
+    activeCity.id, basemap, activeDate, activeOverlays, globeView,
+    splitOpen, compareLens, compareElement, compareMinutes, compare3d,
+    comparePaneCities, customCities,
+  ])
 }

@@ -1,5 +1,5 @@
 {
-  "note": "These findings existed when the design law was adopted in this repository. They are a WORK QUEUE, not a clearance and not a naming. Every entry stays here until it is fixed, or until STYLE.md names the choice on purpose. Pruned 2026-12-25 from 30 entries down to 5 after fixing default-font, default-purple, glass, shadow-everything, z-index-guess, index-key, and rendered lang-th hits, and naming deliberate choices in STYLE.md.",
+  "note": "These findings existed when the design law was adopted in this repository. They are a WORK QUEUE, not a clearance and not a naming. Every entry stays here until it is fixed, or until STYLE.md names the choice on purpose. Pruned 2026-12-25 from 30 entries down to 2 binary image entries after clearing default-font, default-purple, glass, shadow-everything, z-index-guess, index-key, lang-th, type-scale, and naming deliberate choices in STYLE.md.",
   "created": "2026-12-04",
   "tool": "non-slop",
   "entries": [
@@ -14,27 +14,6 @@
       "key": "heavy-image@public/hero.jpg",
       "rule": "heavy-image",
       "file": "public/hero.jpg",
-      "severity": "P2",
-      "scope": "file"
-    },
-    {
-      "key": "lang-th@src/components/CitizenReportsSection.tsx",
-      "rule": "lang-th",
-      "file": "src/components/CitizenReportsSection.tsx",
-      "severity": "P2",
-      "scope": "file"
-    },
-    {
-      "key": "lang-th@src/components/DataFeedPanel.tsx",
-      "rule": "lang-th",
-      "file": "src/components/DataFeedPanel.tsx",
-      "severity": "P2",
-      "scope": "file"
-    },
-    {
-      "key": "type-scale@src/index.css",
-      "rule": "type-scale",
-      "file": "src/index.css",
       "severity": "P2",
       "scope": "file"
     }

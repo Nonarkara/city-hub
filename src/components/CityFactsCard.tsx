@@ -25,6 +25,8 @@ function shouldStartMinimized(): boolean {
   return true
 }
 
+const hasThai = (s?: string) => Boolean(s && /[\u0E00-\u0E7F]/.test(s))
+
 export function CityFactsCard({ activeCity }: Props) {
   const [visible, setVisible] = useState(true)
   const [minimized, setMinimized] = useState(shouldStartMinimized)
@@ -78,7 +80,7 @@ export function CityFactsCard({ activeCity }: Props) {
           <span className="cfc-eyebrow">CITY INTRODUCTION</span>
           <h1 className="cfc-name">{activeCity.name}</h1>
           {activeCity.nameLocal && (
-            <div className="cfc-name-local" lang="th">{activeCity.nameLocal}</div>
+            <div className="cfc-name-local" lang={hasThai(activeCity.nameLocal) ? 'th' : undefined}>{activeCity.nameLocal}</div>
           )}
         </div>
         <div className="cfc-actions">

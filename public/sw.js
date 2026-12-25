@@ -20,9 +20,18 @@
  *   in-flight lazy-chunk requests to be intercepted mid-React-boot and
  *   returned from an empty cache as opaque errors.
  */
-const VERSION = 'v25-2026-12-23'
+const VERSION = 'v26-2026-12-25'
 const SHELL_CACHE = `shell-${VERSION}`
 const RUNTIME_CACHE = `runtime-${VERSION}`
+const MAX_RUNTIME_ENTRIES = 200
+
+async function trimCache(cacheName, maxEntries) {
+  const cache = await caches.open(cacheName)
+  const keys = await cache.keys()
+  if (keys.length <= maxEntries) return
+  const dropCount = keys.length - maxEntries
+  await Promise.all(keys.slice(0, dropCount).map((key) => cache.delete(key)))
+}
 
 const SHELL_URLS = [
   '/',
@@ -115,7 +124,12 @@ self.addEventListener('fetch', (event) => {
       url.hostname.includes('longdo')) {
     event.respondWith(
       fetch(req).then((fresh) => {
-        if (fresh.ok) caches.open(RUNTIME_CACHE).then((c) => c.put(req, fresh.clone()))
+        if (fresh.ok) {
+          caches.open(RUNTIME_CACHE)
+            .then((c) => c.put(req, fresh.clone()))
+            .then(() => trimCache(RUNTIME_CACHE, MAX_RUNTIME_ENTRIES))
+            .catch(() => {})
+        }
         return fresh
       }).catch(() => caches.match(req).then((c) => c ?? Response.error())),
     )

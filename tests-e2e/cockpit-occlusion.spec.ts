@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test'
 // LIVE INSIGHTS over COPY THE BRIEF, the rail over FEEDS, the city card over the
 // timeline, the situation brief over its own buttons, the panels over the map
 // credits. A control whose centre is under another element cannot be used.
-for (const [width, height] of [[390, 844], [1024, 768], [1280, 800], [1440, 900]]) {
+for (const [width, height] of [[390, 844], [768, 1024], [1024, 768], [1280, 800], [1440, 900]]) {
   test(`nothing covers a control on the cockpit at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await page.goto('/?city=bangkok&lens=esri-imagery', { waitUntil: 'domcontentloaded' })

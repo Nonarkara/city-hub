@@ -88,19 +88,21 @@ export function computeInsightCards(ctx: InsightContext): InsightCard[] {
     for (const d of ctx.districts) {
       const z = sd > 0 ? (d.complaint_count - avg) / sd : 0
       if (z > 2.5) {
+        const mult = avg > 0 ? d.complaint_count / avg : 1
+        const pctAbove = avg > 0 ? Math.round(((d.complaint_count - avg) / avg) * 100) : 0
         cards.push({
           id: `outlier-district-${d.name_th}-${now}`,
           type: 'outlier',
           severity: z > 3.5 ? 'critical' : 'high',
-          headline: `${d.name_en} has ${d.complaint_count}x normal complaint volume`,
+          headline: `${d.name_en} has ${mult.toFixed(1)}× normal complaint volume`,
           detail: `${d.complaint_count} active complaints vs district average ${avg.toFixed(0)} (z=${z.toFixed(1)}). Vulnerability score: ${d.vulnerability_score}/100.`,
           value: d.complaint_count,
-          deltaPct: sd > 0 ? ((d.complaint_count - avg) / avg) * 100 : 0,
+          deltaPct: avg > 0 ? ((d.complaint_count - avg) / avg) * 100 : 0,
           confidence: Math.min(0.95, z / 4),
           sources: ['Traffy Fondue'],
           timestamp: now,
           districtId: d.name_th,
-          actionDraft: `[BMA] เขต${d.name_th} รับเรื่องร้องเรียน ${d.complaint_count} เรื่อง (สูงกว่าค่าเฉลี่ย ${Math.round((z * 100))}%) — กรุณาตรวจสอบและรายงานผล`,
+          actionDraft: `[BMA] เขต${d.name_th} รับเรื่องร้องเรียน ${d.complaint_count} เรื่อง (สูงกว่าค่าเฉลี่ย ${pctAbove}%) — กรุณาตรวจสอบและรายงานผล`,
         })
       }
     }
@@ -148,23 +150,32 @@ export function computeInsightCards(ctx: InsightContext): InsightCard[] {
   }
 
   // ── 5. Benchmark insights ──────────────────────────────────────────────────
-  const whoGuideline = 15 // µg/m³, 24-hour mean, WHO 2021 (25 was the 2005 figure)
-  if (ctx.currentPM25 > whoGuideline) {
-    const ratio = ctx.currentPM25 / whoGuideline
+  const whoGuideline = 15 // µg/m³, 24-hour mean, WHO 2021
+  const has24hMean = ctx.pm25History.length >= 24
+  const pm25Reading = has24hMean ? mean(ctx.pm25History.slice(-24)) : ctx.currentPM25
+  if (pm25Reading > whoGuideline) {
+    const ratio = pm25Reading / whoGuideline
+    const severity: InsightCard['severity'] = has24hMean
+      ? (ratio > 4 ? 'critical' : ratio > 2 ? 'high' : 'medium')
+      : (ratio > 2 ? 'high' : 'medium')
     cards.push({
       id: `benchmark-who-${now}`,
       type: 'benchmark',
-      severity: ratio > 4 ? 'critical' : ratio > 2 ? 'high' : 'medium',
-      headline: `PM2.5 is ${ratio.toFixed(1)}× WHO daily guideline`,
-      detail: `Current ${ctx.currentPM25.toFixed(1)} µg/m³ now. The WHO guideline is 15 µg/m³ averaged over 24 hours. ${ratio > 3 ? 'Hazardous for all groups.' : 'Sensitive groups should limit exposure.'}`,
-      value: ctx.currentPM25,
+      severity,
+      headline: has24hMean
+        ? `PM2.5 24h mean is ${ratio.toFixed(1)}× WHO 24h guideline`
+        : `Instant PM2.5 is ${ratio.toFixed(1)}× WHO 24h guideline`,
+      detail: has24hMean
+        ? `24-hour mean ${pm25Reading.toFixed(1)} µg/m³ vs WHO 2021 24-hour guideline of 15 µg/m³. ${ratio > 3 ? 'High sustained exposure for all groups.' : 'Sensitive groups should limit exposure.'}`
+        : `Single-point reading ${pm25Reading.toFixed(1)} µg/m³; WHO guideline (15 µg/m³) is a 24-hour mean, so treat as indicative only.`,
+      value: pm25Reading,
       deltaPct: (ratio - 1) * 100,
-      confidence: 0.95,
-      sources: ['WHO', 'GISTDA'],
+      confidence: has24hMean ? 0.85 : 0.6,
+      sources: ['WHO 2021', 'GISTDA'],
       timestamp: now,
-      actionDraft: ratio > 3
-        ? `[BMA ALERT] ค่าฝุ่น PM2.5 สูงกว่าเกณฑ์ WHO ${ratio.toFixed(1)} เท่า — ประกาศห้ามออกนอกอาคารสำหรับทุกกลุ่ม`
-        : `[BMA] ค่าฝุ่น PM2.5 เกินเกณฑ์ WHO — กลุ่มเสี่ยงควรหลีกเลี่ยงกิจกรรมกลางแจ้ง`,
+      actionDraft: has24hMean && ratio > 3
+        ? `[BMA ALERT] ค่าเฉลี่ยฝุ่น PM2.5 รอบ 24 ชั่วโมง สูงกว่าเกณฑ์ WHO ${ratio.toFixed(1)} เท่า — ควรหลีกเลี่ยงกิจกรรมกลางแจ้ง`
+        : `[BMA] ค่าฝุ่น PM2.5 สูงกว่าเกณฑ์ WHO 24 ชม. (${pm25Reading.toFixed(1)} µg/m³) — กลุ่มเสี่ยงควรระวัง`,
     })
   }
 

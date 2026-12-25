@@ -51,6 +51,9 @@ interface CommandPaletteProps {
   onSetSplit:      (v: boolean) => void
   chatOpen:        boolean
   onSetChat:       (v: boolean) => void
+  compare3d?:      boolean
+  onToggleCompare3d?: () => void
+  onOpenCompareLens?: (lens: 'figure' | 'green' | 'move' | 'image') => void
 }
 
 function fmtDistrictName(en: string): string {
@@ -74,6 +77,7 @@ export function CommandPalette({
   forecastOpen, onSetForecast,
   splitOpen, onSetSplit,
   chatOpen, onSetChat,
+  compare3d, onToggleCompare3d, onOpenCompareLens,
 }: CommandPaletteProps) {
   const [query, setQuery] = useState('')
   const [cursor, setCursor] = useState(0)
@@ -143,10 +147,19 @@ export function CommandPalette({
       { kind: 'action' as const, id: 'forecast', label: forecastOpen ? 'CLOSE FORECAST'     : 'OPEN FORECAST',      sub: 'PANEL · F',  exec: () => onSetForecast(!forecastOpen)  },
       { kind: 'action' as const, id: 'split',    label: splitOpen    ? 'CLOSE SPLIT VIEW'   : 'OPEN SPLIT COMPARE', sub: 'PANEL · S',  exec: () => onSetSplit(!splitOpen)        },
       { kind: 'action' as const, id: 'chat',     label: chatOpen     ? 'CLOSE CITY CHAT'    : 'OPEN CITY CHAT',     sub: 'PANEL · A',  exec: () => onSetChat(!chatOpen)          },
+      ...(onOpenCompareLens ? [
+        { kind: 'action' as const, id: 'cmp-figure', label: 'COMPARE · FIGURE-GROUND (2 × 2 KM)', sub: 'LENS · SPLIT', exec: () => onOpenCompareLens('figure') },
+        { kind: 'action' as const, id: 'cmp-green',  label: 'COMPARE · GREEN COVER (ESA 10 M)',   sub: 'LENS · SPLIT', exec: () => onOpenCompareLens('green') },
+        { kind: 'action' as const, id: 'cmp-move',   label: 'COMPARE · MOVEMENT (WALK REACH)',    sub: 'LENS · SPLIT', exec: () => onOpenCompareLens('move') },
+        { kind: 'action' as const, id: 'cmp-image',  label: 'COMPARE · CITY IMAGE (LYNCH)',       sub: 'LENS · SPLIT', exec: () => onOpenCompareLens('image') },
+      ] : []),
+      ...(onToggleCompare3d ? [
+        { kind: 'action' as const, id: 'cmp-3d', label: compare3d ? 'EXIT 3D BUILDINGS & TERRAIN' : 'TOGGLE 3D BUILDINGS & TERRAIN', sub: 'VIEW · 3D', exec: () => onToggleCompare3d() },
+      ] : []),
     ]
 
     return [...modeItems, ...cityItems, ...actionItems, ...lensItems, ...layerItems, ...districtItems]
-  }, [activeLayers, districts, governorMode, globeView, forecastOpen, splitOpen, chatOpen, basemap, activeCity, allCities])
+  }, [activeLayers, districts, governorMode, globeView, forecastOpen, splitOpen, chatOpen, compare3d, basemap, activeCity, allCities])
 
   // Filter by query — district items match either Thai or English
   const filtered = useMemo(() => {
