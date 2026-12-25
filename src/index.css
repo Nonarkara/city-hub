@@ -27,6 +27,10 @@
      inside <button> it fell back to the UA's black: leaderboard ranks and
      counts read 1.0:1 on the cockpit ground. 0.62 keeps ≥4.5:1 on --bg. */
   --fg-dim:       rgba(247, 245, 239, 0.62);
+  /* Tertiary text (149 uses, all colour). The vendored token is 0.35 alpha,
+     2.85:1 on the cockpit ground; 0.52 is about 5:1 and stays a step below
+     --fg-dim. No theme switch uses the vendored light values. */
+  --dim:          rgba(247, 245, 239, 0.52);
 
   /* Typography */
   --font-display: 'Archivo Narrow', 'Space Grotesk', system-ui, sans-serif;
@@ -129,7 +133,7 @@
     left: 8px;
     right: 8px;
     /* Above the intel bar (28px + 6px), which sits at this same bottom. */
-    bottom: calc(56px + 44px + var(--sab) + 8px + 34px);
+    bottom: calc(56px + 44px + var(--sab) + 8px + 34px + 37px);
     width: auto;
     max-height: 188px;
   }
@@ -695,7 +699,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-width: 0;
+  min-width: 160px;  /* it shrank to 0 at 1024px and its text painted over READ */
   flex: 1;
   background: none;
   border: none;
@@ -751,7 +755,8 @@
   50%      { opacity: 0.2; }
 }
 
-.hud-cell { display: inline-block; }
+.hud-cell { display: inline-block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.hud-cell ~ .hud-cell { flex-shrink: 0; }  /* temperature, clock and plate stay whole; only the view sentence gives way */
 .hud-cell-strong { color: var(--amber); font-weight: 500; }
 .hud-cell-coord { color: rgba(245, 245, 240, 0.7); }
 .hud-cell-uptime { color: rgba(245, 158, 11, 0.7); }
@@ -5111,11 +5116,13 @@
 
 /* ── ASEAN comparison strip ──────────────────────────────────────────────── */
 .asean-strip {
+  /* Bottom of the map's left column, under the intel bar. It was centred on
+     the window, so the intel bar and the alert panel sat on it (audit
+     25 Dec 2026). Same left edge and width as the intel bar. */
   position: fixed;
   bottom: 8px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(720px, calc(100% - 240px));
+  left: 232px;
+  width: min(560px, calc(100vw - 232px - 336px));
   z-index: 7;
   background: rgba(4, 6, 11, 0.92);
   border: 1px solid var(--line);
@@ -5138,7 +5145,7 @@
 .asean-strip-cells {
   display: flex;
   flex: 1;
-  overflow: hidden;
+  overflow-x: auto;  /* a narrow column scrolls; it used to clip the last capitals */
 }
 
 .asean-cell {
@@ -5203,7 +5210,7 @@
 .freshness-panel {
   position: fixed;
   left: 228px;  /* past the 220px rail; ≤767px has no rail and resets to 8px */
-  bottom: 46px;  /* clears the bottom corner bracket */
+  bottom: 81px;  /* above the intel bar (49 + 28 + 4) */
   z-index: 8;
   background: rgba(4, 6, 11, 0.92);
   border: 1px solid var(--line);
@@ -5671,7 +5678,8 @@
 
   /* — ASEAN strip: single-row horizontal scroller on phones — */
   .asean-strip {
-    bottom: calc(56px + 44px + var(--sab)); /* clear bottom-strip + peek */
+    left: 8px;
+    bottom: calc(56px + 44px + var(--sab) + 8px); /* clear bottom-strip + peek */
     width: calc(100% - 16px);
     flex-direction: row;
   }
@@ -5700,7 +5708,7 @@
   .freshness-panel {
     left: 8px;
     /* Above the stack: strip 56 · peek 44 · intel bar 28 · situation brief 49. */
-    bottom: calc(56px + 44px + var(--sab) + 8px + 34px + 55px);
+    bottom: calc(56px + 44px + var(--sab) + 8px + 34px + 55px + 37px);
     max-width: calc(100% - 16px);
   }
   .freshness-list { max-height: 200px; }
@@ -9558,7 +9566,7 @@
 .small-multiples-wrap {
   position: fixed;
   right: 320px;   /* snap: flush against right panel left edge */
-  bottom: 48px;
+  bottom: 114px;  /* above the FEEDS / intel / ASEAN column it used to overlap */
   width: 340px;
   max-height: 320px;
   z-index: var(--z-overlay);
@@ -9602,11 +9610,13 @@
 @media (max-width: 1024px) {
   .multicity-chart-wrap,
   .small-multiples-wrap {
-    right: 12px;
-    left: 12px;
+    /* Between the 220px rail and the 320px panel; it spanned the window and
+       ran under both (audit 25 Dec 2026). */
+    right: 328px;
+    left: 228px;
     width: auto;
     top: auto;
-    bottom: 84px;
+    bottom: 114px;  /* above FEEDS (81 + 29 + 4) */
   }
 }
 
@@ -10123,10 +10133,7 @@
 
 /* Economic vitals */
 .ki-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); }
-.ki-stats--6 { grid-template-columns: repeat(6, 1fr); }
-@media (max-width: 720px) {
-  .ki-stats--6 { grid-template-columns: repeat(3, 1fr); }
-}
+.ki-stats--6 { grid-template-columns: repeat(3, 1fr); }  /* two rows: six cells ran 459px wide in the 320px panel, clipping $16.0K and hiding two stats */
 .ki-stat { background: #060809; padding: 9px 8px; display: flex; flex-direction: column; gap: 2px; }
 .ki-stat-val { font-family: var(--font-data); font-size: 18px; color: var(--fg); line-height: 1.05; }
 .ki-unit { font-size: 11px; color: rgba(245,245,240,0.55); margin-left: 1px; }
@@ -10318,7 +10325,7 @@
 .intel-dock {
   position: fixed;
   left: 232px;
-  bottom: 14px;
+  bottom: 49px;  /* above the 37px ASEAN strip (8 + 37 + 4) */
   width: min(560px, calc(100vw - 232px - 336px));
   z-index: 45;
   display: flex;
@@ -10567,13 +10574,13 @@
     left: 8px;
     right: 8px;
     width: auto;
-    bottom: calc(108px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(145px + env(safe-area-inset-bottom, 0px));  /* above the 33px ASEAN strip */
   }
   .intel-grid { grid-template-columns: repeat(2, 1fr); }
   .intel-bar-place { display: none; }
 }
 @media (max-width: 1100px) and (min-width: 768px) {
-  .intel-dock {
+  .intel-dock, .asean-strip {
     width: min(420px, calc(100vw - 232px - 336px));
   }
 }
@@ -11104,9 +11111,22 @@
    the map, under the timeline. The cockpit's bottom-right group holds nothing
    else. */
 .map-container .maplibregl-ctrl-bottom-right { top: 168px; bottom: auto; right: 320px; }
-.map-container .maplibregl-ctrl-attrib { max-width: min(300px, calc(100vw - 760px)); }  /* clear of the city card */
+.map-container .maplibregl-ctrl-attrib { max-width: min(300px, calc(100vw - 800px)); }  /* clear of the city card */
 @media (max-width: 767px) {
   /* Level with FEEDS (8–168px), on the map's right edge. */
-  .map-container .maplibregl-ctrl-bottom-right { top: auto; right: 0; bottom: calc(197px + var(--sab)); }
+  .map-container .maplibregl-ctrl-bottom-right { top: auto; right: 0; bottom: calc(234px + var(--sab)); }
   .map-container .maplibregl-ctrl-attrib { max-width: calc(100vw - 222px); }
+}
+@media (max-width: 1024px) {
+  /* The city card stops above the 50-districts band and the left column. */
+  .city-facts-card { max-height: calc(100vh - 372px); }
+}
+@media (min-width: 1200px) {
+  /* From 1200px the disaster alerts sit at the map's bottom right (328px). */
+  .intel-dock, .asean-strip { width: min(560px, calc(100vw - 232px - 336px - 328px)); }
+}
+@media (min-width: 768px) and (max-width: 1100px) {
+  /* Too narrow for the view sentence (it was 19px, "Th…"). THIS VIEW at the
+     map's bottom carries the same area and population. */
+  .hud-reading + .hud-sep, .hud-reading + .hud-sep + .hud-cell { display: none; }
 }

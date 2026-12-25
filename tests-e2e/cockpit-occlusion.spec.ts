@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test'
 // LIVE INSIGHTS over COPY THE BRIEF, the rail over FEEDS, the city card over the
 // timeline, the situation brief over its own buttons, the panels over the map
 // credits. A control whose centre is under another element cannot be used.
-for (const [width, height] of [[390, 844], [1024, 768], [1440, 900]]) {
+for (const [width, height] of [[390, 844], [1024, 768], [1280, 800], [1440, 900]]) {
   test(`nothing covers a control on the cockpit at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await page.goto('/?city=bangkok&lens=esri-imagery', { waitUntil: 'domcontentloaded' })
@@ -40,5 +40,29 @@ for (const [width, height] of [[390, 844], [1024, 768], [1440, 900]]) {
       return out
     })
     expect(covered).toEqual([])
+
+    // Audit 25 Dec 2026: panels on top of panels — the ASEAN strip under the
+    // intel bar and the alerts, the 50-districts band under both side panels,
+    // the twin's stats running out of the right panel.
+    const geometry = await page.evaluate(() => {
+      const SEL = '.asean-strip, .intel-dock .intel-bar, .freshness-panel, .sit-brief, .small-multiples-wrap, .disaster-panel, .maplibregl-ctrl-attrib, .city-facts-card, .time-scrubber, .counterpart-strip, .alert-peek, .bottom-strip'
+      const els = [...document.querySelectorAll<HTMLElement>(SEL)].filter((e) => {
+        const b = e.getBoundingClientRect()
+        return b.width > 0 && b.height > 0 && getComputedStyle(e).visibility !== 'hidden'
+      })
+      const out: string[] = []
+      for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) {
+        const a = els[i].getBoundingClientRect(), c = els[j].getBoundingClientRect()
+        const x = Math.min(a.right, c.right) - Math.max(a.left, c.left)
+        const y = Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top)
+        if (x > 1 && y > 1) out.push(`${els[i].className.split(' ')[0]} on ${els[j].className.split(' ')[0]}`)
+      }
+      const ki = document.querySelector('.ki-stats--6')
+      if (ki && ki.scrollWidth > ki.clientWidth + 1) out.push(`ki-stats ${ki.scrollWidth} > ${ki.clientWidth}`)
+      const read = document.querySelector('.hud-reading')
+      if (read && read.getBoundingClientRect().width < 100) out.push('hud-reading squeezed')
+      return out
+    })
+    expect(geometry).toEqual([])
   })
 }
