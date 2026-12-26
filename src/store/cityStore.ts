@@ -12,7 +12,8 @@ interface CityStore {
   setActiveCity: (city: CityConfig) => void
   toggleCompareCity: (cityId: string) => void
   clearCompareSet: () => void
-  addCustomCity: (city: CityConfig) => void
+  /** `show: false` lists it without moving the main map to it. */
+  addCustomCity: (city: CityConfig, show?: boolean) => string
   removeCustomCity: (cityId: string) => void
 
   /** All cities = built-ins + user-added */
@@ -42,14 +43,22 @@ export const useCityStore = create<CityStore>()(
 
       clearCompareSet: () => set({ compareSet: [], compareMode: false }),
 
-      addCustomCity: (city) => {
+      addCustomCity: (city, show = true) => {
         const { customCities } = get()
-        const existing = CITIES.find((c) => c.id === city.id) ?? customCities.find((c) => c.id === city.id)
-        if (existing) {
-          set({ activeCity: existing })
-          return
+        const listed = [...CITIES, ...customCities]
+        const same = (c: CityConfig) => Math.abs(c.center[0] - city.center[0]) < 0.15 && Math.abs(c.center[1] - city.center[1]) < 0.15
+        let existing = listed.find((c) => c.id === city.id)
+        // Two Springfields share a slug; the second gets its place added to it.
+        if (existing && !same(existing)) {
+          city = { ...city, id: `${city.id}-${city.center[1].toFixed(2)}-${city.center[0].toFixed(2)}` }
+          existing = listed.find((c) => c.id === city.id)
         }
-        set({ customCities: [...customCities, city], activeCity: city })
+        if (existing) {
+          if (show) set({ activeCity: existing })
+          return existing.id
+        }
+        set({ customCities: [...customCities, city], ...(show ? { activeCity: city } : {}) })
+        return city.id
       },
 
       removeCustomCity: (cityId) => {

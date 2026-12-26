@@ -26,7 +26,7 @@ const SCENE = [SOLID, OUTLINE, FLAT]
 /** The lowest layer of the scene: a sheet drawn under this leaves 3D standing. */
 export const SCENE_FLOOR = FLAT
 
-export type HeightSource = 'height' | 'floors' | 'satellite' | 'estimated'
+export type HeightSource = 'height' | 'floors' | 'satellite' | 'estimated' | 'assumed'
 
 export interface BuildingCoverage {
   total: number
@@ -53,7 +53,7 @@ export function buildingCoverage(cityId: string): BuildingCoverage | null {
 export interface Outlines { solids: GeoJSON.FeatureCollection; coverage: BuildingCoverage; credit?: string }
 
 /** One flat colour for every building, and the moment whose sun lights them. */
-export interface Look { colour?: string; when?: Date; weather?: Weather }
+export interface Look { colour?: string | ExpressionSpecification; when?: Date; weather?: Weather }
 
 /** What the reader is looking at: how many heights somebody recorded, how many
  *  are estimates, how many are unknown, and how old the record is. */
@@ -71,6 +71,7 @@ export function describeHeight(props: { h?: number; src?: HeightSource; by?: str
   if (props.h == null || !props.src) return { value: 'Height unknown', source: `Outline from ${by}, which has no height for it.` }
   const value = `${Math.round(props.h)} m`
   switch (props.src) {
+    case 'assumed': return { value: 'Height unknown', source: `Outline from ${by}. Drawn as a low house, ${props.h} m, so it casts a shadow. An assumption, not a record.` }
     case 'height': return { value, source: `Height recorded in ${by}.` }
     case 'floors': return { value: `about ${value}`, source: `${+(props.h / METRES_PER_FLOOR).toFixed(1)} floors in ${by}, at ${METRES_PER_FLOOR} m each.` }
     case 'estimated': return { value: `about ${value}`, source: `Estimated from satellite images. ${by}.` }

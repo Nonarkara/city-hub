@@ -1,3 +1,4 @@
+import { CitySearch } from './CitySearch'
 import { useEffect, useState, useMemo } from 'react'
 import type { CityConfig } from '../config/cities'
 import { CITIES, groupCitiesByRegion } from '../config/cities'
@@ -335,7 +336,9 @@ export function TopbarCityDropdown({
       {open && (
         <>
           <div className="basemap-menu-backdrop" onClick={() => setOpen(false)} aria-hidden />
-          <ul className="topbar-city-menu basemap-menu" role="listbox" aria-label="Cities by region">
+          <div className="topbar-city-menu basemap-menu">
+          <CitySearch cities={cities} onPick={onSelect} onClose={() => setOpen(false)} />
+          <ul className="topbar-city-list" role="listbox" aria-label="Cities by region">
             {groups.map((g) => (
               <li key={g.region} role="presentation">
                 <div className="basemap-menu-group">{g.region.toUpperCase()}</div>
@@ -423,6 +426,7 @@ export function TopbarCityDropdown({
               </button>
             </li>
           </ul>
+          </div>
         </>
       )}
     </nav>

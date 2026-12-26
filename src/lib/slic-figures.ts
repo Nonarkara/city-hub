@@ -14,8 +14,11 @@ export const SLIC_ROWS: Array<{ id: string; label: string; unit: string; digits:
 
 const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase()
 
+/** The hub and SLIC do not always spell a country the same way. */
+const country = (s: string) => plain(s).replace('czech republic', 'czechia')
+
 /** Name and country both, so one town's figures never sit under its namesake. */
 export function findSlic(all: SlicFigures[], city: { name: string; countryName?: string }): SlicFigures | null {
   if (!city.countryName) return null
-  return all.find((f) => plain(f.name) === plain(city.name) && plain(f.country) === plain(city.countryName!)) ?? null
+  return all.find((f) => plain(f.name) === plain(city.name) && country(f.country) === country(city.countryName!)) ?? null
 }

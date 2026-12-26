@@ -198,7 +198,7 @@ export function buildCompareSummary(input: CompareSummaryInput): CompareSummary 
     })
     const pending = cities.filter((c) => paneDataByCity[c.id]?.shade === undefined).length
     if (pending > 0) progress = `${total - pending}/${total} READ`
-    caveat = 'Building heights only (some estimated); trees and unknown heights cast no shadow.'
+    caveat = 'Buildings only; some heights estimated, unknown ones assumed 4.5 m. Trees cast none.'
     const sp = spreadText(ready, fmtPct)
     const uneven = ready.length > 1 && Math.max(...ready.map((r) => r.known)) - Math.min(...ready.map((r) => r.known)) > 0.15
     if (uneven) headline = `Shade at ${hour}:00 is not ranked: the cities know very different shares of building heights.`

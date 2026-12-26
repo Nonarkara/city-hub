@@ -1,3 +1,4 @@
+import { assumeLow, LOW_HOUSE_M } from '../src/data/city-shade'
 import { expect, test } from '@playwright/test'
 import { GRID } from '../src/data/city-form'
 import { castShade, shadedPct } from '../src/data/city-shade'
@@ -50,4 +51,10 @@ test('live weather draws only what the reading says is falling', () => {
   expect(weatherNow({ condition: 'TSTM' })).toBe('storm')
   expect(weatherNow({ condition: 'OVC' })).toBeUndefined()
   expect(weatherNow(null)).toBeUndefined()
+})
+
+test('a house with no recorded height is assumed low and still casts a shadow', () => {
+  const house = (properties: object) => ({ type: 'Feature' as const, properties, geometry: { type: 'Point' as const, coordinates: [0, 0] } })
+  const out = assumeLow({ type: 'FeatureCollection', features: [house({}), house({ h: 30, src: 'height' })] })
+  expect(out.features.map((f) => [f.properties?.h, f.properties?.src])).toEqual([[LOW_HOUSE_M, 'assumed'], [30, 'height']])
 })

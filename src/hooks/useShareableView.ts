@@ -10,6 +10,7 @@ import { CITIES } from '../config/cities'
 import { useCityStore } from '../store/cityStore'
 import { useUIStore } from '../store/uiStore'
 import { BASEMAPS } from '../components/MapView'
+import { packCity, unpackCity } from '../lib/typed-cities'
 import { parseShareView, serializeShareView } from '../lib/shareable-view'
 
 export function useShareableView() {
@@ -21,7 +22,11 @@ export function useShareableView() {
     applied.current = true
     const cs = useCityStore.getState()
     const us = useUIStore.getState()
-    const all = [...CITIES, ...cs.customCities]
+    for (const packed of new URLSearchParams(window.location.search).getAll('typed').slice(0, 8)) {
+      const city = unpackCity(packed)
+      if (city) cs.addCustomCity(city, false)
+    }
+    const all = [...CITIES, ...useCityStore.getState().customCities]
     const parsed = parseShareView(
       window.location.search,
       BASEMAPS as string[],
@@ -94,7 +99,9 @@ export function useShareableView() {
       compare3d,
       comparePaneCities,
     })
-    window.history.replaceState(null, '', `${window.location.pathname}?${query}`)
+    const typed = new URLSearchParams()
+    for (const c of customCities) if (c.id === activeCity.id || comparePaneCities.includes(c.id)) typed.append('typed', packCity(c))
+    window.history.replaceState(null, '', `${window.location.pathname}?${query}${typed.size ? `&${typed}` : ''}`)
   }, [
     activeCity.id, basemap, activeDate, activeOverlays, globeView,
     splitOpen, compareGround, compareOver, compareFlow, compareElement, compareMinutes, compareHour, compareWeather, compare3d,

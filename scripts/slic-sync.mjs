@@ -8,7 +8,17 @@ const from = process.argv[2] ?? new URL('../../slic-index/v3-current/src/data/pu
 const data = JSON.parse(readFileSync(from, 'utf8'))
 if (!data.publishable) throw new Error('SLIC has not marked this file publishable')
 
-const metric = (c, id) => { const m = c.metrics[id]; return [m?.raw ?? null, m?.dataLevel ?? 'missing'] }
+// Cells whose value cannot be what the row says. Withheld until SLIC fixes them.
+const WITHHELD = {
+  'Milan:pressure_disposable_income_ppp': 'about ten times any other city',
+  'Haifa:viability_personal_safety': 'its source is a civilian-harm rate, not homicides',
+}
+const metric = (c, id) => {
+  const m = c.metrics[id]
+  const n = m?.raw == null || m.raw === '' ? null : Number(m.raw) // some are stored as text
+  const ok = Number.isFinite(n) && !WITHHELD[`${c.displayName}:${id}`]
+  return ok ? [n, m.dataLevel] : [null, 'missing']
+}
 const figures = data.cities.map((c) => {
   const tolerance = c.metrics.community_tolerance_pluralism
   return {

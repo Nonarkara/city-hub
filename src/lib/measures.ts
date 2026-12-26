@@ -55,7 +55,7 @@ export function measuresCsv(cities: Array<{ id: string; name: string; countryNam
     const found = findSlic(slic.cities, city)
     for (const row of SLIC_ROWS) {
       const [v, level] = found ? row.of(found) : [null, 'not in SLIC']
-      rows.push([safe(city.name), String(city.center[1]), String(city.center[0]), level, row.label, v == null ? '' : v.toFixed(row.digits), row.unit, v == null ? 'no data' : `SLIC Index, published ${slic.updatedAt.slice(0, 10)}`, today])
+      rows.push([safe(city.name), String(city.center[1]), String(city.center[0]), v == null && found ? 'missing' : level, row.label, v == null ? '' : v.toFixed(row.digits), row.unit, v == null ? 'no data' : `SLIC Index, published ${slic.updatedAt.slice(0, 10)}`, today])
     }
   }
   return rows.map((row) => row.map(cell).join(',')).join('\n')

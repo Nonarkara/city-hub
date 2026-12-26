@@ -302,11 +302,14 @@ export default function App() {
   const clearSelection = useSelectionStore((s) => s.clearSelection)
 
   const cityHandler = useMemo(() => (c: CityConfig) => {
-    setActiveCity(c)
+    // A typed city joins the list; a listed one is simply opened.
+    const id = useCityStore.getState().addCustomCity(c)
+    // It takes the first map of Compare: now if open, else when next opened.
+    useUIStore.getState().setPanePick(id)
     setSelectedDistrict(null)
     clearSelection()
     trackEvent('city_view', { city_id: c.id, name: c.name, country: c.country, source: 'picker' })
-  }, [setActiveCity, setSelectedDistrict, clearSelection])
+  }, [setSelectedDistrict, clearSelection])
 
   const tokenAvailable = hasMapboxToken()
   const cityRisk   = useCityRisk(!splitOpen)

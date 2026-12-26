@@ -152,7 +152,7 @@ export function keepForm(map: MapLibreMap, ground: Ground | null, over: Structur
     }
     if (ground === 'shade' && shade) {
       map.addSource('form-buildings', { type: 'geojson', data: shade.solids, tolerance: 0, attribution: shade.credit })
-      map.addLayer({ id: 'ly-form-buildings', type: 'fill', source: 'form-buildings', paint: { 'fill-color': ['case', ['has', 'h'], '#fffdf6', '#dedbd0'], 'fill-antialias': false } })
+      map.addLayer({ id: 'ly-form-buildings', type: 'fill', source: 'form-buildings', paint: { 'fill-color': ['case', ['==', ['get', 'src'], 'assumed'], '#dedbd0', ['has', 'h'], '#fffdf6', '#dedbd0'], 'fill-antialias': false } })
       const b = squareAround(center, FORM_WINDOW_M), canvas = document.createElement('canvas')
       shadePicture(canvas, shade, now.current.sun)
       map.addSource('form-shade', { type: 'canvas', canvas, animate: false, coordinates: [[b.west, b.north], [b.east, b.north], [b.east, b.south], [b.west, b.south]] })

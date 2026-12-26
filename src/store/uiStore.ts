@@ -47,6 +47,9 @@ interface UIStore {
   /** Hour on each city's own clock, 7 to 18. */
   compareHour: number
   comparePaneCities: string[]
+  /** A city picked outside Compare, waiting for the first map to take it. */
+  panePick: string | null
+  setPanePick: (cityId: string | null) => void
 
   setGovernorMode: (v: boolean) => void
   toggleGovernorMode: () => void
@@ -115,6 +118,8 @@ export const useUIStore = create<UIStore>()((set) => ({
   compareWeather: 'off',
   cockpitWeather: null,
   comparePaneCities: [],
+  panePick: null,
+  setPanePick: (cityId) => set({ panePick: cityId }),
 
   setGovernorMode: (v) => set({ governorMode: v }),
   toggleGovernorMode: () => set((s) => ({ governorMode: !s.governorMode })),

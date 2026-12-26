@@ -33,7 +33,8 @@ import { BUILDINGS_FROM_ZOOM, coverageLine, keepCity3D, wireBuildingPopup } from
 import { FORM_WINDOW_M, fetchFormBuildings, fetchFormGreen, squareAround, type FormBuildings, type FormGreen } from '../data/city-form'
 import { fetchCityStops, fetchCityWalk, MAX_MINUTES, WALK_M_PER_MIN, type CityStops, type CityWalk } from '../data/city-walk'
 import { fetchFleet, FLEETS, follow, pace, type Track } from '../data/live-fleet'
-import { fetchCityShade, SHADE_HOURS, type CityShade } from '../data/city-shade'
+import { CitySearch } from './CitySearch'
+import { fetchCityShade, LOW_HOUSE_M, SHADE_HOURS, type CityShade } from '../data/city-shade'
 import { atLocalHour, compass, sunAt, type Sun } from '../lib/sun'
 import { startWeather, WEATHER_NAME, WEATHERS, weatherNow, type Weather, type WeatherChoice } from '../lib/weather-fx'
 import { FLOW_INK, keepForm, updateFlow, updateMove, updateShade, walkInk, type Flow, type FormLens, type FormNow, type Ground, type Structure } from '../lib/form-layers'
@@ -295,6 +296,9 @@ const feedEnvelope = (fetchedAt: number | null | undefined, ttlMs: number): stri
 }
 
 /** Undefined while it loads, null when the source had no answer. */
+/** The one entry in a map's city menu that is not a city. */
+const TYPE = '__type'
+
 interface CityForm { buildings?: FormBuildings | null; green?: FormGreen | null; walk?: CityWalk | null; stops?: CityStops | null; shade?: CityShade | null; syntax?: CitySyntax | null }
 
 function useCityForm(city: CityConfig, ground: Ground | null, over: Structure | null, solids: boolean): CityForm & { retry: () => void } {
@@ -391,7 +395,7 @@ function FormDock({ city, name, lens, form: { buildings: b, green: g, walk: w, s
     ['In reach', say(x, (v) => Math.round(v.near).toLocaleString('en')), 'street pieces'],
     ['Measured', say(x, (v) => v.count.toLocaleString('en')), 'street pieces'],
   ] : lens === 'shade' ? [
-    ['In shade', sun.altitude <= 0 ? 'Night' : say(d, (v) => { const at = v.day.find((x) => x.hour === hour)?.pct; return at == null ? '—' : `${v.coverage.satellite + (v.coverage.estimated ?? 0) ? '~' : v.coverage.unknown ? '≥' : ''}${pct(at)}` }), sun.altitude <= 0 ? 'sun is down' : d && d.known < 0.5 ? 'few heights' : 'open ground'],
+    ['In shade', sun.altitude <= 0 ? 'Night' : say(d, (v) => { const at = v.day.find((x) => x.hour === hour)?.pct; return at == null ? '—' : `${v.coverage.satellite + (v.coverage.estimated ?? 0) + v.coverage.unknown ? '~' : ''}${pct(at)}` }), sun.altitude <= 0 ? 'sun is down' : d && d.known < 0.5 ? 'few heights' : 'open ground'],
     ['Sun height', sun.altitude <= 0 ? '—' : `${Math.round(sun.altitude)}°`, 'above horizon'],
     ['Sun from', sun.altitude <= 0 ? '—' : compass(sun.azimuth), 'compass'],
     ['Heights', say(d, (v) => pct(v.known * 100)), 'known'],
@@ -420,7 +424,7 @@ function formLine(lens: FormLens, { buildings: b, green: g, walk: w, shade: d, s
   if (lens === 'shade') {
     if (!d) return d === undefined ? 'Reading building heights…' : 'No building heights came back. Nothing is drawn.'
     const c = d.coverage, n = (v: number) => v.toLocaleString('en'), guessed = c.satellite + (c.estimated ?? 0)
-    return `${d.known < 0.5 ? 'Too few heights here to measure shade. ' : ''}Shadows from ${n(c.total - c.unknown)} of ${n(c.total)} buildings${guessed ? `, ${n(guessed)} heights estimated` : ''}. Grey: no height, no shadow. Trees, hills and buildings outside the square are left out.`
+    return `${d.known < 0.5 ? 'Too few heights here to give a shade figure. ' : ''}${n(c.total - c.unknown)} of ${n(c.total)} buildings have a height${guessed ? `, ${n(guessed)} of them estimated` : ''}.${c.unknown ? ` The other ${n(c.unknown)}, grey, are assumed to be low houses of ${LOW_HOUSE_M} m.` : ''} Trees, hills and buildings outside the square are left out.`
   }
   const heights = tilted && b ? ` Heights for ${(b.count - b.coverage.unknown).toLocaleString('en')} of ${b.count.toLocaleString('en')} buildings${b.coverage.estimated ? `, ${b.coverage.estimated.toLocaleString('en')} of them estimated` : ''}, the rest flat.` : ''
   if (lens === 'syntax') return x === undefined ? 'Reading and measuring the streets. This can take half a minute.' : x === null ? 'No street network came back.'
@@ -445,7 +449,7 @@ function groundLine(ground: Ground | null, form: CityForm, city: CityConfig): st
   if (!ground) return ''
   const whole = ground === 'shade' ? !!form.shade && form.shade.known >= 0.5 : !!form.buildings && !!form.green
   if (!whole) return ` ${formLine(ground, form, false, city, null, true, 'through')}`
-  return ground === 'shade' && form.shade ? ` Shadows from ${(form.shade.coverage.total - form.shade.coverage.unknown).toLocaleString('en')} of ${form.shade.coverage.total.toLocaleString('en')} buildings${form.shade.coverage.satellite + (form.shade.coverage.estimated ?? 0) ? ', some heights estimated' : ''}. Grey buildings: height unknown.` : ''
+  return ground === 'shade' && form.shade ? ` Heights for ${(form.shade.coverage.total - form.shade.coverage.unknown).toLocaleString('en')} of ${form.shade.coverage.total.toLocaleString('en')} buildings${form.shade.coverage.satellite + (form.shade.coverage.estimated ?? 0) ? ', some estimated' : ''}. Grey buildings: assumed ${LOW_HOUSE_M} m.` : ''
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -535,6 +539,7 @@ export function CompareMapPane({
   const outlines = ground === 'shade' ? form.shade : ground || !city.buildings3dUrl ? form.buildings : undefined
   // A long note takes one line of the map until it is asked for.
   const [noteOpen, setNoteOpen] = useState(false)
+  const [typing, setTyping] = useState(false)
   const folds = formLens && ground === 'shade' ? !!form.shade : !formLens && (!!city.buildings3dUrl || !!outlines)
   const fleetSummary = useMemo(() => (formLens === 'move' ? liveRow(city, fleet) : null), [city, fleet, formLens])
   useEffect(() => {
@@ -810,7 +815,7 @@ export function CompareMapPane({
     // own file covers other ground, and the numbers above would not be its numbers.
     return keepCity3D(map, !view3d ? null : ground ? { ...city, buildings3dUrl: undefined } : city, true, outlines, {
       // Under the walk, amber means streets reached in time; under shade, only light and dark mean anything.
-      colour: ground === 'shade' ? '#f3f0e6' : formLens === 'move' || formLens === 'syntax' ? (paper ? '#a9a7a0' : '#3d4756') : undefined, when, weather: falling,
+      colour: ground === 'shade' ? ['case', ['==', ['get', 'src'], 'assumed'], '#c4c1b8', '#f3f0e6'] : formLens === 'move' || formLens === 'syntax' ? (paper ? '#a9a7a0' : '#3d4756') : undefined, when, weather: falling,
     })
   }, [view3d, city, outlines, ground, formLens, when, falling])
 
@@ -866,7 +871,8 @@ export function CompareMapPane({
   const name = (
     <span className="pane-name">
       <span className="pane-name-pick">{city.name}<span aria-hidden className="pane-name-caret"> ▾</span>
-        <select value={state.cityId} onChange={(e) => onChange({ ...state, cityId: e.target.value })} aria-label="City">
+        <select value={state.cityId} onChange={(e) => (e.target.value === TYPE ? setTyping(true) : onChange({ ...state, cityId: e.target.value }))} aria-label="City">
+          <option value={TYPE}>⌕ Type any city…</option>
           {groupCitiesByRegion(cities).map((g) => (
             <optgroup key={g.region} label={g.region.toUpperCase()}>
               {g.cities.map((c) => <option key={c.id} value={c.id}>{c.hudClockLabel} · {c.name}</option>)}
@@ -881,6 +887,14 @@ export function CompareMapPane({
   return (
     <div className={`split-pane ${highlighted ? 'split-pane--highlighted' : ''}`}>
       <div className="split-pane-map" ref={containerRef} />
+
+      {typing && (
+        <div className="pane-search" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setTyping(false) }}>
+          <CitySearch cities={cities} onClose={() => setTyping(false)} onPick={(c) => {
+            onChange({ ...state, cityId: useCityStore.getState().addCustomCity(c, false) })
+          }} />
+        </div>
+      )}
 
       {/* Pane index badge */}
       <div className="split-pane-badge">{index + 1}</div>
@@ -962,7 +976,7 @@ export function CompareMapPane({
 
       {(formLens || (view3d && !cityElement)) && <p className={`split-pane-heights ${formLens ? 'split-pane-heights--form' : ''} ${folds && !noteOpen ? 'split-pane-heights--folded' : ''}`}>
         {weatherNote}
-        <span>{formLens ? formLine(formLens, form, view3d, city, fleet, paper, flow) + (over ? groundLine(ground, form, city) : '')
+        <span>{formLens ? formLine(formLens, form, view3d && ground !== 'shade', city, fleet, paper, flow) + (over ? groundLine(ground, form, city) : '')
           : city.buildings3dUrl || outlines ? (near || outlines ? coverageLine(city, outlines) : 'Zoom in to see buildings.')
           : outlines === undefined ? 'Reading building outlines…' : 'No building outlines came back. Terrain only.'}</span>
         {again}
@@ -1169,6 +1183,15 @@ export function SplitCompare() {
     return seeded.map((city) => ({ id: ++lastPaneId, cityId: city.id, basemap: 'esri-imagery', date: today }))
   })
 
+  // A city picked from the bar or the search box takes the first map, unless a map
+  // already shows it.
+  const panePick = useUIStore((s) => s.panePick)
+  useEffect(() => {
+    if (!panePick) return
+    setPanes((prev) => (prev.some((p) => p.cityId === panePick) ? prev : prev.map((p, i) => (i === 0 ? { ...p, cityId: panePick } : p))))
+    useUIStore.getState().setPanePick(null)
+  }, [panePick])
+
   const paneCityKey = panes.map((p) => p.cityId).join(',')
   useEffect(() => {
     setComparePaneCities(panes.map((p) => p.cityId))
@@ -1180,9 +1203,9 @@ export function SplitCompare() {
     if (previousActiveCityId.current === activeCity.id) return
     previousActiveCityId.current = activeCity.id
     if (compareSet.length >= MIN_PANES) return
-    setPanes((prev) => prev.map((pane, index) => (
+    setPanes((prev) => (prev.some((p) => p.cityId === activeCity.id) ? prev : prev.map((pane, index) => (
       index === 0 ? { ...pane, cityId: activeCity.id } : pane
-    )))
+    ))))
   }, [activeCity.id, compareSet.length])
 
   const count = panes.length

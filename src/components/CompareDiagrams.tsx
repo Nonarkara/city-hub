@@ -877,7 +877,7 @@ export function CompareDiagrams({
           <h3 className="bento-title">Open ground the buildings keep in shade</h3>
           <HourChart label="Share of open ground in shade, by hour" unit="%" max={100} hour={hour} onSelectHour={onSelectHour} waiting={days.some((d) => d.shade === undefined)}
             series={days.map((d) => ({ ...d, values: d.shade?.day.map((x) => x.pct) ?? [] }))} />
-          <p className="bento-note">Buildings only, and many heights are estimates. Trees and unknown heights cast none, so expect more.{thin.length > 0 && ` Left out, under half its heights known: ${thin.map((d) => d.name).join(', ')}.`}</p>
+          <p className="bento-note">Buildings only. Many heights are estimates, unknown ones are assumed 4.5 m, and trees cast none.{thin.length > 0 && ` Left out, under half its heights known: ${thin.map((d) => d.name).join(', ')}.`}</p>
         </section>
         <section className="bento-tile">
           <div className="bento-head">

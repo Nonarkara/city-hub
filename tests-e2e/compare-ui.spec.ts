@@ -376,3 +376,33 @@ test('the measure board lists every measure and offers the table as a file', asy
   await board.getByRole('button', { name: 'CSV' }).click({ timeout: 45_000 })
   expect((await saved).suggestedFilename()).toMatch(/^cityhub-.*\.csv$/)
 })
+
+test('a city typed into a map or the top bar appears at once, and the other maps stay', async ({ page, isMobile }) => {
+  await page.route('**/geocoding-api.open-meteo.com/**', (route) => {
+    const name = new URL(route.request().url()).searchParams.get('name') ?? ''
+    const at = /quito/i.test(name) ? ['Quito', -0.22, -78.51, 'Ecuador', 'ec', 'America/Guayaquil'] : ['Tbilisi', 41.72, 44.79, 'Georgia', 'ge', 'Asia/Tbilisi']
+    return route.fulfill({ json: { results: [{ id: name.length, name: at[0], latitude: at[1], longitude: at[2], country: at[3], country_code: at[4], timezone: at[5], feature_code: 'PPLC', population: 1000000 }] } })
+  })
+  await open(page, '/?split=1')
+  const names = page.locator('.split-pane .pane-name-pick')
+  const other = page.locator('.split-pane').nth(1).getByLabel('City', { exact: true })
+  const second = await other.inputValue()
+  await page.locator('.split-pane').first().getByLabel('City', { exact: true }).selectOption('__type')
+  await page.locator('.pane-search').getByLabel('Type any city').fill('Tbilisi')
+  await page.locator('.pane-search button', { hasText: 'Tbilisi' }).click()
+  await expect(names.first()).toContainText('Tbilisi')
+  await expect(other).toHaveValue(second)
+  // The link carries the typed city, so it survives a reload.
+  await expect(page).toHaveURL(/typed=/)
+  await page.reload()
+  await expect(names.first()).toContainText('Tbilisi')
+  await expect(other).toHaveValue(second)
+  test.skip(isMobile, 'the top bar city menu is for wide screens')
+  await page.locator('.topbar-city-select-btn').first().click()
+  await page.getByLabel('Type any city').fill('Quito')
+  await expect(page.locator('.city-search button', { hasText: 'Quito' })).toBeVisible()
+  await page.getByLabel('Type any city').press('Enter')
+  await expect(names.first()).toContainText('Quito')
+  await expect(other).toHaveValue(second)
+  await expect(page.locator('.split-compare')).toBeVisible()
+})

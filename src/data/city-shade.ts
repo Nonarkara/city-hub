@@ -5,11 +5,11 @@
  *   in shade + in sun = every 2 m cell with no building on it
  * and the cells counted are the cells drawn.
  *
- * A building of unknown height casts nothing here, and neither do trees, hills
- * or anything outside the square, which pulls the share down; estimated heights
- * can push it either way. So it is written "about", and where fewer than
- * half the heights are known no share is given at all: Kranj knows 3% of its
- * heights and would look like a town with no shade in it.
+ * A building with no height on record is assumed to be a low house, so it still
+ * throws the short shadow a house throws; it is drawn grey and counted out loud.
+ * Trees, hills and anything outside the square cast nothing, and estimated
+ * heights can be out either way. So the share is written "about", and where
+ * fewer than half the heights are known none is given: most of it would be ours.
  */
 import type { CityConfig } from '../config/cities'
 import { cachedFetch } from '../lib/cached-fetch'
@@ -22,6 +22,12 @@ const CELL_M = FORM_WINDOW_M / GRID
 /** The hours on the ruler. */
 export const SHADE_HOURS = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
 const ENOUGH = 0.5
+/** A storey and a half. An assumption, never a reading. */
+export const LOW_HOUSE_M = 4.5
+export const assumeLow = (all: GeoJSON.FeatureCollection): GeoJSON.FeatureCollection => ({
+  type: 'FeatureCollection',
+  features: all.features.map((f) => (f.properties?.h ? f : { ...f, properties: { ...f.properties, h: LOW_HOUSE_M, src: 'assumed' } })),
+})
 
 export interface ShadeGrid { heights: Float32Array; roofs: Uint8Array }
 export interface ShadeHour { hour: number; sun: Sun; pct: number | null }
@@ -109,6 +115,7 @@ export function fetchCityShade(city: Pick<CityConfig, 'id' | 'center' | 'timezon
       credit = '© OpenStreetMap contributors · Overture Maps'
     }
     const known = 1 - coverage.unknown / coverage.total
+    solids = assumeLow(solids)
     const grid = shadeGrid(city.center, solids, footprints)
     const day = SHADE_HOURS.map((hour): ShadeHour => {
       const sun = sunAt(atLocalHour(city.timezone, hour), city.center)
