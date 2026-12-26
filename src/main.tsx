@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { setWorkerUrl } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -5,6 +6,7 @@ import mapLibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&ur
 import './index.css'
 import './city-atlas.css'
 import App from './App'
+import { isEmbed } from './lib/embed'
 import { ErrorBoundary } from './components/ErrorBoundary'
 
 // MapLibre v6 is ESM-only. Vite must bundle the worker and its shared module
@@ -19,11 +21,14 @@ if (webfonts) {
   else webfonts.addEventListener('load', use)
 }
 
+// One city inside someone else's page. Only this path may be framed (public/_headers).
+const EmbedView = lazy(() => import('./components/EmbedView'))
+
 // StrictMode intentionally omitted — imperative map libraries (Mapbox GL JS)
 // do not tolerate the double-mount dev behaviour and produce duplicate canvas instances.
 createRoot(document.getElementById('root')!).render(
   <ErrorBoundary>
-    <App />
+    {isEmbed(location.pathname) ? <Suspense fallback={null}><EmbedView /></Suspense> : <App />}
   </ErrorBoundary>,
 )
 

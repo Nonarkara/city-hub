@@ -69,7 +69,7 @@ function mapboxSatelliteTiles(): string {
 function darkVectorStyle(): StyleSpecification {
   return {
     version: 8,
-    name: 'City Hub Dark',
+    name: 'Cityhub Dark',
     glyphs: `https://api.mapbox.com/fonts/v1/mapbox/{fontstack}/{range}.pbf?access_token=${MAPBOX_TOKEN}`,
     sources: {
       composite: {

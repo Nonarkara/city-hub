@@ -14,7 +14,9 @@
  *   6 panes → 3 × 2 grid
  *   8 panes → 4 × 2 grid
  */
-import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
+import { useEffect, useRef, useState, useCallback, useMemo, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
+import { embedCode } from '../lib/embed'
 import { Map as MapLibreMap, ScaleControl } from 'maplibre-gl'
 import { CITIES, groupCitiesByRegion, type CityConfig, type BasemapId } from '../config/cities'
 import { useCityStore } from '../store/cityStore'
@@ -248,7 +250,7 @@ function relationshipLabel(r: number): string {
   return `${strength} ${r > 0 ? 'positive' : 'negative'} relationship`
 }
 
-function PaneMetricDock({ city, live, loading }: { city: CityConfig; live: CompareSnapshot | null; loading: boolean }) {
+function PaneMetricDock({ city, name, live, loading }: { city: CityConfig; name: React.ReactNode; live: CompareSnapshot | null; loading: boolean }) {
   // The envelope says how far to trust the number above it, so it must be legible
 // at every width. Measured at 1024 and 390: "REFERENCE · MIXED YEARS" and
 // "OPEN-METEO · FEED · NOW" were both ellipsis-clipped to "REFERENCE · MIXED
@@ -274,7 +276,7 @@ const feedEnvelope = (fetchedAt: number | null | undefined, ttlMs: number): stri
 
   return (
     <div className="split-pane-stats" aria-label={`${city.name} comparison metrics`}>
-      <strong className="split-pane-city">{city.name}</strong>
+      <strong className="split-pane-city">{name}</strong>
       {PANE_METRICS.map((id) => {
         const metric = METRIC_BY_ID[id]
         const value = metric.value(city, live)
@@ -370,7 +372,7 @@ function liveRow(city: CityConfig, live: Live | null): [string, string, string] 
 const pct = (v: number) => `${v < 10 ? v.toFixed(1) : Math.round(v)}%`
 
 /** What the drawing measures, above the drawing. */
-function FormDock({ city, lens, form: { buildings: b, green: g, walk: w, stops: s, shade: d, syntax: x }, minutes, hour, sun, live, sunlit }: { sunlit: boolean; city: CityConfig; lens: FormLens; form: CityForm; minutes: number; hour: number; sun: Sun; live: Live | null }) {
+function FormDock({ city, name, lens, form: { buildings: b, green: g, walk: w, stops: s, shade: d, syntax: x }, minutes, hour, sun, live, sunlit }: { name: React.ReactNode; sunlit: boolean; city: CityConfig; lens: FormLens; form: CityForm; minutes: number; hour: number; sun: Sun; live: Live | null }) {
   const say = <T,>(from: T | null | undefined, value: (from: T) => string) => (from === undefined ? '…' : from === null ? '—' : value(from))
   const near = b && g ? b.centres.filter(([lng, lat]) => g.near(lng, lat)).length / b.centres.length : b === null || g === null ? null : undefined
   const rows: Array<[string, string, string]> = lens === 'figure' ? [
@@ -401,7 +403,7 @@ function FormDock({ city, lens, form: { buildings: b, green: g, walk: w, stops: 
   ]
   return (
     <div className="split-pane-stats" aria-label={`${city.name} measured form`}>
-      <strong className="split-pane-city">{city.name}<small>{sunlit ? `${atLocalHour(city.timezone, hour).toLocaleDateString('en-GB', { timeZone: city.timezone, day: 'numeric', month: 'short' })}, ${hour}:00 there` : 'central 2 × 2 km'}{lens === 'move' && !sunlit && `, ${new Date().toLocaleTimeString('en-GB', { timeZone: city.timezone, hour: '2-digit', minute: '2-digit' })} there`}</small></strong>
+      <strong className="split-pane-city">{name}<small>{sunlit ? `${atLocalHour(city.timezone, hour).toLocaleDateString('en-GB', { timeZone: city.timezone, day: 'numeric', month: 'short' })}, ${hour}:00 there` : 'central 2 × 2 km'}{lens === 'move' && !sunlit && city.timezone && `, ${new Date().toLocaleTimeString('en-GB', { timeZone: city.timezone, hour: '2-digit', minute: '2-digit' })} there`}</small></strong>
       {rows.map(([label, value, unit]) => (
         <div key={label} className="split-pane-stat">
           <span className="split-pane-stat-label">{label}</span>
@@ -449,9 +451,9 @@ function groundLine(ground: Ground | null, form: CityForm, city: CityConfig): st
 // ─────────────────────────────────────────────────────────────────────────────
 // Single map pane
 // ─────────────────────────────────────────────────────────────────────────────
-function CompareMapPane({
+export function CompareMapPane({
   state, onChange, onRemove, onExplore, cities, tokenAvailable, index, canRemove, trafficOn, live, liveLoading, cityElement, ground, over, flow, minutes, hour, weather, isPrimary,
-  view3d, viewFor, onHome, onCity, onMap, onPaneReadout, highlighted,
+  view3d, viewFor, onHome, onCity, onMap, onPaneReadout, highlighted, cooperative,
 }: {
   state:          PaneState
   onChange:       (next: PaneState) => void
@@ -484,6 +486,8 @@ function CompareMapPane({
   onMap:          (id: number, map: MapLibreMap | null) => void
   onPaneReadout:  (cityId: string, data: PaneReadoutData) => void
   highlighted?:   boolean
+  /** Inside another page: one finger or the wheel scrolls that page, not the map. */
+  cooperative?:   boolean
 }) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef       = useRef<MapLibreMap | null>(null)
@@ -571,6 +575,7 @@ function CompareMapPane({
       minZoom: zoomForScale(city.center[1], WIDEST_MPP),
       maxZoom: zoomForScale(city.center[1], CLOSEST_MPP),
       renderWorldCopies: false,
+      cooperativeGestures: cooperative,
       attributionControl: { compact: true },
     })
     mapRef.current = map
@@ -847,8 +852,8 @@ function CompareMapPane({
     const fold = () => foldCredits(map)
     fold()
     map.on('sourcedata', fold)
-    const done = setTimeout(() => map.off('sourcedata', fold), 6000)
-    return () => { clearTimeout(done); map.off('sourcedata', fold) }
+    // However long the line takes: foldCredits stops once the reader opens them.
+    return () => { map.off('sourcedata', fold) }
   }, [!!formLens])
 
   const weatherNote = effects && <span className="weather-note">{weather !== 'live' ? `Simulated ${WEATHER_NAME[weather as Weather]}, not a reading. `
@@ -856,6 +861,22 @@ function CompareMapPane({
       : `Now: ${falling ? WEATHER_NAME[falling] : 'nothing falling'}, ${Math.round(live.weather.temp)} °C. Open-Meteo. `}</span>
   const again = Object.values(form).some((part) => part === null) && <button type="button" onClick={form.retry}>Try again</button>
   const beneath = groundLine(ground, form, city)
+  /** The city's name is its menu: the header says which city, and changes it. */
+  const docked = !!formLens || !cityElement
+  const name = (
+    <span className="pane-name">
+      <span className="pane-name-pick">{city.name}<span aria-hidden className="pane-name-caret"> ▾</span>
+        <select value={state.cityId} onChange={(e) => onChange({ ...state, cityId: e.target.value })} aria-label="City">
+          {groupCitiesByRegion(cities).map((g) => (
+            <optgroup key={g.region} label={g.region.toUpperCase()}>
+              {g.cities.map((c) => <option key={c.id} value={c.id}>{c.hudClockLabel} · {c.name}</option>)}
+            </optgroup>
+          ))}
+        </select>
+      </span>
+      <button type="button" className="twin-explore pane-explore" onClick={onExplore} aria-label={`Explore ${city.name}`} title={`Open ${city.name} in full`}>↗</button>
+    </span>
+  )
 
   return (
     <div className={`split-pane ${highlighted ? 'split-pane--highlighted' : ''}`}>
@@ -864,7 +885,7 @@ function CompareMapPane({
       {/* Pane index badge */}
       <div className="split-pane-badge">{index + 1}</div>
 
-      {formLens ? <FormDock city={city} lens={formLens} sunlit={ground === 'shade'} form={form} minutes={minutes} hour={hour} sun={sun} live={fleet} /> : !cityElement && <PaneMetricDock city={city} live={live} loading={liveLoading} />}
+      {formLens ? <FormDock city={city} name={name} lens={formLens} sunlit={ground === 'shade'} form={form} minutes={minutes} hour={hour} sun={sun} live={fleet} /> : !cityElement && <PaneMetricDock city={city} name={name} live={live} loading={liveLoading} />}
       {cityElement && <div className={`city-image-caption ${captionOpen ? '' : 'city-image-caption--collapsed'}`} aria-live="polite">
         <strong>{city.name}</strong>
         <button type="button" className="city-image-caption-toggle" onClick={() => setCaptionOpen((v) => !v)} aria-expanded={captionOpen} aria-label={captionOpen ? `Collapse ${city.name} notes` : `Expand ${city.name} notes`}>{captionOpen ? '−' : '+'}</button>
@@ -958,22 +979,8 @@ function CompareMapPane({
         >✕</button>
       )}
 
-      <div className="split-pane-controls">
-        <button type="button" className="split-select twin-explore" onClick={onExplore} aria-label={`Explore ${city.name}`}>Explore {city.name}</button>
-        <select
-          className="split-select"
-          value={state.cityId}
-          onChange={(e) => onChange({ ...state, cityId: e.target.value })}
-          aria-label="City"
-        >
-          {groupCitiesByRegion(cities).map((g) => (
-            <optgroup key={g.region} label={g.region.toUpperCase()}>
-              {g.cities.map((c) => (
-                <option key={c.id} value={c.id}>{c.hudClockLabel} · {c.name}</option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
+      {(!docked || !study) && <div className="split-pane-controls">
+        {!docked && name}
 
         {!study && <select
           className="split-select"
@@ -1010,7 +1017,7 @@ function CompareMapPane({
             <span className="split-date-label">{prettyDate(state.date)}</span>
           </div>
         )}
-      </div>
+      </div>}
     </div>
   )
 }
@@ -1026,7 +1033,16 @@ const DEFAULT_LENSES: BasemapId[] = [
   'esri-imagery', 'nasa-nightlights', 'sentinel-cloudless', 'nasa-co',
 ]
 
+/** From here up the top bar has room for Compare's own controls, so there is no bottom bar. */
+const WIDE = '(min-width: 1280px)'
+const watchWide = (changed: () => void) => { const q = matchMedia(WIDE); q.addEventListener('change', changed); return () => q.removeEventListener('change', changed) }
+
 export function SplitCompare() {
+  const wide = useSyncExternalStore(watchWide, () => matchMedia(WIDE).matches)
+  const [embedCopied, setEmbedCopied] = useState<'COPIED' | 'COPY FAILED' | null>(null)
+  // The top bar is rendered by App, before this lazy chunk mounts.
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
+  useEffect(() => setSlot(document.getElementById('topbar-console')), [])
   const customCities = useCityStore((s) => s.customCities)
   const activeCity   = useCityStore((s) => s.activeCity)
   const compareSet   = useCityStore((s) => s.compareSet)
@@ -1417,6 +1433,8 @@ export function SplitCompare() {
     return () => { cancelled = true }
   }, [primaryCity.id, measured])
 
+  const inBar = (bar: React.ReactElement) => (wide && slot ? (explorerCityId ? null : createPortal(bar, slot)) : bar)
+
   return (
     <div className="split-compare">
       <div className="city-image-nav">
@@ -1552,8 +1570,8 @@ export function SplitCompare() {
       )}
       </div>
 
-      <div className="split-toolbar">
-        <span className="split-toolbar-title">SPLIT COMPARE</span>
+      {inBar(<div className={`split-toolbar ${wide && slot ? 'split-toolbar--top' : ''}`}>
+        <span className="split-toolbar-title">CITIES</span>
 
         <div className="split-panel-count" role="group" aria-label="Panel count">
           {[2, 4, 6, 8].map((n) => (
@@ -1588,7 +1606,7 @@ export function SplitCompare() {
           ))}
         </div>
 
-        <button
+        {!(ground || formLens || cityElement) && <button
           className={`split-count-btn split-sync-btn ${syncLens ? 'split-count-btn--active' : ''}`}
           onClick={() => {
             const next = !syncLens
@@ -1600,7 +1618,7 @@ export function SplitCompare() {
           title="Keep every city on the same satellite lens and date"
           aria-label="Sync lens"
           aria-pressed={syncLens}
-        >SYNC<span className="nav-long"> LENS</span></button>
+        >SYNC<span className="nav-long"> LENS</span></button>}
 
         {tokenAvailable && (
           <button
@@ -1621,6 +1639,17 @@ export function SplitCompare() {
 
         <button
           type="button"
+          className="split-count-btn split-embed-btn"
+          onClick={() => {
+            const code = selectedCities.map((c) => embedCode(c, { ground, over, is3d: view3d, flow, min: minutes, hour, el: cityElement })).join('\n')
+            const said = (word: 'COPIED' | 'COPY FAILED') => { setEmbedCopied(word); setTimeout(() => setEmbedCopied(null), 2000) }
+            Promise.resolve(navigator.clipboard.writeText(code)).then(() => said('COPIED'), () => said('COPY FAILED'))
+          }}
+          title="Copy the lines that show these cities, with these layers, on your own page"
+        >{embedCopied ?? 'EMBED'}</button>
+
+        <button
+          type="button"
           className={`split-count-btn split-share-btn ${shareCopied ? 'split-count-btn--active' : ''}`}
           onClick={shareCompare}
           aria-label="Share this comparison view"
@@ -1633,7 +1662,7 @@ export function SplitCompare() {
           aria-label="EXIT"
           title="Exit split (Esc)"
         ><span className="nav-long">✕ </span>EXIT</button>
-      </div>
+      </div>)}
     </div>
   )
 }

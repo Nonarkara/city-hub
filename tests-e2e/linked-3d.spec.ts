@@ -167,7 +167,7 @@ test('changing city from fully zoomed out keeps one scale', async ({ page }) => 
   // Singapore's own limit is tighter than Kranj's: applying it used to clamp the
   // map, and the clamp was taken for the reader moving it.
   await page.locator('.split-pane').first().getByLabel('City', { exact: true }).selectOption('singapore')
-  await expect(page.locator('.split-pane-city').first()).toHaveText('Singapore')
+  await expect(page.locator('.split-pane').first().getByLabel('City', { exact: true })).toHaveValue('singapore')
   await page.waitForTimeout(400)
   await expectSameScale(page)
 })
@@ -226,7 +226,7 @@ test('on a slow phone the header is already the phone header while the maps load
 test('the Bangkok layer list really turns the 3D buildings off and on', async ({ page }) => {
   test.skip(test.info().project.name.includes('mobile'), 'the layer list is a sheet over the map on phones')
   await open(page, { path: '/?city=bangkok&lens=esri-imagery' })
-  await page.locator('.split-toolbar-btn--exit').click()
+  await page.getByRole('button', { name: 'Close compare' }).click()
   const map = page.locator('.map-container')
   await expect(map).toBeVisible()
   // The layer list belongs to the analyst view, reached from the command palette.

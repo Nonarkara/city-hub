@@ -24,10 +24,10 @@ export default async function globalSetup(): Promise<void> {
       `(npm run dev -- --host 127.0.0.1 --port 4183). Underlying: ${String(err)}`,
     )
   }
-  if (!/City Hub/i.test(html)) {
+  if (!/Cityhub/i.test(html)) {
     const title = /<title>([^<]*)<\/title>/i.exec(html)?.[1] ?? '(no title)'
     throw new Error(
-      `[e2e] ${baseURL} is serving "${title}", not Dr Non's City Hub.\n` +
+      `[e2e] ${baseURL} is serving "${title}", not Dr Non's Cityhub™.\n` +
       `Another project's dev server is on that port. Use the dedicated port 4183 ` +
       `rather than a shared one, or stop the other server.`,
     )

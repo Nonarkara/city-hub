@@ -8,7 +8,7 @@ for (const width of [320, 390, 768, 820, 900, 1024]) test(`every header control 
   await page.goto('/?city=bangkok&lens=esri-imagery', { waitUntil: 'domcontentloaded' })
   const bar = page.locator('header.topbar')
   await expect(page.locator('.maplibregl-ctrl-scale').first()).toBeAttached()
-  const exit = page.getByRole('button', { name: /EXIT/ })
+  const exit = page.getByRole('button', { name: /EXIT|Close compare/ }).first()
   if (await exit.count()) await exit.click()
   await expect(page.locator('.split-compare')).toHaveCount(0)
   const fit = await bar.evaluate((h) => ({

@@ -85,7 +85,7 @@ export type SystemId =
 
 export const NORMS = {
   /** Litres per person per day, metered supply. World Bank/WHO practice band. */
-  waterLpcd: { value: 180, unit: 'L/person/day', basis: 'assumed' as Basis, source: 'City Hub residential water planning assumption' },
+  waterLpcd: { value: 180, unit: 'L/person/day', basis: 'assumed' as Basis, source: 'Cityhub residential water planning assumption' },
   /** M² of open space per resident. UN-Habitat compact-city target. */
   greenM2: { value: 9, unit: 'm²/person', basis: 'assumed' as Basis, source: 'UN-Habitat: 9 m²/person, 30% green cover for compact cities' },
   /** Hospital beds per 1,000 residents. WHO medium-income band. */

@@ -27,7 +27,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && cp dist/index.html dist/embed.html",
     "preview": "vite preview",
     "test": "playwright test",
     "test:e2e": "playwright test --config playwright.e2e.config.ts",

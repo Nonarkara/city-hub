@@ -13,7 +13,7 @@ export const RESEARCH_SECTIONS: ResearchSection[] = [
     id: 'question',
     heading: 'The question',
     paragraphs: [
-      'City Hub reads a city against other cities. The satellite photo is the ground under that reading. It is not the finding.',
+      'Cityhub reads a city against other cities. The satellite photo is the ground under that reading. It is not the finding.',
       'A split screen of two images answers “what does it look like?” A mayor, a researcher, or a resident usually needs three other questions: what is this city doing now, where do the official records and the sensors disagree, and is that unusual compared with somewhere else?',
     ],
   },

@@ -251,7 +251,7 @@ export function buildCompareSummary(input: CompareSummaryInput): CompareSummary 
   }
 
   const lines = [
-    `Dr Non's City Hub — ${stackLabel}`,
+    `Dr Non's Cityhub™ — ${stackLabel}`,
     headline,
     ...detailLines,
     `Caveat: ${caveat}`,

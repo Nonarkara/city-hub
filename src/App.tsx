@@ -428,9 +428,9 @@ export default function App() {
       {!splitOpen && <ActiveInsightBanner active={activeInsight} activeCity={activeCity} onClear={clearInsight} />}
 
       <header className="topbar">
-        <span className="topbar-wordmark" title="Dr Non's City Hub — read the city, not the photo">
+        <span className="topbar-wordmark" title="Dr Non's Cityhub™ — read the city, not the photo">
           <img className="topbar-brand-mark" src="/brand/city-hub-mark.png" alt="" aria-hidden />
-          <span className="topbar-wordmark-prefix">DR NON'S</span> CITY HUB
+          <span className="topbar-wordmark-prefix">DR NON'S</span> CITYHUB™
           <span className="topbar-version">{PRODUCT_VERSION}</span>
         </span>
 
@@ -448,6 +448,8 @@ export default function App() {
         />
 
         <div className="topbar-spacer" />
+        {/* Compare puts its own controls here on a wide screen. */}
+        <div id="topbar-console" />
 
         {compareMode && (
           <button

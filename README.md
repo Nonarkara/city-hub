@@ -285,3 +285,11 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
 ---
 
 Built by **Non Arkaraprasertkul**. ทุกอย่างเกิดขึ้นเพราะมีเหตุ.
+
+## Show a city on your own page
+
+```html
+<iframe src="https://hub.nonarkara.org/embed?at=46.2389,14.3556&name=Kranj&tz=Europe/Ljubljana" title="Kranj: Cityhub" width="100%" height="520" loading="lazy"></iframe>
+```
+
+`at` is `lat,lng`, checked by you: it is the middle of the 2 × 2 km square that is measured, not the whole city. `name` is the label. `tz` (optional) turns on Sun. To open on a layer: `view=figure|green|shade`, `over=movement|image|syntax`, `3d=1`, `el=<minutes of walking>`. Only `/embed` can be framed; keep the credit line. The **EMBED** button in Compare copies these lines for the cities on screen. Cityhub™.

@@ -69,7 +69,7 @@ test('Movement bar stays compact on tablet and caption explains grey streets', a
 test('single-city Look menu jumps directly into Compare urban form modes', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name.includes('mobile'), 'Look menu lives on desktop/tablet cockpit')
   await openCompare(page)
-  await page.locator('.split-toolbar-btn--exit').click()
+  await page.getByRole('button', { name: 'Close compare' }).click()
   await expect(page.locator('.split-compare')).toHaveCount(0)
 
   await page.getByRole('button', { name: "Choose how you're looking" }).click()

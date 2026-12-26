@@ -33,7 +33,7 @@ export function ResearchPanel() {
       >
         <button className="about-close research-close-btn" onClick={() => setOpen(false)} aria-label="Close" title="Close">✕</button>
         <header className="research-header">
-          <div className="research-eyebrow">CITY HUB {PRODUCT_VERSION} · WADA READING ROOM</div>
+          <div className="research-eyebrow">CITYHUB {PRODUCT_VERSION} · WADA READING ROOM</div>
           <h2 id="research-title" className="research-title">Research</h2>
           <p className="research-standfirst">
             This is not a comparison of satellite photos. The photo is how you look. The bar is what we are telling you.

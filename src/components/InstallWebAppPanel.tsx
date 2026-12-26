@@ -47,7 +47,7 @@ export function InstallWebAppPanel() {
   }
 
   const guidance = installed
-    ? 'City Hub is installed. Open it from your home screen or app launcher.'
+    ? 'Cityhub is installed. Open it from your home screen or app launcher.'
     : ios
       ? 'On iPhone or iPad: open in Safari, tap Share, then Add to Home Screen.'
       : promptEvent

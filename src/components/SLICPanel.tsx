@@ -4,7 +4,7 @@
  * Drops into any brief panel (Bangkok's AlertPanel + LiteCityPanel for the
  * other 4 cities). Shows:
  *
- *   - SLIC score (0–100) with peer ranking among the 5 City Hub cities
+ *   - SLIC score (0–100) with peer ranking among the 5 Cityhub cities
  *   - 5-pillar radar chart
  *   - Strongest + weakest pillar names
  *   - "WHERE TO FIX" recommendation grounded in the weak pillar
@@ -187,10 +187,10 @@ export function SLICPanel({ activeCity }: Props) {
         </div>
       )}
 
-      {/* Peer comparison — the other 4 City Hub cities */}
+      {/* Peer comparison — the other 4 Cityhub cities */}
       {peers.length > 0 && (
         <div className="slic-peers">
-          <div className="slic-peers-header">CITY HUB PEERS</div>
+          <div className="slic-peers-header">CITYHUB PEERS</div>
           <div className="slic-peers-list">
             {peers
               .sort((a, b) => b.slicScore - a.slicScore)

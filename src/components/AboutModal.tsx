@@ -39,11 +39,11 @@ export function AboutModal() {
           <img
             className="about-brand-lockup"
             src="/brand/city-hub-lockup.png"
-            alt="Dr Non's City Hub — City Intelligence"
+            alt="Dr Non's Cityhub™ — City Intelligence"
           />
         </div>
         <div className="about-eyebrow">OPEN CIVIC INTELLIGENCE</div>
-        <div id="about-title" className="about-name">DR NON'S CITY HUB</div>
+        <div id="about-title" className="about-name">DR NON'S CITYHUB™</div>
         <div className="about-version-line">
           <span className="about-ver">{PRODUCT_VERSION}</span>
           <span className="about-sep">·</span>
@@ -124,7 +124,7 @@ export function AboutModal() {
           <p>
             <strong>Licence and intellectual property.</strong> The software source
             code is available under the MIT License in the repository. The Dr Non's
-            City Hub name, logo, original research methods, written material, and
+            Cityhub name, logo, original research methods, written material, and
             design assets remain the intellectual property of
             Non&nbsp;Arkaraprasertkul (Dr&nbsp;Non&nbsp;Arkara) unless separately
             licensed. Third-party data and map content retain their providers'

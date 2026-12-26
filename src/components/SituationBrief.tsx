@@ -312,7 +312,7 @@ export function SituationBrief({ allCities }: { allCities?: CityConfig[] }) {
               onClick={() => {
                 const ts = lastUpdated?.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) ?? ''
                 const msg = [
-                  `📍 City Hub · Intelligence Brief`,
+                  `📍 Cityhub · Intelligence Brief`,
                   `🕐 ${ts} ICT`,
                   ``,
                   brief,

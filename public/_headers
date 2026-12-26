@@ -8,6 +8,12 @@
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   X-Permitted-Cross-Domain-Policies: none
 
+# One city, shown inside other sites. Same policy, except that anyone may frame it.
+/embed
+  ! X-Frame-Options
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https: wss:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self' mailto:; frame-ancestors *
+
 # Five minutes, not a year. File names carry a hash, but this rule also covers
 # a wrong answer given while a deploy is still spreading; that must not last.
 # Repeat visits stay fast through the service worker.
