@@ -399,10 +399,13 @@
 .split-toolbar--top .split-toolbar-btn--exit { display: none; }
 .split-toolbar.split-toolbar--top { flex: none; padding: 0; gap: 2px; background: none; border: 0; }
 
-/* The name is a trademark: a phone shows it beside the mark. Feed health stays in More → Sources.
-   At 360 px and under the mark stands alone, so the city's name keeps its room. */
-@media (min-width: 361px) and (max-width: 420px) {
+/* The name is a trademark and is never shortened. Narrow screens set it on two lines
+   beside the mark; on a phone feed health stays in More → Sources. */
+@media (max-width: 960px) {
   .topbar .topbar-wordmark { font-size: 11px; gap: 4px; letter-spacing: 0.02em; }
-  .topbar .topbar-version, .topbar .data-chip { display: none; }
+  .topbar .topbar-name { display: flex; flex-direction: column; line-height: 1.15; }
+  .topbar .topbar-wordmark-prefix { margin: 0; font-size: 9px; letter-spacing: 0.08em; }
+  .topbar .topbar-version { display: none; }
 }
+@media (max-width: 420px) { .topbar .data-chip { display: none; } }
 @media (max-width: 900px) { .split-compare .split-pane-stats { padding-top: 3px; padding-bottom: 3px; } }

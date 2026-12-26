@@ -430,7 +430,7 @@ export default function App() {
       <header className="topbar">
         <span className="topbar-wordmark" title="Dr Non's Cityhub™ — read the city, not the photo">
           <img className="topbar-brand-mark" src="/brand/city-hub-mark.png" alt="" aria-hidden />
-          <span className="topbar-wordmark-prefix">DR NON'S</span> CITYHUB™
+          <span className="topbar-name"><span className="topbar-wordmark-prefix">DR NON'S</span> CITYHUB™</span>
           <span className="topbar-version">{PRODUCT_VERSION}</span>
         </span>
 

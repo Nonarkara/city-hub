@@ -35,7 +35,7 @@ function Embedded({ city, view }: NonNullable<ReturnType<typeof parseEmbed>>) {
   const map = useRef<MapLibreMap | null>(null)
   const jump = (to: CityConfig, mpp?: number) => map.current?.jumpTo(fromGround(home(tiltRef.current, mpp), to.center))
 
-  useEffect(() => { document.title = `${city.name} · Cityhub™` }, [city.name])
+  useEffect(() => { document.title = `${city.name} · Dr Non's Cityhub™` }, [city.name])
   useEffect(() => { map.current?.easeTo({ ...angle(tilted), duration: 500 }) }, [tilted])
 
   return (
@@ -73,7 +73,7 @@ function Embedded({ city, view }: NonNullable<ReturnType<typeof parseEmbed>>) {
           onChange={nothing} onRemove={nothing} onExplore={nothing} onCity={nothing} onPaneReadout={nothing}
         />
       </div>
-      <p className="embed-credit">© OpenStreetMap contributors, Overture Maps, ESA WorldCover, OpenMapTiles. Imagery Esri, Maxar. <a href="https://hub.nonarkara.org/" target="_blank" rel="noopener">Cityhub™</a></p>
+      <p className="embed-credit">© OpenStreetMap contributors, Overture Maps, ESA WorldCover, OpenMapTiles. Imagery Esri, Maxar. <a href="https://hub.nonarkara.org/" target="_blank" rel="noopener">Dr Non's Cityhub™</a></p>
     </div>
   )
 }

@@ -24,7 +24,7 @@ function buildSystemPrompt(cities: CityConfig[], active: CityConfig): string {
   }).join('\n')
 
   return [
-    "You are Cityhub's assistant — a warm, concise guide to world cities.",
+    "You are the assistant of Dr Non's Cityhub™ — a warm, concise guide to world cities.",
     'Reply in 2-4 short sentences, plain conversational language, never code.',
     `The user is currently looking at ${active.name}, ${active.countryName}.`,
     '',

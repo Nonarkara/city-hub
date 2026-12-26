@@ -16,6 +16,13 @@ for (const width of [320, 390, 768, 820, 900, 1024]) test(`every header control 
     off: [...h.querySelectorAll('button')].filter((b) => (b as HTMLElement).offsetParent && b.getBoundingClientRect().right > innerWidth + 1).map((b) => b.textContent),
   }))
   expect(fit).toEqual({ over: 0, off: [] })
+  const name = bar.locator('.topbar-name')
+  await expect(name).toHaveText("DR NON'S CITYHUB™")
+  expect(await name.evaluate((n) => {
+    const p = n.querySelector('.topbar-wordmark-prefix')!.getBoundingClientRect()
+    const r = n.getBoundingClientRect()
+    return p.width > 30 && r.width > 40 && r.left >= 0 && r.right <= innerWidth
+  })).toBe(true)
   if (width < 768) {
     await expect(bar.locator('.topbar-city-btn')).toContainText('Bangkok')
   } else {

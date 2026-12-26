@@ -42,5 +42,5 @@ export function embedCode(city: Pick<CityConfig, 'name' | 'center' | 'timezone'>
   if (view.ground === 'shade') q.set('hour', String(view.hour))
   if (view.is3d) q.set('3d', '1')
   const title = city.name.replace(/[&"<>]/g, (c) => `&#${c.charCodeAt(0)};`)
-  return `<iframe src="https://hub.nonarkara.org/embed?${q}" title="${title}: Cityhub" width="100%" height="520" loading="lazy"></iframe>`
+  return `<iframe src="https://hub.nonarkara.org/embed?${q}" title="${title}: Dr Non's Cityhub™" width="100%" height="520" loading="lazy"></iframe>`
 }
