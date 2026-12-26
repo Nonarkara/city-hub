@@ -1,7 +1,7 @@
 /** Space syntax for the central square of any city: streets from Overture Maps
  *  (OpenStreetMap), measured by lib/space-syntax.ts. */
 import type { CityConfig } from '../config/cities'
-import { cachedFetch } from '../lib/cached-fetch'
+import { persistentCachedFetch } from '../lib/persistent-cache'
 import { RADIUS_M, type CitySyntax, type measureSyntax } from '../lib/space-syntax'
 import { FORM_WINDOW_M, TILE_ZOOM } from './city-form'
 import { readStreets } from './city-walk'
@@ -20,7 +20,7 @@ const measure = (...args: Parameters<typeof measureSyntax>) => new Promise<CityS
 })
 
 export function fetchCitySyntax(city: Pick<CityConfig, 'center'>): Promise<CitySyntax> {
-  return cachedFetch(`form/syntax/${city.center.join()}`, async () => {
+  return persistentCachedFetch(`form/syntax/v1/${city.center.join()}`, async () => {
     const { tiles, release } = await readStreets(city.center, SIDE_M, false)
     return measure(tiles, city.center, SIDE_M, TILE_ZOOM, release)
   }, 86_400_000)

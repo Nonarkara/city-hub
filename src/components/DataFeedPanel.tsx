@@ -8,6 +8,7 @@
  * it's the canonical source for drainage, traffic, parks, public works,
  * citizen services data that the city itself publishes.
  */
+import { safeHttpUrl } from '../lib/sanitize'
 import { useEffect, useState } from 'react'
 import { searchBangkokDatasets, type DataGoItem } from '../data/datago'
 import { searchBMADatasets, bmaDatasetCount, type BMADataItem } from '../data/datago-bma'
@@ -81,22 +82,34 @@ export function DataFeedPanel() {
                 </a>
               </div>
             )}
-            {!loading && items.map((item) => (
-              <a
-                key={item.id}
-                href={item.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="feed-item"
-                title={item.notes}
-              >
-                <div className="feed-item-title" lang={hasThai(item.title) ? 'th' : undefined}>{item.title}</div>
-                <div className="feed-item-meta">
-                  <span className="feed-item-org" lang={hasThai(item.organization) ? 'th' : undefined}>{item.organization}</span>
-                  {item.format && <span className="feed-item-format">{item.format}</span>}
+            {!loading && items.map((item) => {
+              const href = safeHttpUrl(item.url)
+              const inner = (
+                <>
+                  <div className="feed-item-title" lang={hasThai(item.title) ? 'th' : undefined}>{item.title}</div>
+                  <div className="feed-item-meta">
+                    <span className="feed-item-org" lang={hasThai(item.organization) ? 'th' : undefined}>{item.organization}</span>
+                    {item.format && <span className="feed-item-format">{item.format}</span>}
+                  </div>
+                </>
+              )
+              return href ? (
+                <a
+                  key={item.id}
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="feed-item"
+                  title={item.notes}
+                >
+                  {inner}
+                </a>
+              ) : (
+                <div key={item.id} className="feed-item" title={item.notes}>
+                  {inner}
                 </div>
-              </a>
-            ))}
+              )
+            })}
           </div>
         </>
       )}

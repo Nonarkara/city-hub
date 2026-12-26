@@ -9,18 +9,19 @@
  * Renders nothing unless there is an active or recently completed activation
  * relevant to SE Asia. Checks every hour.
  */
+import { safeHttpUrl } from '../lib/sanitize'
 import { useEffect, useState } from 'react'
 import { fetchCEMSActivations, type CEMSActivation } from '../data/copernicus-cems'
 
 const REFRESH_MS = 60 * 60_000
 
 const TYPE_ICON: Record<string, string> = {
-  FLOOD:      '🌊',
-  WILDFIRE:   '🔥',
-  EARTHQUAKE: '⚡',
-  STORM:      '🌪',
-  LANDSLIDE:  '⛰',
-  DEFAULT:    '🛰',
+  FLOOD:      'FLD',
+  WILDFIRE:   'FIR',
+  EARTHQUAKE: 'EQ',
+  STORM:      'STM',
+  LANDSLIDE:  'LND',
+  DEFAULT:    'SAT',
 }
 
 export function CopernicusAlert() {
@@ -59,14 +60,20 @@ export function CopernicusAlert() {
           <div key={act.id} className="cems-row">
             <span className="cems-icon">{icon}</span>
             <div className="cems-body">
-              <a
-                className="cems-title-link"
-                href={act.url}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {act.title || `${act.type} · ${act.country}`}
-              </a>
+              {safeHttpUrl(act.url) ? (
+                <a
+                  className="cems-title-link"
+                  href={safeHttpUrl(act.url)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {act.title || `${act.type} · ${act.country}`}
+                </a>
+              ) : (
+                <span className="cems-title-link">
+                  {act.title || `${act.type} · ${act.country}`}
+                </span>
+              )}
               <div className="cems-meta">
                 {act.date && <span className="cems-date">{act.date}</span>}
                 <span className={`cems-status cems-status--${act.status.toLowerCase()}`}>

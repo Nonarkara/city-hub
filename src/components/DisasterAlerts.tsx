@@ -11,13 +11,14 @@
  * Positioned alongside the Copernicus CEMS panel at the top-right.
  * Renders nothing when no Orange/Red events exist (most of the time).
  */
+import { safeHttpUrl } from '../lib/sanitize'
 import { useEffect, useState } from 'react'
 import { fetchGDACSAlerts, type GDACSEvent, type GDACSAlertLevel } from '../data/gdacs'
 
 const REFRESH_MS = 30 * 60_000
 
 const HAZARD_ICON: Record<string, string> = {
-  EQ: '⚡', FL: '🌊', TC: '🌀', VO: '🌋', WF: '🔥', DR: '☀',
+  EQ: 'EQ', FL: 'FL', TC: 'TC', VO: 'VO', WF: 'WF', DR: 'DR',
 }
 
 const ALERT_COLOR: Record<GDACSAlertLevel, string> = {
@@ -65,18 +66,25 @@ export function DisasterAlerts() {
 
         {visible.map((ev) => (
           <div key={ev.eventId} className={`disaster-row disaster-row--${ev.alertLevel.toLowerCase()}`}>
-            <span className="disaster-icon">{HAZARD_ICON[ev.hazardType] ?? '⚠'}</span>
+            <span className="disaster-icon">{HAZARD_ICON[ev.hazardType] ?? '!'}</span>
             <div className="disaster-body">
               <div className="disaster-row-header">
-                <a
-                  className="disaster-event-title"
-                  href={ev.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {ev.hazardLabel}
-                  {ev.country ? ` · ${ev.country}` : ''}
-                </a>
+                {safeHttpUrl(ev.url) ? (
+                  <a
+                    className="disaster-event-title"
+                    href={safeHttpUrl(ev.url)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {ev.hazardLabel}
+                    {ev.country ? ` · ${ev.country}` : ''}
+                  </a>
+                ) : (
+                  <span className="disaster-event-title">
+                    {ev.hazardLabel}
+                    {ev.country ? ` · ${ev.country}` : ''}
+                  </span>
+                )}
                 <span
                   className="disaster-badge"
                   style={{ color: ALERT_COLOR[ev.alertLevel], borderColor: `${ALERT_COLOR[ev.alertLevel]}44` }}

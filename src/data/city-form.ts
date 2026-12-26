@@ -19,6 +19,7 @@
 import type { VectorTileLayer } from '@mapbox/vector-tile'
 import type { CityConfig } from '../config/cities'
 import { cachedFetch, invalidateCache } from '../lib/cached-fetch'
+import { persistentCachedFetch } from '../lib/persistent-cache'
 import type { BuildingCoverage, HeightSource } from '../lib/city-3d'
 import { timeoutSignal } from '../lib/request-timeout'
 
@@ -289,7 +290,7 @@ export async function readStreetMap<T>(center: [number, number], each: (layers: 
 }
 
 export function fetchFormBuildings(city: Pick<CityConfig, 'center'>): Promise<FormBuildings> {
-  return cachedFetch(`form/buildings/${city.center.join()}`, async () => {
+  return persistentCachedFetch(`form/buildings/v1/${city.center.join()}`, async () => {
     const { tiles, release } = await readOverture('buildings', city.center, (layers, x, y): RawTile => {
       const shapes: RawShape[] = []
       for (const [name, part] of [['building', false], ['building_part', true]] as const) {

@@ -8,7 +8,7 @@
  * named areas, stations and markets, monuments and sights.
  */
 import type { CityConfig } from '../config/cities'
-import { cachedFetch } from '../lib/cached-fetch'
+import { persistentCachedFetch } from '../lib/persistent-cache'
 import { readStreetMap, squareAround, TILE_ZOOM } from './city-form'
 import type { CityElement } from './city-image'
 
@@ -66,7 +66,7 @@ export function assemble(tiles: TilePart[], centre: Point): WholeImage {
 const AREA_RANK: Record<string, number> = { suburb: 0, quarter: 1, neighbourhood: 2 }
 
 export function fetchWholeImage(city: Pick<CityConfig, 'center'>): Promise<WholeImage> {
-  return cachedFetch(`form/whole-image/${city.center.join()}`, async () => {
+  return persistentCachedFetch(`form/whole-image/v1/${city.center.join()}`, async () => {
     const tiles = await readStreetMap(city.center, (layers, x, y): TilePart => {
       const lines: TilePart['lines'] = [], spots: Spot[] = []
       const n = 2 ** TILE_ZOOM

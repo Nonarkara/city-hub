@@ -5,6 +5,8 @@
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Cross-Origin-Opener-Policy: same-origin
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Permitted-Cross-Domain-Policies: none
 
 # Five minutes, not a year. File names carry a hash, but this rule also covers
 # a wrong answer given while a deploy is still spreading; that must not last.

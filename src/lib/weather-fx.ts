@@ -50,7 +50,7 @@ export function startWeather(map: MapLibreMap, kind: Weather): () => void {
   const { density, speed, wind, veil } = FALL[kind]
   // depth 0 is far: small, slow, faint. 1 is close to the lens.
   let drops: Array<{ x: number; y: number; depth: number; sway: number }> = []
-  let w = 0, h = 0, frame = 0, last = performance.now(), bearing = map.getBearing()
+  let w = 0, h = 0, frame = 0, last = performance.now(), bearing = map.getBearing(), paused = document.hidden
   /** Where drops land: a ring that opens and is gone in a third of a second. */
   let splashes: Array<{ x: number; y: number; age: number }> = []
   let bolt: Array<[number, number]> = [], struck = -1e9, next = last + 2500
@@ -131,13 +131,29 @@ export function startWeather(map: MapLibreMap, kind: Weather): () => void {
     }
   }
   const loop = (now: number) => {
+    if (paused) { frame = 0; return }
     // A hidden tab stops the clock: do not catch up in one jump.
     draw(Math.min(0.05, (now - last) / 1000), now)
     last = now
     frame = requestAnimationFrame(loop)
   }
+  const onVisibility = () => {
+    paused = document.hidden
+    if (paused) {
+      if (frame) { cancelAnimationFrame(frame); frame = 0 }
+    } else if (!still && !frame) {
+      last = performance.now()
+      frame = requestAnimationFrame(loop)
+    }
+  }
   size()
   map.on('resize', size)
-  if (!still) frame = requestAnimationFrame(loop)
-  return () => { cancelAnimationFrame(frame); map.off('resize', size); canvas.remove() }
+  document.addEventListener('visibilitychange', onVisibility)
+  if (!still && !paused) frame = requestAnimationFrame(loop)
+  return () => {
+    if (frame) cancelAnimationFrame(frame)
+    map.off('resize', size)
+    document.removeEventListener('visibilitychange', onVisibility)
+    canvas.remove()
+  }
 }

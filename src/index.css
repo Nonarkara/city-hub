@@ -61,7 +61,8 @@
 
 .mapboxgl-ctrl-attrib-button,
 .maplibregl-ctrl-attrib-button {
-  background-color: rgba(247, 245, 239, 0.9) !important;
+  background-color: #f7f5ef !important;
+  border: 1px solid var(--line) !important;
   border-radius: 0 !important;
 }
 
@@ -98,8 +99,8 @@
 .sit-brief-header {
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 4px 10px;  /* the 24px buttons set the height */
+  gap: 4px;
+  padding: 4px 6px;  /* the 24px buttons set the height */
   cursor: pointer;
   border-bottom: 1px solid var(--line);
   user-select: none;
@@ -113,10 +114,10 @@
   0%, 100% { opacity: 1; }
   50%       { opacity: 0.35; }
 }
-.sit-brief-title { font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.20em; color: var(--amber); flex: 1; }
+.sit-brief-title { font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.12em; color: var(--amber); flex: 1; white-space: nowrap; }
 .sit-brief-age   { font-family: var(--font-mono); font-size: 9px; color: var(--dim); opacity: 0.6; flex-shrink: 0; }
 .sit-brief-refresh, .sit-brief-dismiss, .sit-brief-toggle {
-  background: none; border: none; color: var(--fg-dim); font-size: 11px;
+  background: none; border: none; color: rgba(245, 245, 240, 0.78); font-size: 11px;
   cursor: pointer; padding: 0; line-height: 1; flex-shrink: 0;
   /* 11px glyphs, 24px hit area (WCAG 2.2 floor); they were 11 × 11. */
   min-width: 24px; min-height: 24px; display: inline-flex; align-items: center; justify-content: center;
@@ -853,7 +854,7 @@
   align-items: center;
   padding: 0 var(--space-md);
   gap: var(--space-md);
-  background: rgba(4, 6, 11, 0.96);
+  background: rgba(4, 6, 11, 0.98);
   border-bottom: var(--border);
 }
 
@@ -2372,7 +2373,7 @@
   bottom: 54px;  /* ends where the collapsed situation brief (54px) begins */
   width: 220px;
   z-index: var(--z-overlay);
-  background: rgba(0, 0, 0, 0.88);
+  background: rgba(4, 6, 11, 0.97);
   border-right: var(--border);
   display: flex;
   flex-direction: column;

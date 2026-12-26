@@ -39,6 +39,14 @@
  */
 
 import { handleNominatimRequest } from '../../src/lib/osm/nominatim-http'
+import {
+  isAllowedOrigin,
+  resolveUpstreamUrl,
+  sanitizeProxyContentType,
+  SECURITY_RESPONSE_HEADERS,
+  validateForecastDomain,
+  validateNarrateInput,
+} from '../../src/lib/proxy-security'
 
 export interface Env {
   HF_API_TOKEN?: string
@@ -52,25 +60,6 @@ export interface Env {
   FIRMS_MAP_KEY?: string
 }
 
-// ── Origin allowlist ──────────────────────────────────────────────────────────
-const ALLOWED_ORIGINS = new Set([
-  'https://hub.nonarkara.org',
-  'https://city-hub.pages.dev',
-  'https://city.nonarkara.org',
-  'https://unl-city-hub.pages.dev',   // the fallback copy
-  'https://unl.nonarkara.org',   // legacy
-])
-
-function isAllowedOrigin(origin: string | null): boolean {
-  if (!origin) return false
-  if (ALLOWED_ORIGINS.has(origin)) return true
-  // Allow Cloudflare preview deployments (*.city-hub.pages.dev)
-  if (/^https:\/\/[a-f0-9]+\.city-hub\.pages\.dev$/.test(origin)) return true
-  // Allow localhost during development
-  if (/^https?:\/\/localhost(:\d+)?$/.test(origin)) return true
-  return false
-}
-
 function corsHeaders(origin: string | null): Record<string, string> {
   const allow = isAllowedOrigin(origin) ? origin! : 'https://hub.nonarkara.org'
   return {
@@ -79,28 +68,30 @@ function corsHeaders(origin: string | null): Record<string, string> {
     'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-API-Key',
     'Access-Control-Max-Age': '86400',
     'Vary': 'Origin',
+    ...SECURITY_RESPONSE_HEADERS,
   }
 }
 
-// ── AI-route rate limiting ────────────────────────────────────────────────
-// Best-effort fixed-window limiter for cost-bearing routes (/forecast,
-// /narrate, /ee/mapid): 20 requests per client IP per minute.
+// ── AI-route & keyed-proxy rate limiting ──────────────────────────────────
+// Best-effort fixed-window limiter:
+//   - AI/cost routes (/forecast, /narrate, /ee/mapid): 20 req/min/IP
+//   - Keyed data proxies (waqi, openaq, owm, firms):  120 req/min/IP
 //
 // LIMITATION: this Map is per-isolate memory. Cloudflare runs many isolates
 // across colos (and recycles them freely), so the effective global limit is
-// roughly 20 × active-isolates per minute — it blunts naive abuse scripts
+// roughly limit × active-isolates per minute — it blunts naive abuse scripts
 // but is NOT a hard quota. For strict limits, back this with a Workers KV /
 // Durable Object / Rate Limiting binding.
 const RATE_LIMIT_PER_MINUTE = 20
+const KEYED_RATE_LIMIT_PER_MINUTE = 120
+const KEYED_TARGETS = new Set(['waqi', 'openaq', 'owm', 'firms'])
 const rateLimitBuckets = new Map<string, { count: number; resetAt: number }>()
 
-function isRateLimited(ip: string): boolean {
+function isRateLimited(key: string, limit = RATE_LIMIT_PER_MINUTE): boolean {
   const now = Date.now()
-  const key = ip
   const bucket = rateLimitBuckets.get(key)
   if (!bucket || bucket.resetAt <= now) {
     rateLimitBuckets.set(key, { count: 1, resetAt: now + 60_000 })
-    // Opportunistic sweep so the Map can't grow without bound
     if (rateLimitBuckets.size > 10_000) {
       for (const [k, v] of rateLimitBuckets) {
         if (v.resetAt <= now) rateLimitBuckets.delete(k)
@@ -109,7 +100,7 @@ function isRateLimited(ip: string): boolean {
     return false
   }
   bucket.count += 1
-  return bucket.count > RATE_LIMIT_PER_MINUTE
+  return bucket.count > limit
 }
 
 const TARGETS: Record<string, { origin: string; cacheSeconds: number; post?: string; exact?: true }> = {
@@ -171,8 +162,8 @@ export default {
     // comment at rateLimitBuckets). 429 before any upstream token spend.
     if (AI_PATHS.has(url.pathname)) {
       const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown'
-      if (isRateLimited(ip)) {
-        return jsonCors({ error: 'rate limit exceeded — try again in a minute' }, 429, cors)
+      if (isRateLimited(`ai:${ip}`, RATE_LIMIT_PER_MINUTE)) {
+        return jsonCors({ error: 'rate limit exceeded — try again in a minute' }, 429, { ...cors, 'Retry-After': '60' })
       }
     }
 
@@ -220,10 +211,17 @@ export default {
 
     const targetKey = m[1]
     const target    = TARGETS[targetKey]
-    if (!target) return jsonCors({ error: `Unknown target: ${targetKey}` }, 400, cors)
+    if (!target) return jsonCors({ error: 'Unknown target' }, 400, cors)
 
-    const path     = (m[2] ?? '').replace(/^\//, '')
-    const upstream = new URL(target.post || target.exact ? target.origin : target.origin + '/' + path + url.search)
+    if (KEYED_TARGETS.has(targetKey)) {
+      const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown'
+      if (isRateLimited(`keyed:${targetKey}:${ip}`, KEYED_RATE_LIMIT_PER_MINUTE)) {
+        return jsonCors({ error: 'rate limit exceeded — try again in a minute' }, 429, { ...cors, 'Retry-After': '60' })
+      }
+    }
+
+    const upstream = resolveUpstreamUrl(target.origin, m[2] ?? '', url.search, Boolean(target.post || target.exact))
+    if (!upstream) return jsonCors({ error: 'Invalid path' }, 400, cors)
 
     // ── Server-side key injection ─────────────────────────────────────────────
     // API keys for these services live in Worker secrets, never in the SPA bundle.
@@ -254,18 +252,22 @@ export default {
       }
 
       if (target.post) upstreamHeaders['Content-Type'] = 'application/x-www-form-urlencoded'
-      const upstreamRes = await fetch(upstream.toString(), { headers: upstreamHeaders, ...(target.post ? { method: 'POST', body: target.post } : {}),
+      const upstreamRes = await fetch(upstream.toString(), {
+        headers: upstreamHeaders,
+        signal: AbortSignal.timeout(15_000),
+        ...(target.post ? { method: 'POST', body: target.post } : {}),
         // A city's own server is asked once for everyone, not once per viewer.
         // ponytail: not Bucharest's, which is on Cloudflare itself, where this cache
         // does not apply; the browser's own 10 s still does. Share it here if it grows.
-        ...(target.exact ? { cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': target.cacheSeconds, '300-599': 0 } } } : {}) })
+        ...(target.exact ? { cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': target.cacheSeconds, '300-599': 0 } } } : {}),
+      })
 
       return new Response(upstreamRes.body, {
         status: upstreamRes.status,
         statusText: upstreamRes.statusText,
         headers: {
           ...cors,
-          'Content-Type': upstreamRes.headers.get('Content-Type') ?? 'application/json',
+          'Content-Type': sanitizeProxyContentType(upstreamRes.headers.get('Content-Type')),
           // When the source wrote the file: some have no other sign of their age.
           ...(upstreamRes.headers.has('Last-Modified') ? { 'Last-Modified': upstreamRes.headers.get('Last-Modified')! } : {}),
           // A failure kept for minutes outlasts the fault that caused it.
@@ -332,7 +334,7 @@ async function handleForecast(request: Request, env: Env, cors: Record<string, s
   const series = (body.series ?? []).filter((v) => Number.isFinite(v))
   const horizon = Math.max(1, Math.min(168, body.horizon ?? 24))
   const period = body.seasonalPeriod ?? 24
-  const domain = body.domain ?? 'hourly PM2.5 concentration in Bangkok (μg/m³)'
+  const domain = validateForecastDomain(body.domain)
 
   if (series.length < 4) {
     return json({ error: 'series too short (min 4)' }, 400, cors)
@@ -394,11 +396,10 @@ async function tryGemini(
   }
 
   try {
-    const url =
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`
+    const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent'
     const res = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }] }],
         generationConfig: {
@@ -625,17 +626,16 @@ async function handleNarrate(request: Request, env: Env, cors: Record<string, st
     return json({ error: 'Invalid JSON body' }, 400, cors)
   }
 
-  // Cost bound — context is serialized verbatim into the Gemini prompt, so
-  // reject oversized payloads before they become token spend.
-  if (JSON.stringify(body.context ?? null).length > 8 * 1024) {
-    return json({ error: 'context too large (max 8 KB)' }, 413, cors)
+  const valid = validateNarrateInput(body)
+  if (!valid.ok) {
+    return json({ error: valid.error }, valid.status, cors)
   }
 
   const style = body.style ?? 'brief'
-  const maxWords = body.maxWords ?? 60
+  const maxWords = Math.max(15, Math.min(200, body.maxWords ?? 60))
 
   if (env.GEMINI_API_KEY) {
-    const text = await tryGeminiNarrate(body.question, body.context, style, maxWords, env.GEMINI_API_KEY)
+    const text = await tryGeminiNarrate(valid.question, body.context, style, maxWords, env.GEMINI_API_KEY)
     if (text) return json({ narration: text, model: 'gemini-2.5' }, 200, cors)
   }
 
@@ -673,11 +673,10 @@ async function tryGeminiNarrate(
     `- Plain text only, no markdown formatting`
 
   try {
-    const url =
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`
+    const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent'
     const res = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }] }],
         generationConfig: {

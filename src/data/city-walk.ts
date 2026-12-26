@@ -13,6 +13,7 @@
  */
 import type { CityConfig } from '../config/cities'
 import { cachedFetch } from '../lib/cached-fetch'
+import { persistentCachedFetch } from '../lib/persistent-cache'
 import { along, between, streetGraph, type Point, type RawStreet, type RawStreets } from '../lib/street-graph'
 import { FORM_WINDOW_M, readOverture, readStreetMap, squareAround, TILE_ZOOM } from './city-form'
 
@@ -160,7 +161,7 @@ export function readStreets(center: [number, number], side = FORM_WINDOW_M, draw
 }
 
 export function fetchCityWalk(city: Pick<CityConfig, 'center'>): Promise<CityWalk> {
-  return cachedFetch(`form/walk/${city.center.join()}`, async () => {
+  return persistentCachedFetch(`form/walk/v1/${city.center.join()}`, async () => {
     const { tiles, release } = await readStreets(city.center)
     return measureWalk(tiles, city.center, release)
   }, DAY)

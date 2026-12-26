@@ -11,6 +11,7 @@
  * - Space syntax: how much of the movement the busiest streets carry
  * - City image: cross-city Lynch structure bars (paths / edges / nodes / grain)
  */
+import { useState } from 'react'
 import type { CityConfig } from '../config/cities'
 import type { FormBuildings, FormGreen } from '../data/city-form'
 import type { CityImage } from '../data/city-image'
@@ -20,7 +21,8 @@ import type { WholeImage } from '../data/whole-image'
 import type { CitySyntax } from '../lib/space-syntax'
 import type { CityAQI } from '../data/openmeteo-aq'
 import type { CityWeather } from '../data/openmeteo'
-import type { FormLens } from '../lib/form-layers'
+import type { FormLens, Ground, Structure } from '../lib/form-layers'
+import { buildCompareSummary } from '../lib/compare-summary'
 import {
   buildCoverBreakdown,
   buildLandPartition,
@@ -68,6 +70,8 @@ interface CompareDiagramsProps {
   liveByCity: Record<string, CompareSnapshotLite>
   paneDataByCity: Record<string, PaneReadoutData>
   formLens: FormLens | null
+  ground?: Ground | null
+  over?: Structure | null
   cityElement: string | null
   minutes: number
   onSelectMinutes: (m: number) => void
@@ -537,11 +541,103 @@ function HourChart({ series, max, unit, label, hour, onSelectHour, waiting }: {
   )
 }
 
+function CompareSummaryTile({
+  cities,
+  paneDataByCity,
+  liveByCity,
+  ground,
+  over,
+  cityElement,
+  minutes,
+  hour,
+  onExploreCity,
+  onHighlightCity,
+}: {
+  cities: CityConfig[]
+  paneDataByCity: Record<string, PaneReadoutData>
+  liveByCity: Record<string, CompareSnapshotLite>
+  ground: Ground | null
+  over: Structure | null
+  cityElement: string | null
+  minutes: number
+  hour: number
+  onExploreCity?: (cityId: string) => void
+  onHighlightCity?: (cityId: string | null) => void
+}) {
+  const [copied, setCopied] = useState(false)
+  const shareUrl = typeof window !== 'undefined' ? window.location.href : undefined
+  const summary = buildCompareSummary({
+    cities,
+    paneDataByCity,
+    liveByCity,
+    ground,
+    over,
+    cityElement,
+    minutes,
+    hour,
+    shareUrl,
+  })
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(summary.copyText)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1600)
+    } catch {
+      // Clipboard blocked in restricted contexts
+    }
+  }
+  return (
+    <section className="bento-tile bento-summary-tile" aria-label="Comparative brief">
+      <div className="bento-head">
+        <span className="bento-k">{summary.stackLabel}</span>
+        <button
+          type="button"
+          className="bento-copy-btn"
+          onClick={handleCopy}
+          aria-label="Copy comparative brief"
+          title="Copy findings, caveats, and link"
+        >
+          {copied ? 'COPIED' : 'COPY BRIEF'}
+        </button>
+      </div>
+      <p className="bento-summary-line">{summary.headline}</p>
+      {(summary.groundSummary || summary.progress) && (
+        <div className="bento-ground-row" aria-label={summary.groundSummary?.label ?? 'Status'}>
+          <div className="bento-head">
+            <span className="bento-tag">{summary.groundSummary?.label ?? 'STATUS'}</span>
+            {summary.progress && <span className="bento-tag bento-tag--progress">{summary.progress}</span>}
+          </div>
+          {summary.groundSummary && (
+            <div className="bento-ground-items">
+              {summary.groundSummary.rows.map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  className="bento-ground-chip"
+                  onMouseEnter={() => onHighlightCity?.(r.id)}
+                  onMouseLeave={() => onHighlightCity?.(null)}
+                  onClick={() => onExploreCity?.(r.id)}
+                  title={`Explore ${r.code}`}
+                >
+                  <span>{r.code}</span>
+                  <strong>{r.value}</strong>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}
+
 export function CompareDiagrams({
   cities,
   liveByCity,
   paneDataByCity,
   formLens,
+  ground = null,
+  over = null,
   cityElement,
   minutes,
   onSelectMinutes,
@@ -563,6 +659,20 @@ export function CompareDiagrams({
     const idx = cities.findIndex((c) => c.id === cityId)
     return SERIES_COLORS[Math.max(0, idx) % SERIES_COLORS.length]
   }
+  const summaryTile = (
+    <CompareSummaryTile
+      cities={cities}
+      paneDataByCity={paneDataByCity}
+      liveByCity={liveByCity}
+      ground={ground}
+      over={over}
+      cityElement={cityElement}
+      minutes={minutes}
+      hour={hour}
+      onExploreCity={onExploreCity}
+      onHighlightCity={onHighlightCity}
+    />
+  )
 
   // ── Mode: Figure-ground ───────────────────────────────────────────────────
   if (formLens === 'figure') {
@@ -578,6 +688,7 @@ export function CompareDiagrams({
     })
     return (
       <div className="bento-rail" aria-label="Figure-ground diagrams">
+        {summaryTile}
         <section className="bento-tile">
           <div className="bento-head">
             <span className="bento-k">LAND PARTITION</span>
@@ -675,6 +786,7 @@ export function CompareDiagrams({
     }))
     return (
       <div className="bento-rail" aria-label="Green cover diagrams">
+        {summaryTile}
         <section className="bento-tile">
           <div className="bento-head">
             <span className="bento-k">ESA WORLDCOVER</span>
@@ -754,6 +866,7 @@ export function CompareDiagrams({
     const thin = days.filter((d) => d.shade && d.shade.known < 0.5)
     return (
       <div className="bento-rail" aria-label="Sun and shade diagrams">
+        {summaryTile}
         <section className="bento-tile">
           <div className="bento-head">
             <span className="bento-k">SHADE · BY HOUR</span>
@@ -791,6 +904,7 @@ export function CompareDiagrams({
     })
     return (
       <div className="bento-rail" aria-label="Movement diagrams">
+        {summaryTile}
         <WalkReachChart
           cities={cities}
           paneDataByCity={paneDataByCity}
@@ -849,6 +963,7 @@ export function CompareDiagrams({
     const bars = { highlightedCityId, onHighlightCity, onExploreCity }
     return (
       <div className="bento-rail" aria-label="Space syntax diagrams">
+        {summaryTile}
         <section className="bento-tile">
           <div className="bento-head">
             <span className="bento-k">THROUGH MOVEMENT</span>
@@ -860,8 +975,24 @@ export function CompareDiagrams({
               <line x1={24} x2={230} y1={py(v)} y2={py(v)} stroke="rgba(247, 245, 239, 0.14)" />
               <text className="bento-svg-tick" x={20} y={py(v) + 3} textAnchor="end">{v}</text>
             </g>)}
+            <line x1={px(0)} x2={px(20)} y1={py(0)} y2={py(100)} stroke="rgba(247, 245, 239, 0.28)" strokeDasharray="2 3" />
+            <text className="bento-svg-tick" x={px(16)} y={py(76)} opacity={0.75}>EVEN</text>
             <line x1={px(2)} x2={px(2)} y1={py(100)} y2={py(0)} stroke="var(--fg)" strokeDasharray="2 2" opacity={0.6} />
-            {drawn.map(({ c, x, color }) => <polyline key={c.id} fill="none" stroke={color} strokeWidth={highlightedCityId === c.id ? 3 : 1.6} points={x.curve.map((v, k) => `${px(k).toFixed(1)},${py(v).toFixed(1)}`).join(' ')} />)}
+            {drawn.map(({ c, x, color }) => (
+              <polyline
+                key={c.id}
+                fill="none"
+                stroke={color}
+                strokeWidth={highlightedCityId === c.id ? 3 : 1.6}
+                opacity={highlightedCityId && highlightedCityId !== c.id ? 0.35 : 1}
+                style={{ cursor: 'pointer' }}
+                points={x.curve.map((v, k) => `${px(k).toFixed(1)},${py(v).toFixed(1)}`).join(' ')}
+                onMouseEnter={() => onHighlightCity?.(c.id)}
+                onMouseLeave={() => onHighlightCity?.(null)}
+              >
+                <title>{c.name}: busiest tenth carries {Math.round(x.top10)}% · avg turning {x.turns.toFixed(1)}</title>
+              </polyline>
+            ))}
             <text className="bento-svg-tick" x={px(2)} y={120} textAnchor="middle">10%</text>
             <text className="bento-svg-axis" x={230} y={120} textAnchor="end">OF LENGTH, BUSIEST FIRST</text>
           </svg>
@@ -891,6 +1022,7 @@ export function CompareDiagrams({
     )
     return (
       <div className="bento-rail" aria-label="City image diagrams">
+        {summaryTile}
         <section className="bento-tile">
           <div className="bento-head">
             <span className="bento-k">FIVE ELEMENTS</span>
@@ -914,6 +1046,7 @@ export function CompareDiagrams({
     }))
     return (
       <div className="bento-rail" aria-label="City image structural diagrams">
+        {summaryTile}
         <section className="bento-tile">
           <div className="bento-head">
             <span className="bento-k">LYNCH STRUCTURE</span>
@@ -1016,6 +1149,7 @@ export function CompareDiagrams({
 
   return (
     <div className="bento-rail" aria-label="Comparison diagrams">
+      {summaryTile}
       <section className="bento-tile">
         <div className="bento-head">
           <span className="bento-k">KEY READINGS</span>

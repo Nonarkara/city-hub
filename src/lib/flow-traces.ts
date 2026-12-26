@@ -23,9 +23,17 @@ export function startTraces(map: MapLibreMap, trips: CitySyntax['trips'], square
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
   const pick = () => ways[Math.floor(Math.random() * ways.length)]
   // Who is out at any moment: a long way takes longer, so it is met more often.
+  // Bounded rejection sampling so degenerate inputs can never spin forever.
   const long = Math.max(...ways.map((way) => way[way.length - 1][2]))
-  const underway = () => { let way = pick(); while (Math.random() * long > way[way.length - 1][2]) way = pick(); return way }
-  let w = 0, h = 0, frame = 0, last = performance.now()
+  const underway = () => {
+    if (long <= 0) return pick()
+    for (let tries = 0; tries < 32; tries++) {
+      const way = pick()
+      if (Math.random() * long <= way[way.length - 1][2]) return way
+    }
+    return pick()
+  }
+  let w = 0, h = 0, frame = 0, last = performance.now(), paused = document.hidden
   let dots: Array<{ way: typeof ways[number]; d: number; k: number }> = []
 
   const draw = (dt: number) => {
@@ -57,18 +65,35 @@ export function startTraces(map: MapLibreMap, trips: CitySyntax['trips'], square
     canvas.width = w * ratio
     canvas.height = h * ratio
     ctx.scale(ratio, ratio)
-    dots = Array.from({ length: Math.min(PER_MAP, Math.round((w * h) / 260)) }, () => { const way = underway(); return { way, d: Math.random() * way[way.length - 1][2], k: 1 } })
+    dots = Array.from({ length: Math.min(PER_MAP, Math.max(80, Math.round((w * h) / 340))) }, () => { const way = underway(); return { way, d: Math.random() * way[way.length - 1][2], k: 1 } })
     if (still) draw(0)
   }
   const redraw = () => draw(0)
   const loop = (now: number) => {
+    if (paused) { frame = 0; return }
     draw(Math.min(0.05, (now - last) / 1000))
     last = now
     frame = requestAnimationFrame(loop)
   }
+  const onVisibility = () => {
+    paused = document.hidden
+    if (paused) {
+      if (frame) { cancelAnimationFrame(frame); frame = 0 }
+    } else if (!still && !frame) {
+      last = performance.now()
+      frame = requestAnimationFrame(loop)
+    }
+  }
   size()
   map.on('resize', size)
+  document.addEventListener('visibilitychange', onVisibility)
   if (still) map.on('move', redraw)
-  else frame = requestAnimationFrame(loop)
-  return () => { cancelAnimationFrame(frame); map.off('resize', size); map.off('move', redraw); canvas.remove() }
+  else if (!paused) frame = requestAnimationFrame(loop)
+  return () => {
+    if (frame) cancelAnimationFrame(frame)
+    map.off('resize', size)
+    map.off('move', redraw)
+    document.removeEventListener('visibilitychange', onVisibility)
+    canvas.remove()
+  }
 }

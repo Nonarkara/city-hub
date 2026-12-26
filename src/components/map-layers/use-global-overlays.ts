@@ -13,6 +13,7 @@
  */
 import { useEffect, useRef } from 'react'
 import type { Map as MapLibre, GeoJSONSource, ExpressionSpecification } from 'maplibre-gl'
+import { escapeHtml } from '../../lib/sanitize'
 import { Popup } from 'maplibre-gl'
 import { fetchEarthquakes24h } from '../../data/usgs'
 import { fetchRadarTileTemplate } from '../../data/rainviewer'
@@ -180,7 +181,7 @@ function wireQuakePopup(map: MapLibre) {
     const coords = (f.geometry.coordinates as number[]).slice(0, 2) as [number, number]
     const depth = (f.geometry.coordinates as number[])[2]
     const when = p.time ? new Date(Number(p.time)).toUTCString() : '—'
-    const safe = (s: unknown) => String(s ?? '—').replace(/[<>&"]/g, (c) => `&#${c.charCodeAt(0)};`)
+    const safe = (s: unknown) => escapeHtml(s ?? '—')
     const html = `
       <div class="popup-quake">
         <div class="popup-quake-mag">M ${Number(p.mag ?? 0).toFixed(1)}</div>

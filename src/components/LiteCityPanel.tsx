@@ -7,6 +7,7 @@
  * from v0.5.1 keep working without modification.
  */
 import { memo, useCallback, useEffect, useState } from 'react'
+import { safeHttpUrl } from '../lib/sanitize'
 import type { CityConfig } from '../config/cities'
 import { fetchAQI, type CityAQI } from '../data/openmeteo-aq'
 import { fetchAQIForecast, type AQIForecast } from '../data/openmeteo-forecast'
@@ -215,17 +216,29 @@ export const LiteCityPanel = memo(function LiteCityPanel({ activeCity }: Props) 
                 <span className="news-tone-val">{newsTone > 0 ? '+' : ''}{newsTone.toFixed(1)}</span>
               </div>
               <div className="news-list">
-                {news.articles.slice(0, 4).map((a) => (
-                  <a key={a.url || a.title} href={a.url} target="_blank" rel="noopener noreferrer" className="news-item" title={a.domain}>
-                    <span className="news-item-title">{a.title}</span>
-                    <span
-                      className="news-item-tone"
-                      style={{ color: a.tone < -2 ? '#e53935' : a.tone > 2 ? '#8bc34a' : '#fdd835' }}
-                    >
-                      {a.tone > 0 ? '+' : ''}{a.tone.toFixed(0)}
-                    </span>
-                  </a>
-                ))}
+                {news.articles.slice(0, 4).map((a) => {
+                  const href = safeHttpUrl(a.url)
+                  const content = (
+                    <>
+                      <span className="news-item-title">{a.title}</span>
+                      <span
+                        className="news-item-tone"
+                        style={{ color: a.tone < -2 ? '#e53935' : a.tone > 2 ? '#8bc34a' : '#fdd835' }}
+                      >
+                        {a.tone > 0 ? '+' : ''}{a.tone.toFixed(0)}
+                      </span>
+                    </>
+                  )
+                  return href ? (
+                    <a key={a.url || a.title} href={href} target="_blank" rel="noopener noreferrer" className="news-item" title={a.domain}>
+                      {content}
+                    </a>
+                  ) : (
+                    <div key={a.title} className="news-item" title={a.domain}>
+                      {content}
+                    </div>
+                  )
+                })}
               </div>
             </div>
           )}

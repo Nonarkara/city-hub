@@ -6,6 +6,7 @@
  * once the camera settles. The panel above the bar is opt-in.
  */
 import { useEffect, useMemo, useState } from 'react'
+import { safeHttpUrl } from '../lib/sanitize'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import type { CityConfig } from '../config/cities'
 import { cityRegion } from '../config/cities'
@@ -363,7 +364,9 @@ export function IntelDrawer({ map, activeCity, allCities, open, onToggle }: Prop
                       <div>
                         <div className="intel-wiki-title">{dossier.wiki.title}</div>
                         <p className="intel-extract">{dossier.wiki.extract}</p>
-                        <a className="intel-link" href={dossier.wiki.url} target="_blank" rel="noopener noreferrer">Wikipedia</a>
+                        {safeHttpUrl(dossier.wiki.url) && (
+                          <a className="intel-link" href={safeHttpUrl(dossier.wiki.url)} target="_blank" rel="noopener noreferrer">Wikipedia</a>
+                        )}
                       </div>
                     </div>
                   )}
@@ -381,12 +384,19 @@ export function IntelDrawer({ map, activeCity, allCities, open, onToggle }: Prop
                     </p>
                   )}
                   <ul className="intel-heads">
-                    {dossier.articles.map((a) => (
-                      <li key={a.url}>
-                        <a href={a.url} target="_blank" rel="noopener noreferrer" style={{ color: toneColor(a.tone) }}>{a.title}</a>
-                        <span>{a.domain} · {a.tone > 0 ? '+' : ''}{a.tone.toFixed(0)}</span>
-                      </li>
-                    ))}
+                    {dossier.articles.map((a) => {
+                      const href = safeHttpUrl(a.url)
+                      return (
+                        <li key={a.url}>
+                          {href ? (
+                            <a href={href} target="_blank" rel="noopener noreferrer" style={{ color: toneColor(a.tone) }}>{a.title}</a>
+                          ) : (
+                            <span style={{ color: toneColor(a.tone) }}>{a.title}</span>
+                          )}
+                          <span>{a.domain} · {a.tone > 0 ? '+' : ''}{a.tone.toFixed(0)}</span>
+                        </li>
+                      )
+                    })}
                   </ul>
                   <p className="intel-note">Themes are keyword hits on headlines, not a poll. Tone is GDELT’s, from −100 to +100.</p>
                 </>

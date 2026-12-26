@@ -418,7 +418,7 @@ function formLine(lens: FormLens, { buildings: b, green: g, walk: w, shade: d, s
   if (lens === 'shade') {
     if (!d) return d === undefined ? 'Reading building heights…' : 'No building heights came back. Nothing is drawn.'
     const c = d.coverage, n = (v: number) => v.toLocaleString('en'), guessed = c.satellite + (c.estimated ?? 0)
-    return `${d.known < 0.5 ? 'Too few heights here to measure shade. ' : ''}Shadows from ${n(c.total - c.unknown)} of ${n(c.total)} buildings${guessed ? `, ${n(guessed)} heights estimated` : ''}. Grey: height unknown, no shadow drawn. Trees, hills and buildings outside the square are left out.`
+    return `${d.known < 0.5 ? 'Too few heights here to measure shade. ' : ''}Shadows from ${n(c.total - c.unknown)} of ${n(c.total)} buildings${guessed ? `, ${n(guessed)} heights estimated` : ''}. Grey: no height, no shadow. Trees, hills and buildings outside the square are left out.`
   }
   const heights = tilted && b ? ` Heights for ${(b.count - b.coverage.unknown).toLocaleString('en')} of ${b.count.toLocaleString('en')} buildings${b.coverage.estimated ? `, ${b.coverage.estimated.toLocaleString('en')} of them estimated` : ''}, the rest flat.` : ''
   if (lens === 'syntax') return x === undefined ? 'Reading and measuring the streets. This can take half a minute.' : x === null ? 'No street network came back.'
@@ -580,7 +580,17 @@ function CompareMapPane({
       if ((e.target as Element).closest('.maplibregl-ctrl-attrib-button')) map.getContainer().dataset.creditsAsked = '1'
     }, true)
     // Credits show on open, then fold to the ⓘ so they stop covering the map.
-    const folding = setTimeout(() => foldCredits(map), 6000)
+    // On narrow phone viewports, fold immediately and after tiles attach.
+    const narrowFold = () => foldCredits(map)
+    const isNarrow = typeof window !== 'undefined' && window.innerWidth < 480
+    if (isNarrow) {
+      narrowFold()
+      map.on('sourcedata', narrowFold)
+    }
+    const folding = setTimeout(() => {
+      narrowFold()
+      if (isNarrow) map.off('sourcedata', narrowFold)
+    }, isNarrow ? 2500 : 6000)
     const unwire = wireBuildingPopup(map)
     map.on('moveend', () => setNear(map.getZoom() >= BUILDINGS_FROM_ZOOM))
     onMap(state.id, map)
@@ -590,7 +600,7 @@ function CompareMapPane({
     map.on('styledata', () => applyTraffic(map, trafficOnRef.current))
     const ro = new ResizeObserver(() => { map.resize(); refit.current() })
     ro.observe(containerRef.current)
-    return () => { clearTimeout(folding); ro.disconnect(); unwire(); onMap(state.id, null); map.remove(); mapRef.current = null }
+    return () => { clearTimeout(folding); if (isNarrow) map.off('sourcedata', narrowFold); ro.disconnect(); unwire(); onMap(state.id, null); map.remove(); mapRef.current = null }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -1519,6 +1529,8 @@ export function SplitCompare() {
             liveByCity={liveByCity}
             paneDataByCity={paneDataByCity}
             formLens={formLens}
+            ground={ground}
+            over={over}
             cityElement={cityElement}
             minutes={minutes}
             onSelectMinutes={(m) => { setWalking(false); setMinutes(m) }}

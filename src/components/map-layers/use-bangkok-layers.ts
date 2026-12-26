@@ -12,6 +12,7 @@
 import { useEffect, useRef } from 'react'
 import type { Map as MapLibre, Popup as MapLibrePopup } from 'maplibre-gl'
 import { Popup } from 'maplibre-gl'
+import { escapeHtml, safeCssColor } from '../../lib/sanitize'
 import { bangkokAQIStations, bangkokPm25Live, thailandFires24h, centralFloods, bangkokHistoricalFloods } from '../../data/gistda'
 import { pm25ToRisk, civicToRisk, RISK_FILL, RISK_BORDER, RISK_COLOR, type RiskLevel } from '../../lib/risk'
 import { type DistrictSummary } from '../../hooks/useDistrictData'
@@ -1020,7 +1021,7 @@ function wireIticPopup(map: MapLibre): MapLibrePopup {
     const desc = String(props.description ?? '').slice(0, 260)
     const html = `
       <div class="popup-pm25">
-        <div class="popup-station" style="color:${escape(String(props.color ?? '#fff'))}">${escape(String(props.kindTh ?? ''))} · ${escape(String(props.kind ?? '')).toUpperCase()}</div>
+        <div class="popup-station" style="color:${safeCssColor(props.color, '#fff')}">${escape(String(props.kindTh ?? ''))} · ${escape(String(props.kind ?? '')).toUpperCase()}</div>
         <div class="popup-row"><span class="popup-val">${escape(String(props.title ?? ''))}</span></div>
         ${props.titleEn ? `<div class="popup-row popup-meta"><span>${escape(String(props.titleEn))}</span></div>` : ''}
         ${desc ? `<div class="popup-row popup-meta"><span>${escape(desc)}</span></div>` : ''}
@@ -1046,7 +1047,7 @@ function wireCanalPopup(map: MapLibre): MapLibrePopup {
     popup.setLngLat((f.geometry.coordinates as [number, number]).slice() as [number, number]).setHTML(`
       <div class="popup-pm25">
         <div class="popup-station">${escape(String(p.name))}${p.nameTH ? ` · ${escape(String(p.nameTH))}` : ''}</div>
-        <div class="popup-row"><span class="popup-val" style="color:${escape(String(p.color))}">${p.status === 'silent' ? 'No current reading' : `${metres(p.level)}, ${escape(String(p.status))}`}</span></div>
+        <div class="popup-row"><span class="popup-val" style="color:${safeCssColor(p.color, '#f7f5ef')}">${p.status === 'silent' ? 'No current reading' : `${metres(p.level)}, ${escape(String(p.status))}`}</span></div>
         <div class="popup-row popup-meta"><span class="popup-label">ABOVE SEA LEVEL</span><span>alert ${metres(p.warning)}, critical ${metres(p.critical)}</span></div>
         <div class="popup-row popup-meta"><span class="popup-label">LAST HEARD</span><span>${when}</span></div>
         <div class="popup-row popup-meta"><span class="popup-label">SOURCE</span><span>Bangkok drainage department</span></div>
@@ -1643,7 +1644,7 @@ function wireDistrictPopup(
 }
 
 function escape(s: string): string {
-  return s.replace(/[&<"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] ?? c))
+  return escapeHtml(s)
 }
 
 async function addOpenAQStations(map: MapLibre) {
