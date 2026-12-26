@@ -16,7 +16,8 @@ test('a city name cannot run as a spreadsheet formula, and coordinates stay numb
 })
 
 test('SLIC figures keep their level, and a namesake in another country gets none', () => {
-  expect(findSlic(figures.cities as never, { name: 'Bangkok', countryName: 'Thailand' })?.safety[1]).toBe('national')
+  expect(findSlic(figures.cities as never, { name: 'Haifa', countryName: 'Israel' })?.safety[1]).toBe('national')
+  expect(findSlic(figures.cities as never, { name: 'Bangkok', countryName: 'Thailand' })?.safety).toEqual([null, 'missing'])
   expect(findSlic(figures.cities as never, { name: 'Bangkok', countryName: 'Austria' })).toBeNull()
   expect(findSlic(figures.cities as never, { name: 'Bangkok' })).toBeNull()
   const csv = measuresCsv([{ id: 'k', name: 'Kranj', countryName: 'Slovenia', center: [14, 46] }], {}, '2026-12-27', figures as never)

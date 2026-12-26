@@ -1,23 +1,20 @@
 // Copy SLIC's published figures into the hub. Run after SLIC publishes:
 //   node scripts/slic-sync.mjs [path/to/publishedRankingData.json]
+// With no path it reads what SLIC last published (origin/main; fetch there first).
+// The working copy next door can sit on an old branch, so it is never read.
 // Writes src/data/slic-figures.json and refreshes the scores in slic-cityhub.ts,
 // so the hub never carries two different numbers for one city.
+import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 
-const from = process.argv[2] ?? new URL('../../slic-index/v3-current/src/data/publishedRankingData.json', import.meta.url)
-const data = JSON.parse(readFileSync(from, 'utf8'))
+const from = process.argv[2]
+const data = JSON.parse(from ? readFileSync(from, 'utf8') : execFileSync('git', ['-C', new URL('../../slic-index/v3-current', import.meta.url).pathname, 'show', 'origin/main:src/data/publishedRankingData.json'], { encoding: 'utf8', maxBuffer: 1 << 28 }))
 if (!data.publishable) throw new Error('SLIC has not marked this file publishable')
 
-// Cells whose value cannot be what the row says. Withheld until SLIC fixes them.
-const WITHHELD = {
-  'Milan:pressure_disposable_income_ppp': 'about ten times any other city',
-  'Haifa:viability_personal_safety': 'its source is a civilian-harm rate, not homicides',
-}
 const metric = (c, id) => {
   const m = c.metrics[id]
   const n = m?.raw == null || m.raw === '' ? null : Number(m.raw) // some are stored as text
-  const ok = Number.isFinite(n) && !WITHHELD[`${c.displayName}:${id}`]
-  return ok ? [n, m.dataLevel] : [null, 'missing']
+  return Number.isFinite(n) ? [n, m.dataLevel] : [null, 'missing']
 }
 const figures = data.cities.map((c) => {
   const tolerance = c.metrics.community_tolerance_pluralism
@@ -25,7 +22,7 @@ const figures = data.cities.map((c) => {
     name: c.displayName,
     country: c.country,
     score: c.rankingStatus === 'Ranked' ? c.slicScore : null,
-    income: metric(c, 'pressure_disposable_income_ppp'),
+    rent: metric(c, 'pressure_rent_to_pay'),
     safety: metric(c, 'viability_personal_safety'),
     tolerance: [tolerance?.score ?? null, tolerance?.dataLevel ?? 'missing'],
     creative: c.creativeScore ?? null,

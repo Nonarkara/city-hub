@@ -70,7 +70,7 @@ export function MeasureBoard({ cities, colorFor }: { cities: CityConfig[]; color
 type Row = { c: CityConfig; v: number | null | undefined; level?: string }
 
 function Strip({ id, label, unit, digits, from = 0, rows, colorFor }: { id: string; label: string; unit: string; digits: number; from?: number; rows: Row[]; colorFor: (id: string) => string }) {
-  from = Math.min(from, ...rows.map((r) => r.v ?? from)) // incomes can be below zero
+  from = Math.min(from, ...rows.map((r) => r.v ?? from)) // a measure can be below zero
   const span = Math.max(from, ...rows.map((r) => r.v ?? from)) - from
   const say = (v: Row['v']) => (v === undefined ? '…' : v === null ? '—' : v.toLocaleString('en', { maximumFractionDigits: digits }))
   return (

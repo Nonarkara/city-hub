@@ -370,7 +370,7 @@ test('the measure board lists every measure and offers the table as a file', asy
   const board = page.locator('.measure-board')
   await board.getByRole('button', { name: 'MEASURE' }).click()
   await expect(board.locator('.measure')).toHaveCount(14)
-  await expect(board.locator('[data-measure="slic-safety"]')).toContainText('national')
+  await expect(board.locator('[data-measure="slic-safety"]')).toContainText('Bangkok — missing')
   await expect(board.locator('[data-measure="slic-score"]')).toContainText('not in SLIC')
   const saved = page.waitForEvent('download')
   await board.getByRole('button', { name: 'CSV' }).click({ timeout: 45_000 })
