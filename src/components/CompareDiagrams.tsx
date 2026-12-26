@@ -22,6 +22,7 @@ import type { CitySyntax } from '../lib/space-syntax'
 import type { CityAQI } from '../data/openmeteo-aq'
 import type { CityWeather } from '../data/openmeteo'
 import type { FormLens, Ground, Structure } from '../lib/form-layers'
+import { MeasureBoard } from './MeasureBoard'
 import { buildCompareSummary } from '../lib/compare-summary'
 import {
   buildCoverBreakdown,
@@ -658,6 +659,7 @@ export function CompareDiagrams({
     return SERIES_COLORS[Math.max(0, idx) % SERIES_COLORS.length]
   }
   const summaryTile = (
+    <>
     <CompareSummaryTile
       cities={cities}
       paneDataByCity={paneDataByCity}
@@ -670,6 +672,8 @@ export function CompareDiagrams({
       onExploreCity={onExploreCity}
       onHighlightCity={onHighlightCity}
     />
+    <MeasureBoard cities={cities} colorFor={colorFor} />
+    </>
   )
 
   // ── Mode: Figure-ground ───────────────────────────────────────────────────

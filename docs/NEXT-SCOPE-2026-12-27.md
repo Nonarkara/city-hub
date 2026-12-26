@@ -7,6 +7,9 @@ Written 27 December 2026, after two independent audits (screens; numbers) and a 
 Strong: figure-ground and green read at a glance, at one scale; missing data says so; 2 to 8 cities compare; share and embed work.
 Weak: a planner can look, but cannot take a number into a report, choose their own site, or see all measures in one table.
 
+## Done since this was written
+All measures board in Compare (nine measures per city, one dot strip each) with a CSV that carries centre point, square, source and export date. It covers most of item 4 and part of item 1. Still open there: GeoJSON and PNG export, method notes, a pinned map release.
+
 ## Order of work
 
 ### 1. Numbers you can cite (first)

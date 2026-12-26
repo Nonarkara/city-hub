@@ -271,7 +271,7 @@ const feedEnvelope = (fetchedAt: number | null | undefined, ttlMs: number): stri
     if (id === 'temperature') {
       return feedEnvelope(live?.weatherFetchedAt, 10 * 60_000)
     }
-    return 'REF, MIXED YRS'
+    return 'NO SOURCE'
   }
 
   return (

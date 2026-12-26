@@ -231,20 +231,14 @@ export function buildCompareSummary(input: CompareSummaryInput): CompareSummary 
     else headline = 'Reading ESA WorldCover tiles…'
     for (const r of ready) detailLines.push(`- ${r.city.name}: ${fmtPct(r.value)} green (${fmtPct(r.g.treePct)} trees)`)
   } else {
-    const greenItems = cities.flatMap((c) => {
-      const v = c.demographics?.greenSpaceM2PerPerson
-      return typeof v === 'number' && Number.isFinite(v) ? [{ city: c, value: v }] : []
-    })
     const aqiItems = cities.flatMap((c) => {
       const v = liveByCity[c.id]?.aqi?.usAqi
       return typeof v === 'number' && Number.isFinite(v) ? [{ city: c, value: v }] : []
     })
-    const sp = spreadText(greenItems, (v) => `${v >= 10 ? Math.round(v) : v.toFixed(1)} m²`)
     const aqiSp = spreadText(aqiItems, (v) => `${Math.round(v)} AQI`)
-    if (sp && aqiSp) headline = `Green/person: ${sp.text}. Air now: ${aqiSp.text}.`
-    else if (sp) headline = `Green/person: ${sp.text}.`
-    else if (aqiSp) headline = `Air now: ${aqiSp.text}.`
-    else headline = 'Comparing curated city profiles and live Open-Meteo feeds.'
+    // Green per person is typed in with no source, so it never leads.
+    if (aqiSp) headline = `Air now: ${aqiSp.text}.`
+    else headline = 'Press Measure to compare building, green, walking and street figures.'
     for (const c of cities) {
       const g = c.demographics?.greenSpaceM2PerPerson
       const aqi = liveByCity[c.id]?.aqi?.usAqi

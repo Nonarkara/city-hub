@@ -362,3 +362,15 @@ test('Escape closes an open menu before it closes Compare', async ({ page }) => 
   await expect(page.locator('.basemap-menu')).toHaveCount(0)
   await expect(page.locator('.split-compare')).toBeVisible()
 })
+
+test('the measure board lists every measure and offers the table as a file', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('.split-compare')).toBeVisible()
+  if (!(await page.locator('.measure-board').isVisible())) await page.getByRole('button', { name: 'DIAGRAMS' }).first().click()
+  const board = page.locator('.measure-board')
+  await board.getByRole('button', { name: 'MEASURE' }).click()
+  await expect(board.locator('.measure')).toHaveCount(9)
+  const saved = page.waitForEvent('download')
+  await board.getByRole('button', { name: 'CSV' }).click({ timeout: 45_000 })
+  expect((await saved).suggestedFilename()).toMatch(/^cityhub-.*\.csv$/)
+})
