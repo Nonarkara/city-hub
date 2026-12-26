@@ -86,3 +86,13 @@ test('the query keeps crossing witnesses out of the drawn element budget', () =>
   // every seam/barrier verdict, with no signal that it had.
   expect(query).toContain('.cross out body 8000')
 })
+
+test('a bridge counts as a way across, and one road counts once', () => {
+  const river = { type: 'way', id: 1, tags: { waterway: 'river', name: 'R' }, geometry: [{ lat: 13.75, lon: 100.49 }, { lat: 13.75, lon: 100.51 }] }
+  const bridge = { type: 'way', id: 2, tags: { highway: 'residential', bridge: 'yes' }, geometry: [{ lat: 13.749, lon: 100.50 }, { lat: 13.751, lon: 100.50 }] }
+  const sameRoadPoints = [0, 1, 2].map((i) => ({ type: 'node', id: 10 + i, lat: 13.75 + i * 0.00005, lon: 100.50 }))
+  const image = parseCityImage({ elements: [river, bridge, ...sameRoadPoints] })
+  expect(image.crossings).toHaveLength(1)
+  expect(image.collection.features.filter((f) => f.properties?.kind === 'paths')).toHaveLength(0)
+  expect(cityImageQuery({ center: [100.5, 13.75] } as never)).toContain('way(bn.en)[highway]')
+})

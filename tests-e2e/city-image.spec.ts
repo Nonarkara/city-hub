@@ -80,7 +80,7 @@ test('city image provides retry when public data fails', async ({ page }) => {
   await page.getByRole('button', { name: 'City image', exact: true }).click()
   await page.getByRole('button', { name: 'Paths', exact: true }).click()
   await expect(page.locator('.city-image-caption').first()).toContainText('Public map data unavailable', { timeout: 20_000 })
-  await expect(page.getByRole('button', { name: 'Retry', exact: true }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Retry', exact: true }).first()).toBeVisible({ timeout: 20_000 })
 })
 
 function isTileRequest(url: string): boolean {

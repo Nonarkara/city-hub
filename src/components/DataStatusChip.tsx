@@ -19,9 +19,11 @@ export function DataStatusChip({ onClick }: { onClick: () => void }) {
         CORE_SOURCE_IDS.includes(source.id as typeof CORE_SOURCE_IDS[number]),
       )
       const results = await Promise.allSettled(coreSources.map((source) => runSourceCheck(source)))
-      if (results.some((r) => r.status === 'rejected' || r.value.status === 'offline')) {
+      // Red means nothing answered. One feed down is amber; the panel says which.
+      const down = results.filter((r) => r.status === 'rejected' || r.value.status === 'offline').length
+      if (down === results.length) {
         setStatus('offline')
-      } else if (results.some((r) => r.status === 'fulfilled' && r.value.status === 'stale')) {
+      } else if (down || results.some((r) => r.status === 'fulfilled' && r.value.status === 'stale')) {
         setStatus('stale')
       } else {
         setStatus('live')

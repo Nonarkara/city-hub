@@ -602,7 +602,7 @@ export function ComparisonPanel() {
         <section className="cmp-section">
           <div className="cmp-section-label">
             GREEN SPACE
-            <span className="cmp-section-sub"> · WHO recommends 9 m²/person minimum</span>
+            <span className="cmp-section-sub"> · Curated estimates, no source on file · WHO recommends 9 m²/person minimum</span>
           </div>
 
           <MetricRows

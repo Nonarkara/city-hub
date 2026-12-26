@@ -159,7 +159,7 @@ interface CompareMetric {
 const COMPARE_METRICS: CompareMetric[] = [
   {
     id: 'green', label: 'Green space / person', shortLabel: 'GREEN', unit: 'm²/person',
-    source: 'Curated city dataset',
+    source: 'Curated estimate, no source on file',
     value: (c) => c.demographics?.greenSpaceM2PerPerson ?? null,
     format: (v) => v >= 1000 ? `${(v / 1000).toFixed(1)}K m²` : `${v.toFixed(v < 10 ? 1 : 0)} m²`,
   },
@@ -928,7 +928,7 @@ export function CompareMapPane({
         )}
         {image && cityElement === 'paths' && (
           <small>
-            Solid where other streets join this one; dashed where they do not. A long street nothing meets is detached — prominent, and outside the image.
+            Solid where other main streets join this one; dashed where none does. Side streets are not counted. A long detached street is prominent, and outside the image.
             {image.pathGrain.grained
               ? ` Alignment runs ${Math.round(image.pathGrain.concentration * 100)}% along one direction.`
               : ' The named network has no dominant direction here, so there is nothing for a path to align to.'}
@@ -1039,7 +1039,7 @@ const watchWide = (changed: () => void) => { const q = matchMedia(WIDE); q.addEv
 
 export function SplitCompare() {
   const wide = useSyncExternalStore(watchWide, () => matchMedia(WIDE).matches)
-  const [embedCopied, setEmbedCopied] = useState<'COPIED' | 'COPY FAILED' | null>(null)
+  const [embedCopied, setEmbedCopied] = useState<string | null>(null)
   // The top bar is rendered by App, before this lazy chunk mounts.
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   useEffect(() => setSlot(document.getElementById('topbar-console')), [])
@@ -1642,8 +1642,8 @@ export function SplitCompare() {
           className="split-count-btn split-embed-btn"
           onClick={() => {
             const code = selectedCities.map((c) => embedCode(c, { ground, over, is3d: view3d, flow, min: minutes, hour, el: cityElement })).join('\n')
-            const said = (word: 'COPIED' | 'COPY FAILED') => { setEmbedCopied(word); setTimeout(() => setEmbedCopied(null), 2000) }
-            Promise.resolve(navigator.clipboard.writeText(code)).then(() => said('COPIED'), () => said('COPY FAILED'))
+            const said = (word: string) => { setEmbedCopied(word); setTimeout(() => setEmbedCopied(null), 2000) }
+            Promise.resolve(navigator.clipboard.writeText(code)).then(() => said(`${selectedCities.length} COPIED`), () => said('COPY FAILED'))
           }}
           title="Copy the lines that show these cities, with these layers, on your own page"
         >{embedCopied ?? 'EMBED'}</button>

@@ -109,6 +109,29 @@ export const CITY_IMAGE_MAX_EDGES = 600
  */
 export const CITY_IMAGE_MAX_CROSSINGS = 8000
 
+export const CITY_IMAGE_MAX_SPANS = 4000
+/** Contacts this close are one way across: a road's own points, or two carriageways. */
+const SAME_CROSSING_M = 40
+
+/** Where a bridge or tunnel passes over or under an edge. They share no OSM node
+ * with it, so only the geometry shows them. */
+function spanContacts(spans: [number, number][][], features: GeoJSON.Feature[]): [number, number][] {
+  const hits: [number, number][] = []
+  for (const edge of features) {
+    if (edge.properties?.kind !== 'edges' || edge.geometry.type !== 'LineString') continue
+    const line = edge.geometry.coordinates as [number, number][]
+    for (const span of spans) for (let i = 1; i < span.length; i += 1) for (let j = 1; j < line.length; j += 1) {
+      const [a, b, c, d] = [span[i - 1], span[i], line[j - 1], line[j]]
+      const den = (b[0] - a[0]) * (d[1] - c[1]) - (b[1] - a[1]) * (d[0] - c[0])
+      if (!den) continue
+      const t = ((c[0] - a[0]) * (d[1] - c[1]) - (c[1] - a[1]) * (d[0] - c[0])) / den
+      const u = ((c[0] - a[0]) * (b[1] - a[1]) - (c[1] - a[1]) * (b[0] - a[0])) / den
+      if (t >= 0 && t <= 1 && u >= 0 && u <= 1) hits.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])])
+    }
+  }
+  return hits
+}
+
 export function cityImageQuery(city: CityConfig): string {
   const [w, s, e, n] = studyBounds(city)
   const box = `${s},${w},${n},${e}`
@@ -142,8 +165,10 @@ export function cityImageQuery(city: CityConfig): string {
     way[natural=coastline](${box});
   )->.edges;
   node(w.edges)->.en;
-  way(bn.en)->.cw;
+  way(bn.en)[highway]->.cw;
   node(w.cw)->.cross;
+  (way[highway][bridge](${box}); way[highway][tunnel](${box}););
+  out geom ${CITY_IMAGE_MAX_SPANS};
   .display out geom ${CITY_IMAGE_MAX_ELEMENTS};
   .edges out geom ${CITY_IMAGE_MAX_EDGES};
   .cross out body ${CITY_IMAGE_MAX_CROSSINGS};`
@@ -159,7 +184,9 @@ export function parseCityImage(payload: unknown, fetchedAt = Date.now(), cityNam
   const data = payload as { elements?: unknown; remark?: unknown; osm3s?: { timestamp_osm_base?: unknown } }
   if (!Array.isArray(data.elements) || data.remark) throw new Error('Incomplete city image response')
   const features: GeoJSON.Feature[] = []
-  const crossings: [number, number][] = []
+  const contacts: [number, number][] = []
+  const spans: [number, number][][] = []
+  const drawn = new Set<string>()
   // Counted per budget, because each output has its own cap. One combined
   // counter cannot tell you which cap was hit, and comparing the wrong total to
   // the wrong cap is how every system ended up labelled a limited sample while
@@ -183,10 +210,16 @@ export function parseCityImage(payload: unknown, fetchedAt = Date.now(), cityNam
     // roads that meet an edge. No drawn element can land here, because every
     // drawn node carries exactly one of the predicates above.
     if (el.type === 'node' && kinds.length === 0) {
-      if (Number.isFinite(el.lon) && Number.isFinite(el.lat)) crossings.push([el.lon!, el.lat!])
+      if (Number.isFinite(el.lon) && Number.isFinite(el.lat)) contacts.push([el.lon!, el.lat!])
       continue
     }
     if (!el.tags) continue
+    if (t.highway && (t.bridge || t.tunnel) && t.bridge !== 'no' && t.tunnel !== 'no' && el.geometry) {
+      spans.push(el.geometry.map((p) => [p.lon, p.lat]))
+    }
+    // A bridge that is also a named main street is printed twice; draw it once.
+    if (kinds.length === 0 || drawn.has(`${el.type}/${el.id}`)) continue
+    drawn.add(`${el.type}/${el.id}`)
 
     const coords = el.geometry?.filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lon)).map((p) => [p.lon, p.lat])
     let geometry: GeoJSON.Geometry | null = null
@@ -204,6 +237,11 @@ export function parseCityImage(payload: unknown, fetchedAt = Date.now(), cityNam
     })
   }
   const collection: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features }
+  const crossings: [number, number][] = []
+  for (const p of [...spanContacts(spans, features), ...contacts]) {
+    const k = Math.cos(p[1] * Math.PI / 180)
+    if (!crossings.some((q) => Math.hypot((p[0] - q[0]) * k, p[1] - q[1]) * 111_320 < SAME_CROSSING_M)) crossings.push(p)
+  }
   // Annotate after the whole set is built: an edge's structure is measured
   // against every crossing in the window, not against those seen so far.
   const structure = annotateEdgeStructure(collection, crossings)
@@ -227,7 +265,7 @@ export function parseCityImage(payload: unknown, fetchedAt = Date.now(), cityNam
     sourceTime: typeof data.osm3s?.timestamp_osm_base === 'string' ? data.osm3s.timestamp_osm_base : null,
     truncated: displayDrawn >= CITY_IMAGE_MAX_ELEMENTS,
     edgeTruncated: edgeDrawn >= CITY_IMAGE_MAX_EDGES,
-    crossingsTruncated: crossings.length >= CITY_IMAGE_MAX_CROSSINGS }
+    crossingsTruncated: contacts.length >= CITY_IMAGE_MAX_CROSSINGS || spans.length >= CITY_IMAGE_MAX_SPANS }
 }
 
 const cache = new Map<string, Promise<CityImage>>()

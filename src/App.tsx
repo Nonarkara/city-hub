@@ -182,6 +182,18 @@ export default function App() {
   // ── Onboarding modal ────────────────────────────────────────────────────────
   const [onboardingOpen, setOnboardingOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
+  // Escape closes an open menu first. Without this it closed Compare underneath.
+  useEffect(() => {
+    if (!moreOpen && !basemapMenuOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.stopPropagation()
+      setMoreOpen(false)
+      setBasemapMenuOpen(false)
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [moreOpen, basemapMenuOpen, setBasemapMenuOpen])
 
   // ── Settings panel ──────────────────────────────────────────────────────────
   const [settingsOpen, setSettingsOpen]       = useState(false)

@@ -1157,7 +1157,7 @@ export function CompareDiagrams({
         {greenM2 && (
           <MagnitudeBars
             title="Green / person"
-            tag="REF"
+            tag="UNSOURCED"
             benchmark={{ value: 9, label: 'WHO 9 m²/person benchmark (dashed line)' }}
             highlightedCityId={highlightedCityId}
             onHighlightCity={onHighlightCity}

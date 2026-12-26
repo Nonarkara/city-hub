@@ -186,7 +186,7 @@ test('the query finds crossings by recursion, not by tagging road nodes', () => 
   const query = cityImageQuery(CITIES.find((c) => c.id === 'bangkok')!)
   // edges → their nodes → ways through them → those ways' nodes.
   expect(query).toContain('node(w.edges)->.en')
-  expect(query).toContain('way(bn.en)->.cw')
+  expect(query).toContain('way(bn.en)[highway]->.cw')
   expect(query).toContain('node(w.cw)->.cross')
   // No highway-tag node filter anywhere: it returns furniture.
   expect(query).not.toMatch(/node\[highway/)

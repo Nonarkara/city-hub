@@ -186,7 +186,7 @@ export function buildCompareSummary(input: CompareSummaryInput): CompareSummary 
         ? `Detailed OSM structure loaded for ${ready.length}/${total} visible ${total === 1 ? 'city' : 'cities'}.`
         : 'Reading detailed OpenStreetMap structure…'
       for (const r of ready) {
-        detailLines.push(`- ${r.city.name}: ${r.img.pathSummary.detached} detached paths, ${r.img.edgeSummary.barrier} barrier edges, ${r.img.nodeSummary.shapeless} shapeless nodes`)
+        detailLines.push(`- ${r.city.name}: ${r.img.pathSummary.detached} main streets meeting no other main street, ${r.img.edgeSummary.barrier} barrier edges, ${r.img.nodeSummary.shapeless} shapeless nodes${r.img.truncated || r.img.edgeTruncated || r.img.crossingsTruncated ? ' (incomplete: the map query hit its limit)' : ''}`)
       }
     }
   } else if (ground === 'shade') {
@@ -194,16 +194,18 @@ export function buildCompareSummary(input: CompareSummaryInput): CompareSummary 
     const ready = cities.flatMap((c) => {
       const sh = paneDataByCity[c.id]?.shade
       const v = sh && sh.known >= 0.5 ? sh.day[idx]?.pct : null
-      return typeof v === 'number' && Number.isFinite(v) ? [{ city: c, value: v }] : []
+      return typeof v === 'number' && Number.isFinite(v) ? [{ city: c, value: v, known: sh!.known }] : []
     })
     const pending = cities.filter((c) => paneDataByCity[c.id]?.shade === undefined).length
     if (pending > 0) progress = `${total - pending}/${total} READ`
     caveat = 'Building heights only (some estimated); trees and unknown heights cast no shadow.'
     const sp = spreadText(ready, fmtPct)
-    if (sp) headline = `Open ground in shade at ${hour}:00 local: ${sp.text}.`
+    const uneven = ready.length > 1 && Math.max(...ready.map((r) => r.known)) - Math.min(...ready.map((r) => r.known)) > 0.15
+    if (uneven) headline = `Shade at ${hour}:00 is not ranked: the cities know very different shares of building heights.`
+    else if (sp) headline = `Open ground in shade at ${hour}:00 local: ${sp.text}.`
     else if (ready.length === 1) headline = `${ready[0].city.name}: ${fmtPct(ready[0].value)} of open ground shaded at ${hour}:00 local.`
     else headline = 'Computing building shadows from known heights…'
-    for (const r of ready) detailLines.push(`- ${r.city.name}: ${fmtPct(r.value)} shaded at ${hour}:00`)
+    for (const r of ready) detailLines.push(`- ${r.city.name}: ${fmtPct(r.value)} shaded at ${hour}:00 (heights known for ${Math.round(r.known * 100)}% of buildings)`)
   } else if (ground === 'figure') {
     const ready = cities.flatMap((c) => {
       const b = paneDataByCity[c.id]?.buildings

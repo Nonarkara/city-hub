@@ -352,3 +352,13 @@ test('the plan admits it is longer than the screen', async ({ page }) => {
   const atEnd = await card.evaluate((el) => ({ top: el.scrollTop, max: el.scrollHeight - el.clientHeight }))
   expect(atEnd.top).toBeGreaterThan(0)
 })
+
+test('Escape closes an open menu before it closes Compare', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('.split-compare')).toBeVisible()
+  await page.locator('.topbar-more-wrap button').first().click()
+  await expect(page.locator('.basemap-menu')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.basemap-menu')).toHaveCount(0)
+  await expect(page.locator('.split-compare')).toBeVisible()
+})
