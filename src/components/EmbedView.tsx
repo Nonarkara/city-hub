@@ -70,7 +70,7 @@ function Embedded({ city, view }: NonNullable<ReturnType<typeof parseEmbed>>) {
           viewFor={(to, mpp) => fromGround(home(tiltRef.current, mpp), to.center)}
           onHome={(_, mpp) => jump(city, mpp)}
           onMap={(_, m) => { map.current = m }}
-          onChange={nothing} onRemove={nothing} onExplore={nothing} onCity={nothing} onPaneReadout={nothing}
+          onChange={nothing} onRemove={nothing} onExplore={nothing} onCity={nothing} sky={null} onPaneReadout={nothing}
         />
       </div>
       <p className="embed-credit">© OpenStreetMap contributors, Overture Maps, ESA WorldCover, OpenMapTiles. Imagery Esri, Maxar. <a href="https://hub.nonarkara.org/" target="_blank" rel="noopener">Dr Non's Cityhub™</a></p>

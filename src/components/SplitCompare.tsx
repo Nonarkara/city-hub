@@ -34,6 +34,8 @@ import { FORM_WINDOW_M, fetchFormBuildings, fetchFormGreen, squareAround, type F
 import { fetchCityStops, fetchCityWalk, MAX_MINUTES, WALK_M_PER_MIN, type CityStops, type CityWalk } from '../data/city-walk'
 import { fetchFleet, FLEETS, follow, pace, type Track } from '../data/live-fleet'
 import { CitySearch } from './CitySearch'
+import { PaneSky } from './PaneSky'
+import { SKIES, SKY_MPP, type Sky } from '../data/sky'
 import { fetchCityShade, LOW_HOUSE_M, SHADE_HOURS, type CityShade } from '../data/city-shade'
 import { atLocalHour, compass, sunAt, type Sun } from '../lib/sun'
 import { startWeather, WEATHER_NAME, WEATHERS, weatherNow, type Weather, type WeatherChoice } from '../lib/weather-fx'
@@ -457,7 +459,7 @@ function groundLine(ground: Ground | null, form: CityForm, city: CityConfig): st
 // ─────────────────────────────────────────────────────────────────────────────
 export function CompareMapPane({
   state, onChange, onRemove, onExplore, cities, tokenAvailable, index, canRemove, trafficOn, live, liveLoading, cityElement, ground, over, flow, minutes, hour, weather, isPrimary,
-  view3d, viewFor, onHome, onCity, onMap, onPaneReadout, highlighted, cooperative,
+  view3d, viewFor, onHome, onCity, sky, onMap, onPaneReadout, highlighted, cooperative,
 }: {
   state:          PaneState
   onChange:       (next: PaneState) => void
@@ -487,6 +489,7 @@ export function CompareMapPane({
   onHome:         (id: number, mpp?: number) => void
   /** This pane now shows another city: put its camera and zoom limits there. */
   onCity:         (id: number, mpp?: number) => void
+  sky:            Sky | null
   onMap:          (id: number, map: MapLibreMap | null) => void
   onPaneReadout:  (cityId: string, data: PaneReadoutData) => void
   highlighted?:   boolean
@@ -796,7 +799,7 @@ export function CompareMapPane({
     }
     // Changing the lens keeps the reader where they are, unless it moves between
     // street imagery and a coarse NASA lens, which are legible at different scales.
-    if (leavingStudyWindow || temporal !== coarse.current) onHome(state.id, temporal ? COARSE_LENS_MPP : undefined)
+    if (leavingStudyWindow || temporal !== coarse.current) onHome(state.id, sky ? SKY_MPP : temporal ? COARSE_LENS_MPP : undefined)
     coarse.current = temporal
   }, [state.basemap, state.date, study, city.id])
 
@@ -804,8 +807,16 @@ export function CompareMapPane({
     const map = mapRef.current
     if (!map || curCity.current === state.cityId) return
     curCity.current = state.cityId
-    onCity(state.id, study ? studyScale(map, study, view3d && study === FORM_WINDOW_M) : temporal ? COARSE_LENS_MPP : undefined)
+    onCity(state.id, sky ? SKY_MPP : study ? studyScale(map, study, view3d && study === FORM_WINDOW_M) : temporal ? COARSE_LENS_MPP : undefined)
   }, [state.cityId, city.center, city.zoom])
+
+  // Weather needs the whole region; put the street view back when it goes.
+  const wasSky = useRef(false)
+  useEffect(() => {
+    if (sky) onHome(state.id, SKY_MPP)
+    else if (wasSky.current && !study) onHome(state.id, temporal ? COARSE_LENS_MPP : undefined)
+    wasSky.current = !!sky
+  }, [!!sky])
 
   // The same 3D scene the single-city view uses.
   useEffect(() => {
@@ -887,6 +898,7 @@ export function CompareMapPane({
   return (
     <div className={`split-pane ${highlighted ? 'split-pane--highlighted' : ''}`}>
       <div className="split-pane-map" ref={containerRef} />
+      {sky && <PaneSky map={mapRef} sky={sky} center={city.center} />}
 
       {typing && (
         <div className="pane-search" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setTyping(false) }}>
@@ -1066,6 +1078,8 @@ export function SplitCompare() {
   const setGround = useUIStore((s) => s.setCompareGround)
   const over      = useUIStore((s) => s.compareOver)
   const setOver   = useUIStore((s) => s.setCompareOver)
+  const sky       = useUIStore((s) => s.compareSky)
+  const setSky    = useUIStore((s) => s.setCompareSky)
   const flow      = useUIStore((s) => s.compareFlow)
   const setFlow   = useUIStore((s) => s.setCompareFlow)
   const compareElement    = useUIStore((s) => s.compareElement)
@@ -1474,6 +1488,11 @@ export function SplitCompare() {
           <button type="button" className="city-image-mode" aria-label="Space syntax" aria-pressed={over === 'syntax'} title="Bill Hillier: how the layout of the streets alone spreads movement over them" onClick={() => pickOver('syntax')}><span className="nav-long">Space </span>syntax</button>
           <button type="button" className="city-image-mode" aria-label="Movement" aria-pressed={over === 'move'} title="How far you get on foot from the centre, and what is moving now where the city publishes it" onClick={() => pickOver('move')}>Move<span className="nav-long">ment</span></button>
         </div>
+        {/* One menu, not three buttons: a phone has two rows for all of this. */}
+        <select className="split-select sky-pick" aria-label="Sky over the region" title="Rain radar, cloud or haze over the whole region" value={sky ?? ''} onChange={(e) => setSky((e.target.value || null) as Sky | null)}>
+          <option value="">Sky</option>
+          {SKIES.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
+        </select>
         {ground === 'shade' && <div className="walk-minutes">
           <button type="button" className="city-image-mode" aria-label="Play the day" onClick={() => { setHour(7); setPassing(true) }} title="Seven in the morning to six in the evening, on each city's own clock"><span aria-hidden="true">▶</span> Day</button>
           <div className="walk-ruler walk-ruler--hours">
@@ -1552,6 +1571,7 @@ export function SplitCompare() {
             viewFor={viewFor}
             onHome={onHome}
             onCity={onCity}
+            sky={sky}
             onMap={onMap}
             onPaneReadout={onPaneReadout}
             highlighted={highlightedCityId === pane.cityId}

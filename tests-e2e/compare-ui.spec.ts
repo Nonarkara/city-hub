@@ -406,3 +406,26 @@ test('a city typed into a map or the top bar appears at once, and the other maps
   await expect(other).toHaveValue(second)
   await expect(page.locator('.split-compare')).toBeVisible()
 })
+
+test('a sky layer widens every map to the region, says when it was taken, and lets go', async ({ page }) => {
+  const at = Date.UTC(2026, 11, 26, 18, 0) / 1000
+  await page.route('**/api.rainviewer.com/**', (route) => route.fulfill({ json: { host: 'https://tilecache.rainviewer.com', radar: { past: [{ time: at, path: '/v2/radar/x' }] } } }))
+  await page.route('**/tilecache.rainviewer.com/**', (route) => route.abort())
+  await page.route('**/gibs.earthdata.nasa.gov/**', (route) => route.fulfill({ status: 503 }))
+  await open(page, '/?split=1')
+  const sky = page.getByLabel('Sky over the region')
+  await sky.selectOption('rain')
+  await expect(page.locator('.split-pane-sky').first()).toContainText('the picture did not load')
+  await expect(page).toHaveURL(/sky=rain/)
+  // 3D is a street view: it lets the sky go.
+  await page.getByRole('button', { name: '3D', exact: true }).click()
+  await expect(page.locator('.split-pane-sky')).toHaveCount(0)
+  await page.getByRole('button', { name: '3D', exact: true }).click()
+  await sky.selectOption('rain')
+  // A source that does not answer must not look like a clear sky.
+  await sky.selectOption('haze')
+  await expect(page.locator('.split-pane-sky').first()).toContainText('not a clear sky')
+  await page.getByRole('button', { name: 'Figure-ground' }).click()
+  await expect(page.locator('.split-pane-sky')).toHaveCount(0)
+  await expect(page).not.toHaveURL(/sky=/)
+})

@@ -11191,3 +11191,16 @@
 .city-search li button:hover, .city-search li button.is-at { background: rgba(249, 157, 27, 0.18); }
 .city-search-note { padding: 4px 10px; color: rgba(247, 245, 239, 0.62); font-size: 11px; }
 .pane-search { position: absolute; z-index: 100; top: 44px; left: 8px; width: min(320px, calc(100% - 16px)); background: #101010; border: 1px solid rgba(247, 245, 239, 0.24); }
+
+/* The one line a sky layer owes: what it is, when, and how to read it. */
+.split-pane-sky { position: absolute; z-index: 10; left: 8px; right: 40px; bottom: 62px; margin: 0; padding: 5px 8px; background: rgba(4, 6, 11, 0.86); color: #f7f5ef; font-size: 12px; line-height: 1.35; }
+/* A phone's diagrams sheet lies over the foot of the map, so the line goes under the header. */
+@media (max-width: 960px) { .split-pane-sky { top: 68px; bottom: auto; right: 8px; } }
+.split-grid--6 .split-pane-sky span, .split-grid--8 .split-pane-sky span { display: none; }
+.split-pane-sky small { display: none; font-size: inherit; }
+.split-grid--6 .split-pane-sky small, .split-grid--8 .split-pane-sky small { display: inline; }
+.city-image-nav .sky-pick { width: auto; min-height: 32px; flex: none; }
+@media (max-width: 600px) { .city-image-nav .sky-pick { width: 52px; font-size: 9px; padding: 0 2px; } }
+.city-image-nav select.sky-pick { flex: 0 0 auto; width: 58px; min-width: 0; }
+/* Where a ruler or the weather menu needs the room, the sky waits for Satellite. */
+@media (max-width: 960px) { .city-image-nav:has(.walk-minutes, .flow-pick, nav, [aria-label="Weather over the 3D view"]) .sky-pick { display: none; } }

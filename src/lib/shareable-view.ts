@@ -13,6 +13,7 @@
 import type { BasemapId } from '../config/cities'
 import { WEATHERS, type WeatherChoice } from './weather-fx'
 
+import type { Sky } from '../data/sky'
 import type { CityElement } from '../data/city-image'
 import type { Flow, Ground, Structure } from './form-layers'
 
@@ -38,6 +39,7 @@ export interface ParsedShareView {
   hour: number
   weather: WeatherChoice
   is3d: boolean
+  sky: Sky | null
   cities: string[]
 }
 
@@ -56,6 +58,7 @@ export interface SerializedShareView {
   compareHour: number
   compareWeather: WeatherChoice
   compare3d: boolean
+  compareSky?: Sky | null
   comparePaneCities: string[]
 }
 
@@ -124,6 +127,7 @@ export function parseShareView(
     el,
     min,
     hour,
+    sky: (['rain', 'cloud', 'haze'] as const).find((k) => k === p.get('sky')) ?? null,
     weather: ['live', ...WEATHERS].includes(p.get('wx') ?? '') ? (p.get('wx') as WeatherChoice) : 'off',
     is3d: p.get('3d') === '1',
     cities,
@@ -151,6 +155,7 @@ export function serializeShareView(state: SerializedShareView): string {
       p.set('min', String(Math.max(1, Math.min(12, Math.round(state.compareMinutes)))))
     }
     if (state.compare3d) p.set('3d', '1')
+    if (state.compareSky) p.set('sky', state.compareSky)
     if (state.compare3d && state.compareWeather !== 'off') p.set('wx', state.compareWeather)
 
     const paneCities = state.comparePaneCities

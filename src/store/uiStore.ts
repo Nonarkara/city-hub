@@ -1,5 +1,6 @@
 import type { CityElement } from '../data/city-image'
 import type { Flow, Ground, Structure } from '../lib/form-layers'
+import type { Sky } from '../data/sky'
 import type { Weather, WeatherChoice } from '../lib/weather-fx'
 import { create } from 'zustand'
 import type { BasemapId } from '../config/cities'
@@ -36,6 +37,9 @@ interface UIStore {
   compareFlow: Flow
   compareElement: CityElement | 'all'
   compare3d: boolean
+  /** Weather over the region. It has its own scale, so it replaces ground and on-top. */
+  compareSky: Sky | null
+  setCompareSky: (sky: Sky | null) => void
   compareMinutes: number
   /** Weather drawn over the 3D view. */
   compareWeather: WeatherChoice
@@ -116,6 +120,8 @@ export const useUIStore = create<UIStore>()((set) => ({
   compareMinutes: 10,
   compareHour: 15,
   compareWeather: 'off',
+  compareSky: null,
+  setCompareSky: (sky) => set(sky ? { compareSky: sky, compareGround: null, compareOver: null, compare3d: false } : { compareSky: null }),
   cockpitWeather: null,
   comparePaneCities: [],
   panePick: null,
@@ -147,16 +153,17 @@ export const useUIStore = create<UIStore>()((set) => ({
   setForecastOpen: (v) => set({ forecastOpen: v }),
   setIntelOpen: (v) => set({ intelOpen: v }),
   setActiveWadaPlateId: (id) => set({ activeWadaPlateId: id }),
-  setCompareGround: (g) => set({ compareGround: g }),
-  setCompareOver: (o) => set({ compareOver: o }),
+  setCompareGround: (g) => set(g ? { compareGround: g, compareSky: null } : { compareGround: g }),
+  setCompareOver: (o) => set(o ? { compareOver: o, compareSky: null } : { compareOver: o }),
   setCompareFlow: (f) => set({ compareFlow: f }),
   openCompare: (layer) => set({
     splitOpen: true,
+    compareSky: null,
     compareGround: layer === 'figure' || layer === 'green' || layer === 'shade' ? layer : null,
     compareOver: layer === 'move' || layer === 'syntax' || layer === 'image' ? layer : null,
   }),
   setCompareElement: (el) => set({ compareElement: el }),
-  setCompare3d: (v) => set({ compare3d: v }),
+  setCompare3d: (v) => set(v ? { compare3d: v, compareSky: null } : { compare3d: v }),
   setCompareWeather: (w) => set({ compareWeather: w }),
   setCockpitWeather: (w) => set({ cockpitWeather: w }),
   setCompareHour: (h) => set({ compareHour: Math.max(7, Math.min(18, Math.round(h))) }),
