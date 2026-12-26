@@ -1335,12 +1335,12 @@ async function addEarthquakeTmd(map: MapLibre) {
     },
     layout: { 'visibility': 'none' },
   })
-  // Pulse animation for events felt in Bangkok
+  // Ring around events near Bangkok
   map.addLayer({
     id: 'ly-earthquake-tmd-pulse',
     type: 'circle',
     source: 'src-earthquake-tmd',
-    filter: ['==', ['get', 'feltInBangkok'], true],
+    filter: ['==', ['get', 'nearBangkok'], true],
     paint: {
       'circle-radius': [
         'interpolate', ['linear'], ['get', 'magnitude'],

@@ -75,7 +75,7 @@ function spreadText<T>(
   return {
     low,
     high,
-    text: `${high.city.name} (${fmt(high.value)}) vs ${low.city.name} (${fmt(low.value)})`,
+    text: `${high.city.name} ${fmt(high.value)} highest, ${low.city.name} ${fmt(low.value)} lowest`,
   }
 }
 
@@ -131,7 +131,7 @@ export function buildCompareSummary(input: CompareSummaryInput): CompareSummary 
     caveat = 'Space syntax: angular segment model (800 m radius, Overture/OSM), not a count of people.'
     const sp = spreadText(ready, (v) => `${Math.round(v)}%`)
     if (sp) {
-      headline = `Busiest tenth of streets carries ${sp.text} of modelled walking.`
+      headline = `Modelled walking on the busiest tenth of streets: ${sp.text}.`
     } else if (ready.length === 1) {
       headline = `${ready[0].city.name}: busiest tenth carries ${Math.round(ready[0].value)}% of modelled walking.`
     } else {
@@ -151,7 +151,7 @@ export function buildCompareSummary(input: CompareSummaryInput): CompareSummary 
     caveat = 'Walking reach assumes flat ground at 4.8 km/h over Overture/OSM streets; excludes hills and signal waits.'
     const sp = spreadText(ready, (v) => `${Math.round(v)}%`)
     if (sp) {
-      headline = `In ${minutes} min on foot, reach spans ${sp.text} of the open circle.`
+      headline = `Reach in ${minutes} min on foot, share of the open circle: ${sp.text}.`
     } else if (ready.length === 1) {
       headline = `${ready[0].city.name} reaches ${Math.round(ready[0].value)}% of the open circle in ${minutes} min.`
     } else {
@@ -170,7 +170,7 @@ export function buildCompareSummary(input: CompareSummaryInput): CompareSummary 
       })
       if (ready.length < total) progress = `${ready.length}/${total} LOADED`
       const sp = spreadText(ready, (v) => `${Math.round(v)} km`)
-      if (sp) headline = `Mapped main paths span ${sp.text} inside each 4 × 4 km square.`
+      if (sp) headline = `Mapped main paths in each 4 × 4 km square: ${sp.text}.`
       else if (ready.length === 1) headline = `${ready[0].city.name}: ${Math.round(ready[0].value)} km of named paths mapped.`
       else headline = 'Reading mapped Lynch elements…'
       for (const r of ready) {
@@ -200,7 +200,7 @@ export function buildCompareSummary(input: CompareSummaryInput): CompareSummary 
     if (pending > 0) progress = `${total - pending}/${total} READ`
     caveat = 'Building heights only (some estimated); trees and unknown heights cast no shadow.'
     const sp = spreadText(ready, fmtPct)
-    if (sp) headline = `At ${hour}:00 local, open ground in shade spans ${sp.text}.`
+    if (sp) headline = `Open ground in shade at ${hour}:00 local: ${sp.text}.`
     else if (ready.length === 1) headline = `${ready[0].city.name}: ${fmtPct(ready[0].value)} of open ground shaded at ${hour}:00 local.`
     else headline = 'Computing building shadows from known heights…'
     for (const r of ready) detailLines.push(`- ${r.city.name}: ${fmtPct(r.value)} shaded at ${hour}:00`)
@@ -212,7 +212,7 @@ export function buildCompareSummary(input: CompareSummaryInput): CompareSummary 
     if (ready.length < total) progress = `${ready.length}/${total} LOADED`
     caveat = 'Overture Maps + OSM footprints inside a central 2 × 2 km square.'
     const sp = spreadText(ready, fmtPct)
-    if (sp) headline = `Built ground coverage spans ${sp.text}.`
+    if (sp) headline = `Built ground: ${sp.text}.`
     else if (ready.length === 1) headline = `${ready[0].city.name}: ${fmtPct(ready[0].value)} built footprint coverage.`
     else headline = 'Reading building outlines…'
     for (const r of ready) detailLines.push(`- ${r.city.name}: ${fmtPct(r.value)} built (${r.b.count.toLocaleString('en')} buildings)`)
@@ -224,7 +224,7 @@ export function buildCompareSummary(input: CompareSummaryInput): CompareSummary 
     if (ready.length < total) progress = `${ready.length}/${total} LOADED`
     caveat = 'ESA WorldCover 2021 (10 m satellite); measures canopy/cover, not public gate access.'
     const sp = spreadText(ready, fmtPct)
-    if (sp) headline = `Satellite green cover spans ${sp.text}.`
+    if (sp) headline = `Satellite green cover: ${sp.text}.`
     else if (ready.length === 1) headline = `${ready[0].city.name}: ${fmtPct(ready[0].value)} green cover.`
     else headline = 'Reading ESA WorldCover tiles…'
     for (const r of ready) detailLines.push(`- ${r.city.name}: ${fmtPct(r.value)} green (${fmtPct(r.g.treePct)} trees)`)

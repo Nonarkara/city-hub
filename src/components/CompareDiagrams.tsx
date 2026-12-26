@@ -600,15 +600,14 @@ function CompareSummaryTile({
           {copied ? 'COPIED' : 'COPY BRIEF'}
         </button>
       </div>
-      <p className="bento-summary-line">{summary.headline}</p>
-      {(summary.groundSummary || summary.progress) && (
-        <div className="bento-ground-row" aria-label={summary.groundSummary?.label ?? 'Status'}>
+      {/* The count belongs to the sentence above, not to the ground chips below. */}
+      <p className="bento-summary-line">{summary.headline}{summary.progress && <span className="bento-tag bento-tag--progress"> {summary.progress}</span>}</p>
+      {summary.groundSummary && (
+        <div className="bento-ground-row" aria-label={summary.groundSummary.label}>
           <div className="bento-head">
-            <span className="bento-tag">{summary.groundSummary?.label ?? 'STATUS'}</span>
-            {summary.progress && <span className="bento-tag bento-tag--progress">{summary.progress}</span>}
+            <span className="bento-tag">{summary.groundSummary.label}</span>
           </div>
-          {summary.groundSummary && (
-            <div className="bento-ground-items">
+          <div className="bento-ground-items">
               {summary.groundSummary.rows.map((r) => (
                 <button
                   key={r.id}
@@ -623,8 +622,7 @@ function CompareSummaryTile({
                   <strong>{r.value}</strong>
                 </button>
               ))}
-            </div>
-          )}
+          </div>
         </div>
       )}
     </section>

@@ -1,16 +1,10 @@
 import { expect, test } from '@playwright/test'
 import { evictOldEntries, persistentCachedFetch } from '../src/lib/persistent-cache'
 
-test('evictOldEntries drops oldest records beyond maxEntries', () => {
-  const entries = [
-    { key: 'a', storedAt: 100 },
-    { key: 'b', storedAt: 400 },
-    { key: 'c', storedAt: 200 },
-    { key: 'd', storedAt: 300 },
-  ]
-  expect(evictOldEntries(entries, 2)).toEqual(['c', 'a'])
-  expect(evictOldEntries(entries, 4)).toEqual([])
-  expect(evictOldEntries(entries, 10)).toEqual([])
+test('evictOldEntries drops the oldest keys beyond maxEntries', () => {
+  expect(evictOldEntries(['a', 'c', 'd', 'b'], 2)).toEqual(['a', 'c'])
+  expect(evictOldEntries(['a', 'c'], 2)).toEqual([])
+  expect(evictOldEntries(['a'], 0)).toEqual(['a'])
 })
 
 test('persistentCachedFetch degrades gracefully without indexedDB and caches in memory', async () => {

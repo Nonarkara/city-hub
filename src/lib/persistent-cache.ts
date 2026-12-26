@@ -8,7 +8,7 @@
 import { cachedFetch, invalidateCache } from './cached-fetch'
 
 const DB_NAME = 'city-hub-form-cache'
-const DB_VERSION = 1
+const DB_VERSION = 2
 const STORE_NAME = 'entries'
 export const DEFAULT_MAX_ENTRIES = 32
 
@@ -18,17 +18,9 @@ export interface StoredCacheRecord<T = unknown> {
   storedAt: number
 }
 
-/** Pure LRU eviction selector: returns keys that should be dropped. */
-export function evictOldEntries(
-  entries: Array<{ key: string; storedAt: number }>,
-  maxEntries = DEFAULT_MAX_ENTRIES,
-): string[] {
-  if (maxEntries <= 0) return entries.map((e) => e.key)
-  if (entries.length <= maxEntries) return []
-  return [...entries]
-    .sort((a, b) => b.storedAt - a.storedAt)
-    .slice(maxEntries)
-    .map((e) => e.key)
+/** Keys to drop, given every key oldest first. */
+export function evictOldEntries<K>(oldestFirst: K[], maxEntries = DEFAULT_MAX_ENTRIES): K[] {
+  return oldestFirst.slice(0, Math.max(0, oldestFirst.length - maxEntries))
 }
 
 function hasIndexedDb(): boolean {
@@ -45,11 +37,13 @@ function openDb(): Promise<IDBDatabase | null> {
         const req = indexedDB.open(DB_NAME, DB_VERSION)
         req.onupgradeneeded = () => {
           const db = req.result
-          if (!db.objectStoreNames.contains(STORE_NAME)) {
-            db.createObjectStore(STORE_NAME, { keyPath: 'key' })
-          }
+          // A cache: an older shape is thrown away, not migrated.
+          if (db.objectStoreNames.contains(STORE_NAME)) db.deleteObjectStore(STORE_NAME)
+          db.createObjectStore(STORE_NAME, { keyPath: 'key' }).createIndex('storedAt', 'storedAt')
         }
-        req.onsuccess = () => resolve(req.result)
+        // Let a newer tab upgrade instead of waiting on this one.
+        req.onsuccess = () => { req.result.onversionchange = () => req.result.close(); resolve(req.result) }
+        req.onblocked = () => resolve(null)
         req.onerror = () => resolve(null)
       } catch {
         resolve(null)
@@ -86,11 +80,10 @@ async function writePersistent<T>(key: string, data: T, maxEntries = DEFAULT_MAX
       const tx = db.transaction(STORE_NAME, 'readwrite')
       const store = tx.objectStore(STORE_NAME)
       store.put({ key, data, storedAt: Date.now() } satisfies StoredCacheRecord<T>)
-      const allReq = store.getAll()
-      allReq.onsuccess = () => {
-        const all = (allReq.result as StoredCacheRecord[]) ?? []
-        const drop = evictOldEntries(all, maxEntries)
-        for (const k of drop) store.delete(k)
+      // Keys only: reading the values would load tens of MB to delete one.
+      const keys = store.index('storedAt').getAllKeys()
+      keys.onsuccess = () => {
+        for (const k of evictOldEntries(keys.result, maxEntries)) store.delete(k)
       }
       tx.oncomplete = () => resolve()
       tx.onerror = () => resolve()

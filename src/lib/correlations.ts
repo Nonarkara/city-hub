@@ -129,14 +129,15 @@ export function computeCorrelations(
   }
 
   // ── 5. Earthquake proximity alert ──────────────────────────────────────────
-  const feltQuakes = earthquakes.filter((e) => e.feltInBangkok && e.magnitude >= 4)
-  if (feltQuakes.length > 0) {
-    const latest = feltQuakes[0]
+  const nearQuakes = earthquakes.filter((e) => e.nearBangkok && e.magnitude >= 4)
+  if (nearQuakes.length > 0) {
+    const latest = nearQuakes[0]
+    const day = new Date(latest.datetime).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Bangkok' })
     insights.push({
-      id: 'earthquake-felt-bangkok',
+      id: 'earthquake-near-bangkok',
       severity: latest.magnitude >= 5 ? 'high' : 'medium',
-      headline: `Earthquake M${latest.magnitude.toFixed(1)} felt in Bangkok`,
-      detail: `TMD reports M${latest.magnitude.toFixed(1)} at ${latest.distanceKmFromBkk}km distance, depth ${latest.depthKm}km. ${latest.magnitude >= 5 ? 'Inspect critical infrastructure — BTS/MRT, elevated roads, high-rise buildings.' : 'Monitor for aftershocks. No immediate action required unless structural damage reported.'}`,
+      headline: `M${latest.magnitude.toFixed(1)} earthquake ${latest.distanceKmFromBkk} km from Bangkok, ${day}`,
+      detail: `TMD reports M${latest.magnitude.toFixed(1)}, depth ${latest.depthKm} km. TMD does not say whether it was felt in the city.`,
       sources: ['TMD'],
       confidence: 0.95,
     })

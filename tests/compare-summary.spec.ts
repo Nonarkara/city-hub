@@ -50,7 +50,7 @@ test('compare summary handles move, shade (<50% known omitted), figure, green, a
     minutes: 6,
     hour: 12,
   })
-  expect(move.headline).toContain('Kranj (52%) vs Bangkok (30%)')
+  expect(move.headline).toContain('Kranj 52% highest, Bangkok 30% lowest')
   expect(move.progress).toBeUndefined()
 
   const shade = buildCompareSummary({
@@ -83,5 +83,5 @@ test('compare summary handles move, shade (<50% known omitted), figure, green, a
     minutes: 10,
     hour: 12,
   })
-  expect(green.headline).toContain('Kranj (48%) vs Bangkok (14%)')
+  expect(green.headline).toContain('Kranj 48% highest, Bangkok 14% lowest')
 })

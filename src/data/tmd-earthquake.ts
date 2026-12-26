@@ -10,9 +10,9 @@
  * Early warning and seismic monitoring saves lives.
  */
 import { cachedFetch } from '../lib/cached-fetch'
-import { timeoutSignal } from './source-registry'
+import { timeoutSignal } from '../lib/request-timeout'
 
-const PROXY = import.meta.env.VITE_PROXY_URL as string | undefined
+const PROXY = import.meta.env?.VITE_PROXY_URL as string | undefined
 const BASE = PROXY ? `${PROXY}/tmd-earthquake` : 'https://data.tmd.go.th/api/DailySeismicEvent/v1'
 
 const TTL = 5 * 60 * 1000 // 5 min — earthquakes are rare but important
@@ -26,7 +26,7 @@ export interface EarthquakeEvent {
   locationTH: string
   locationEN: string
   datetime: string
-  feltInBangkok: boolean
+  nearBangkok: boolean
   distanceKmFromBkk: number
 }
 
@@ -66,43 +66,38 @@ function magnitudeLabel(mag: number): string {
   return 'great'
 }
 
+/** TMD's list runs from 1 January, so only the last week counts as news.
+ *  "Near" is our distance rule; TMD does not say what was felt where. */
+export function readTmd(data: unknown, now = Date.now()): EarthquakeEvent[] {
+  const list = (data as { DailyEarthquakes?: Array<Record<string, string>> } | null)?.DailyEarthquakes
+  // A reply without the list is a broken feed, not a quiet week.
+  if (!Array.isArray(list)) throw new Error('TMD Earthquake: no list in the reply')
+  return list.flatMap((e) => {
+    const lat = Number(e.Latitude), lng = Number(e.Longitude), magnitude = Number(e.Magnitude)
+    const at = Date.parse(`${String(e.DateTimeUTC).replace(' ', 'T')}Z`)
+    if (!lat || !lng || !magnitude || !(now - at < 7 * 86_400_000)) return []
+    const distance = distanceKm(BKK_LAT, BKK_LNG, lat, lng)
+    return [{
+      id: `${at}-${lat}-${lng}`,
+      magnitude,
+      depthKm: Number(e.Depth ?? 0),
+      lat,
+      lng,
+      locationTH: String(e.OriginThai ?? ''),
+      locationEN: /\(([^)]*)\)/.exec(e.OriginThai ?? '')?.[1] ?? '',
+      datetime: new Date(at).toISOString(),
+      nearBangkok: distance < 500 && magnitude >= 4,
+      distanceKmFromBkk: Math.round(distance),
+    }]
+  }).sort((a, b) => b.datetime.localeCompare(a.datetime))
+}
+
 export async function fetchTmdEarthquakes(): Promise<EarthquakeEvent[]> {
   return cachedFetch('tmd/earthquakes', async () => {
-    const url = `${BASE}/`
-    const res = await fetch(url, { signal: timeoutSignal(15_000) })
+    // TMD's published open-access parameters; without them the reply is empty.
+    const res = await fetch(`${BASE}/?uid=api&ukey=api12345&format=json`, { signal: timeoutSignal(15_000) })
     if (!res.ok) throw new Error(`TMD Earthquake ${res.status}`)
-    const data = await res.json()
-
-    const events: EarthquakeEvent[] = []
-    const rawEvents = data?.EarthquakeEvent ?? data?.events ?? data?.data ?? []
-    const eventArray = Array.isArray(rawEvents) ? rawEvents : [rawEvents].filter(Boolean)
-
-    for (const e of eventArray) {
-      const lat = Number(e.Latitude ?? e.lat ?? 0)
-      const lng = Number(e.Longitude ?? e.lng ?? e.lon ?? 0)
-      const mag = Number(e.Magnitude ?? e.magnitude ?? 0)
-      if (!lat || !lng || !mag) continue
-
-      const dist = distanceKm(BKK_LAT, BKK_LNG, lat, lng)
-      const felt = dist < 500 && mag >= 4.0 // Felt if within 500km and mag >= 4
-
-      events.push({
-        id: String(e.EventID ?? e.id ?? `${lat}-${lng}-${mag}`),
-        magnitude: mag,
-        depthKm: Number(e.Depth ?? e.depth ?? 0),
-        lat,
-        lng,
-        locationTH: String(e.ThaiLocation ?? e.locationTH ?? e.location ?? ''),
-        locationEN: String(e.EnglishLocation ?? e.locationEN ?? ''),
-        datetime: String(e.OriginDateTime ?? e.datetime ?? e.date ?? ''),
-        feltInBangkok: felt,
-        distanceKmFromBkk: Math.round(dist),
-      })
-    }
-
-    // Sort by most recent (assuming datetime format allows string sort)
-    events.sort((a, b) => b.datetime.localeCompare(a.datetime))
-    return events
+    return readTmd(await res.json())
   }, TTL)
 }
 
@@ -123,23 +118,11 @@ export async function fetchEarthquakeGeoJSON(): Promise<GeoJSON.FeatureCollectio
         locationTH: e.locationTH,
         locationEN: e.locationEN,
         datetime: e.datetime,
-        feltInBangkok: e.feltInBangkok,
+        nearBangkok: e.nearBangkok,
         distanceKmFromBkk: e.distanceKmFromBkk,
         level: magnitudeLabel(e.magnitude),
         color: magnitudeColor(e.magnitude),
       },
     })),
   }
-}
-
-/** Get only recent significant events (last 7 days, mag >= 3.5) */
-export async function fetchRecentSignificantEarthquakes(): Promise<EarthquakeEvent[]> {
-  const all = await fetchTmdEarthquakes()
-  const cutoff = new Date()
-  cutoff.setDate(cutoff.getDate() - 7)
-  return all.filter((e) => {
-    if (e.magnitude < 3.5) return false
-    const d = new Date(e.datetime)
-    return d >= cutoff
-  })
 }
