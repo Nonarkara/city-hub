@@ -49,7 +49,7 @@ export function measuresCsv(cities: Array<{ id: string; name: string; countryNam
   const safe = (name: string) => (/^[=+\-@\t\r]/.test(name) ? `'${name}` : name)
   for (const city of cities) for (const m of MEASURES) {
     const r = readings[city.id] ?? {}, v = m.value(r)
-    rows.push([safe(city.name), String(city.center[1]), String(city.center[0]), 'central 2 x 2 km', m.label, v == null ? '' : v.toFixed(m.digits), m.unit, v == null ? 'no data' : m.source(r), today])
+    rows.push([safe(city.name), String(city.center[1]), String(city.center[0]), /\.site\.| · site/.test(`${city.id}${city.name}`) ? 'chosen 2 x 2 km' : 'central 2 x 2 km', m.label, v == null ? '' : v.toFixed(m.digits), m.unit, v == null ? 'no data' : m.source(r), today])
   }
   if (slic) for (const city of cities) {
     const found = findSlic(slic.cities, city)

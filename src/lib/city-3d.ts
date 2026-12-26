@@ -63,7 +63,7 @@ export function coverageLine(city: Pick<CityConfig, 'id' | 'name'>, outlines?: O
   const guessed = c.satellite + (c.estimated ?? 0)
   const n = (v: number) => v.toLocaleString('en')
   const date = new Date(c.osmDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
-  return `Building heights: ${n(c.height + c.floors)} recorded, ${guessed ? `${n(guessed)} estimated from satellite, ` : ''}${n(c.unknown)} unknown and drawn flat. ${outlines ? 'Central 2 × 2 km. Overture Maps' : 'OpenStreetMap'}, ${date}.`
+  return `Building heights: ${n(c.height + c.floors)} recorded, ${guessed ? `${n(guessed)} estimated from satellite, ` : ''}${n(c.unknown)} unknown and drawn flat. ${outlines ? 'This 2 × 2 km. Overture Maps' : 'OpenStreetMap'}, ${date}.`
 }
 
 export function describeHeight(props: { h?: number; src?: HeightSource; by?: string }): { value: string; source: string } {

@@ -51,7 +51,7 @@ export function MeasureBoard({ cities, colorFor }: { cities: CityConfig[]; color
       {open && MEASURES.map((m) => (
         <Strip key={m.id} id={m.id} label={m.label} unit={m.unit} digits={m.digits} from={m.from} colorFor={colorFor} rows={cities.map((c) => ({ c, v: m.value(at(c)) }))} />
       ))}
-      {open && <p className="measure-note">Each city’s central 2 × 2 km, not the whole city. Strips start at zero, detour at 1. — means it could not be read.</p>}
+      {open && <p className="measure-note">Each city’s central (or chosen) 2 × 2 km, not the whole city. Strips start at zero, detour at 1. — means it could not be read.</p>}
       {open && slic && <>
         <div className="bento-head measure-slic-head"><span className="bento-k">SLIC INDEX</span><span className="bento-tag">{slic.updatedAt.slice(0, 10)}</span></div>
         {SLIC_ROWS.map((row) => (

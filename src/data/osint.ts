@@ -126,7 +126,9 @@ async function wikiSummaryByTitle(title: string): Promise<WikiSummary | null> {
 }
 
 /** English Wikipedia lead for a city. Cached a day — the article does not move. */
-export async function fetchWikiSummary(city: Pick<CityConfig, 'name' | 'countryName'>): Promise<WikiSummary | null> {
+export async function fetchWikiSummary(from: Pick<CityConfig, 'name' | 'countryName'>): Promise<WikiSummary | null> {
+  // A chosen square has no article of its own: read its city's.
+  const city = { name: from.name.replace(/ · site( \d+)?$/, ''), countryName: from.countryName }
   const key = `wiki/summary/${city.name}/${city.countryName}`
   return cachedFetch(key, async () => {
     const title =

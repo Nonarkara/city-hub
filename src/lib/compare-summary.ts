@@ -212,7 +212,7 @@ export function buildCompareSummary(input: CompareSummaryInput): CompareSummary 
       return b ? [{ city: c, value: b.builtPct, b }] : []
     })
     if (ready.length < total) progress = `${ready.length}/${total} LOADED`
-    caveat = 'Overture Maps + OSM footprints inside a central 2 × 2 km square.'
+    caveat = 'Overture Maps + OSM footprints inside a 2 × 2 km square.'
     const sp = spreadText(ready, fmtPct)
     if (sp) headline = `Built ground: ${sp.text}.`
     else if (ready.length === 1) headline = `${ready[0].city.name}: ${fmtPct(ready[0].value)} built footprint coverage.`

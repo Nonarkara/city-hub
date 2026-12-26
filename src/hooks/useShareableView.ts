@@ -22,7 +22,7 @@ export function useShareableView() {
     applied.current = true
     const cs = useCityStore.getState()
     const us = useUIStore.getState()
-    for (const packed of new URLSearchParams(window.location.search).getAll('typed').slice(0, 8)) {
+    for (const packed of new URLSearchParams(window.location.search).getAll('typed').slice(0, 9)) {
       const city = unpackCity(packed)
       if (city) cs.addCustomCity(city, false)
     }

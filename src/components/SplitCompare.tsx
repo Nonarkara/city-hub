@@ -34,6 +34,7 @@ import { FORM_WINDOW_M, fetchFormBuildings, fetchFormGreen, squareAround, type F
 import { fetchCityStops, fetchCityWalk, MAX_MINUTES, WALK_M_PER_MIN, type CityStops, type CityWalk } from '../data/city-walk'
 import { fetchFleet, FLEETS, follow, pace, type Track } from '../data/live-fleet'
 import { CitySearch } from './CitySearch'
+import { isSite, rootId, siteCity } from '../lib/typed-cities'
 import { PaneSky } from './PaneSky'
 import { SKIES, SKY_MPP, type Sky } from '../data/sky'
 import { fetchCityShade, LOW_HOUSE_M, SHADE_HOURS, type CityShade } from '../data/city-shade'
@@ -364,7 +365,7 @@ const inSquare = (city: CityConfig, tracks: Map<string, Track>) => {
 /** The fourth figure of the movement view: what the city publishes, or that it does not. */
 function liveRow(city: CityConfig, live: Live | null): [string, string, string] {
   if (!live) return ['Live', '—', 'no open feed']
-  const { kind } = FLEETS[city.id]
+  const { kind } = FLEETS[rootId(city.id)]
   const label = { transit: 'Transit', bikes: 'Bikes', taxis: 'Free taxis' }[kind]
   if (live.failed) return [label, '—', 'feed not working']
   if (!live.tracks.size) return [label, '…', 'now']
@@ -409,7 +410,7 @@ function FormDock({ city, name, lens, form: { buildings: b, green: g, walk: w, s
   ]
   return (
     <div className="split-pane-stats" aria-label={`${city.name} measured form`}>
-      <strong className="split-pane-city">{name}<small>{sunlit ? `${atLocalHour(city.timezone, hour).toLocaleDateString('en-GB', { timeZone: city.timezone, day: 'numeric', month: 'short' })}, ${hour}:00 there` : 'central 2 × 2 km'}{lens === 'move' && !sunlit && city.timezone && `, ${new Date().toLocaleTimeString('en-GB', { timeZone: city.timezone, hour: '2-digit', minute: '2-digit' })} there`}</small></strong>
+      <strong className="split-pane-city">{name}<small>{sunlit ? `${atLocalHour(city.timezone, hour).toLocaleDateString('en-GB', { timeZone: city.timezone, day: 'numeric', month: 'short' })}, ${hour}:00 there` : `${isSite(city) ? 'chosen' : 'central'} 2 × 2 km`}{lens === 'move' && !sunlit && city.timezone && `, ${new Date().toLocaleTimeString('en-GB', { timeZone: city.timezone, hour: '2-digit', minute: '2-digit' })} there`}</small></strong>
       {rows.map(([label, value, unit]) => (
         <div key={label} className="split-pane-stat">
           <span className="split-pane-stat-label">{label}</span>
@@ -434,7 +435,7 @@ function formLine(lens: FormLens, { buildings: b, green: g, walk: w, shade: d, s
       : 'A model, not a count: dots walk the ways with the least turning, about 800 m.'
   if (lens === 'move') {
     const ink = paper ? 'Black' : 'White'
-    const black = live && !live.failed ? { transit: ` ${ink}: buses, trams.`, bikes: ` ${ink}: bikes to hire.`, taxis: ` ${ink}: free taxis.` }[FLEETS[city.id].kind] : ''
+    const black = live && !live.failed ? { transit: ` ${ink}: buses, trams.`, bikes: ` ${ink}: bikes to hire.`, taxis: ` ${ink}: free taxis.` }[FLEETS[rootId(city.id)].kind] : ''
     return (w === undefined ? 'Reading the street network…' : w === null ? 'No street network came back.'
       : `Amber: reached on foot. Grey: not reached in time. Ring: with nothing in the way. Small circles: stops.${black}`) + heights
   }
@@ -531,7 +532,7 @@ export function CompareMapPane({
   const paper = ground !== null
   const study = ground || formLens ? FORM_WINDOW_M : cityElement ? STUDY_WINDOW_M : null
   const form = useCityForm(city, ground, over, view3d && !city.buildings3dUrl)
-  const fleet = useFleet(city.id, formLens === 'move')
+  const fleet = useFleet(rootId(city.id), formLens === 'move')
   const when = useMemo(() => (ground === 'shade' ? atLocalHour(city.timezone, hour) : new Date()), [ground, hour, city, view3d])
   const sun = useMemo(() => sunAt(when, city.center), [when, city])
   /** What falls in front of this map: only over the photo, and only in 3D. */
@@ -807,7 +808,8 @@ export function CompareMapPane({
     const map = mapRef.current
     if (!map || curCity.current === state.cityId) return
     curCity.current = state.cityId
-    onCity(state.id, sky ? SKY_MPP : study ? studyScale(map, study, view3d && study === FORM_WINDOW_M) : temporal ? COARSE_LENS_MPP : undefined)
+    onCity(state.id, sky ? SKY_MPP : study ? studyScale(map, study, view3d && study === FORM_WINDOW_M) : temporal ? COARSE_LENS_MPP : keepScale.current)
+    keepScale.current = undefined
   }, [state.cityId, city.center, city.zoom])
 
   // Weather needs the whole region; put the street view back when it goes.
@@ -840,7 +842,7 @@ export function CompareMapPane({
   useEffect(() => {
     const map = mapRef.current
     if (!map || !(ground || over)) return
-    return keepForm(map, ground, over, city.center, { ...form, credit: FLEETS[city.id]?.credit }, now)
+    return keepForm(map, ground, over, city.center, { ...form, credit: FLEETS[rootId(city.id)]?.credit }, now)
   }, [ground, over, city, form.buildings, form.green, form.walk, form.stops, form.shade, form.syntax, view3d])
 
   useEffect(() => {
@@ -872,6 +874,35 @@ export function CompareMapPane({
     return () => { map.off('sourcedata', fold) }
   }, [!!formLens])
 
+  // Panned to a neighbourhood: offer to move the measured square there.
+  const [away, setAway] = useState(false)
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || cooperative) return
+    const check = () => {
+      const { lng, lat } = map.getCenter()
+      const at = toGround({ center: [lng, lat], zoom: map.getZoom(), bearing: 0, pitch: 0 }, city.center)
+      const root = cities.find((c) => c.id === rootId(city.id))
+      const far = root ? toGround({ center: [lng, lat], zoom: 0, bearing: 0, pitch: 0 }, root.center) : null
+      // Further than 30 km it is not this city's ground to name.
+      setAway(Math.hypot(at.east, at.north) > 250 && at.mpp <= 40 && !(far && Math.hypot(far.east, far.north) > 30_000))
+    }
+    check()
+    map.on('moveend', check)
+    return () => { map.off('moveend', check) }
+  }, [city.center, cooperative])
+  const keepScale = useRef<number | undefined>(undefined)
+  const measureHere = () => {
+    const map = mapRef.current
+    if (!map) return
+    const { lng, lat } = map.getCenter()
+    const site = siteCity(city, [lng, lat], cities)
+    // Linked maps share their offset from centre: bring them home first.
+    keepScale.current = study ? undefined : metresPerPixel(lat, map.getZoom())
+    onHome(state.id, study ? studyScale(map, study, view3d && study === FORM_WINDOW_M) : keepScale.current)
+    onChange({ ...state, cityId: useCityStore.getState().addCustomCity(site, false) })
+    setAway(false)
+  }
   const weatherNote = effects && <span className="weather-note">{weather !== 'live' ? `Simulated ${WEATHER_NAME[weather as Weather]}, not a reading. `
     : !live?.weather ? (liveLoading || !live ? 'Reading the weather… ' : 'No weather reading came back. ')
       : `Now: ${falling ? WEATHER_NAME[falling] : 'nothing falling'}, ${Math.round(live.weather.temp)} °C. Open-Meteo. `}</span>
@@ -899,6 +930,10 @@ export function CompareMapPane({
     <div className={`split-pane ${highlighted ? 'split-pane--highlighted' : ''}`}>
       <div className="split-pane-map" ref={containerRef} />
       {sky && <PaneSky map={mapRef} sky={sky} center={city.center} />}
+      {away && !sky && <>
+        <i className="measure-cross" aria-hidden />
+        <button type="button" className="measure-here" onClick={measureHere}>Measure here</button>
+      </>}
 
       {typing && (
         <div className="pane-search" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setTyping(false) }}>

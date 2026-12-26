@@ -429,3 +429,21 @@ test('a sky layer widens every map to the region, says when it was taken, and le
   await expect(page.locator('.split-pane-sky')).toHaveCount(0)
   await expect(page).not.toHaveURL(/sky=/)
 })
+
+test('pan to a neighbourhood, press Measure here, and the square and the link move with it', async ({ page }) => {
+  await open(page, '/?split=1')
+  const button = page.getByRole('button', { name: 'Measure here' })
+  await expect(button).toHaveCount(0)
+  const map = page.locator('.split-pane-map').first()
+  const box = (await map.boundingBox())!
+  await page.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.3)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.45, { steps: 8 })
+  await page.mouse.up()
+  await button.first().click()
+  await expect(page.locator('.pane-name').first()).toContainText('· site')
+  await expect(button).toHaveCount(0)
+  await expect(page).toHaveURL(/typed=[^&]*\.site\./)
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await expect(page.locator('.pane-name').first()).toContainText('· site')
+})

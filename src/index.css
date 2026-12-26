@@ -11205,3 +11205,5 @@
 /* Where a ruler or the weather menu needs the room, the sky waits for Satellite. */
 @media (max-width: 960px) { .city-image-nav:has(.walk-minutes, .flow-pick, nav, [aria-label="Weather over the 3D view"]) .sky-pick { display: none; } }
 @media (min-width: 961px) { .city-image-nav select.sky-pick { width: 108px; } }
+.measure-cross { position: absolute; z-index: 3; left: 50%; top: 50%; width: 17px; height: 17px; transform: translate(-50%, -50%); pointer-events: none; background: linear-gradient(var(--amber), var(--amber)) center / 100% 1px no-repeat, linear-gradient(var(--amber), var(--amber)) center / 1px 100% no-repeat; }
+.measure-here { position: absolute; z-index: 10; left: 50%; top: calc(50% + 18px); transform: translateX(-50%); min-height: 32px; padding: 0 10px; white-space: nowrap; border: 1px solid var(--amber); border-radius: 0; background: #04060b; color: var(--amber); font: 11px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; }
