@@ -3,6 +3,7 @@
 import type { FormBuildings, FormGreen } from '../data/city-form'
 import type { CityWalk } from '../data/city-walk'
 import type { CitySyntax } from './space-syntax'
+import { SLIC_ROWS, findSlic, type SlicFigures } from './slic-figures'
 
 /** `undefined` still reading; `null` could not be read. */
 export interface CityReading {
@@ -43,11 +44,19 @@ export const MEASURES: Measure[] = [
 
 const cell = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`
 
-export function measuresCsv(cities: Array<{ id: string; name: string; center: [number, number] }>, readings: Record<string, CityReading>, today: string): string {
-  const rows = [['city', 'centre_lat', 'centre_lng', 'square', 'measure', 'value', 'unit', 'source', 'exported_on']]
+export function measuresCsv(cities: Array<{ id: string; name: string; countryName?: string; center: [number, number] }>, readings: Record<string, CityReading>, today: string, slic?: { updatedAt: string; cities: SlicFigures[] } | null): string {
+  const rows = [['city', 'centre_lat', 'centre_lng', 'area', 'measure', 'value', 'unit', 'source', 'exported_on']]
+  const safe = (name: string) => (/^[=+\-@\t\r]/.test(name) ? `'${name}` : name)
   for (const city of cities) for (const m of MEASURES) {
     const r = readings[city.id] ?? {}, v = m.value(r)
-    rows.push([/^[=+\-@\t\r]/.test(city.name) ? `'${city.name}` : city.name, String(city.center[1]), String(city.center[0]), 'central 2 x 2 km', m.label, v == null ? '' : v.toFixed(m.digits), m.unit, v == null ? 'no data' : m.source(r), today])
+    rows.push([safe(city.name), String(city.center[1]), String(city.center[0]), 'central 2 x 2 km', m.label, v == null ? '' : v.toFixed(m.digits), m.unit, v == null ? 'no data' : m.source(r), today])
+  }
+  if (slic) for (const city of cities) {
+    const found = findSlic(slic.cities, city)
+    for (const row of SLIC_ROWS) {
+      const [v, level] = found ? row.of(found) : [null, 'not in SLIC']
+      rows.push([safe(city.name), String(city.center[1]), String(city.center[0]), level, row.label, v == null ? '' : v.toFixed(row.digits), row.unit, v == null ? 'no data' : `SLIC Index, published ${slic.updatedAt.slice(0, 10)}`, today])
+    }
   }
   return rows.map((row) => row.map(cell).join(',')).join('\n')
 }

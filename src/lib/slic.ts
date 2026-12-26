@@ -2,7 +2,7 @@
  * SLIC Index integration — proprietary 5-pillar AMPI scoring for 163 cities.
  *
  * Data source: src/data/slic-cityhub.ts, a compact publishable snapshot copied
- * from slic-index v3.4.0 on 2026-05-26. Re-runs offline; no fetch required.
+ * from SLIC's published file by scripts/slic-sync.mjs.
  *
  * The AMPI formula is Dr Non Arkaraprasertkul's proprietary methodology.
  * UNL has no equivalent. This is the structural intelligence layer that
@@ -34,7 +34,7 @@ export const PILLAR_LABELS: Record<PillarId, string> = {
 }
 
 export const PILLAR_DESCRIPTIONS: Record<PillarId, string> = {
-  pressure: 'Affordability vs growth tradeoff. High = under pressure.',
+  pressure: 'Affordability vs growth tradeoff. High = less pressure.',
   viability: 'Housing, climate, safety. Can people live here long-term?',
   capability: 'Transit, utilities, digital infra. Does the city work?',
   community: 'Healthcare, education, civic life. Does it care for people?',

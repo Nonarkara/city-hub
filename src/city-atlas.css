@@ -428,3 +428,5 @@
 .split-compare .split-grid--8 .split-pane-stat-value { font-size: 13px; }
 .measure-full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .measure-values > span { position: relative; }
+.measure-slic-head { padding-top: 8px; border-top: 2px solid var(--line); }
+.measure-values em { font-style: normal; font-size: 9px; color: var(--cmp-quiet); }
