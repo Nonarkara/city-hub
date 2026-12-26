@@ -11204,3 +11204,4 @@
 .city-image-nav select.sky-pick { flex: 0 0 auto; width: 58px; min-width: 0; }
 /* Where a ruler or the weather menu needs the room, the sky waits for Satellite. */
 @media (max-width: 960px) { .city-image-nav:has(.walk-minutes, .flow-pick, nav, [aria-label="Weather over the 3D view"]) .sky-pick { display: none; } }
+@media (min-width: 961px) { .city-image-nav select.sky-pick { width: 108px; } }
