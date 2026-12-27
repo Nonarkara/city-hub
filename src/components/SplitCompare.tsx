@@ -75,7 +75,7 @@ const studyScale = (map: MapLibreMap, side: number, tilted: boolean) => {
   if (pane) {
     const measured = side === FORM_WINDOW_M
     const top = measured ? pane.querySelector<HTMLElement>('.split-pane-stats')?.offsetHeight ?? 0 : 0
-    const bottom = measured ? (clientWidth < 600 ? 52 : 32) : 0
+    const bottom = measured ? (clientWidth < 600 ? 60 : 32) : 0
     map.setPadding({ top, bottom, left: 0, right: 0 })
     if (measured) return Math.max((side * (tilted ? 1.45 : 1.06)) / Math.max(1, clientWidth), (side * (tilted ? 1.15 : 1.06)) / Math.max(1, clientHeight - top - bottom))
   }
