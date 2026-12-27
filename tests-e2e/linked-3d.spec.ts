@@ -186,6 +186,7 @@ test('City image adds one row on a phone, not two', async ({ page }) => {
 })
 
 test('leaving 3D while a map is still gliding over hills keeps one scale', async ({ page }) => {
+  test.slow() // passes alone in half the limit; late in a long run a software-drawn 3D map is slower
   test.skip(test.info().project.name.includes('mobile'), 'needs a mouse flick')
   await open(page, { dem: HILLS })
   const button = page.getByRole('button', { name: '3D', exact: true })
@@ -224,6 +225,7 @@ test('on a slow phone the header is already the phone header while the maps load
 })
 
 test('the Bangkok layer list really turns the 3D buildings off and on', async ({ page }) => {
+  test.slow() // passes alone in half the limit; late in a long run a software-drawn 3D map is slower
   test.skip(test.info().project.name.includes('mobile'), 'the layer list is a sheet over the map on phones')
   await open(page, { path: '/?city=bangkok&lens=esri-imagery' })
   await page.getByRole('button', { name: 'Close compare' }).click()

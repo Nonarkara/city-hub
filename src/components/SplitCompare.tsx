@@ -1567,11 +1567,11 @@ export function SplitCompare() {
           }}><span className="nav-word">Same </span>scale</button>
           <button type="button" className="city-image-mode" aria-pressed={view3d} title="Terrain, and the buildings whose height someone recorded" onClick={toggle3d}>3D</button>
         </div>
-        {view3d && !ground && <label className="weather-pick">Weather <small>beta</small>
-          <select value={weather} aria-label="Weather over the 3D view" onChange={(e) => setWeather(e.target.value as WeatherChoice)}>
-            <option value="off">Off</option>
-            <option value="live">Live now</option>
-            {WEATHERS.map((w) => <option key={w} value={w}>{WEATHER_NAME[w][0].toUpperCase() + WEATHER_NAME[w].slice(1)}</option>)}
+        {view3d && !ground && <label className="weather-pick">
+          <select title="Weather over the 3D view, beta" value={weather} aria-label="Weather over the 3D view" onChange={(e) => setWeather(e.target.value as WeatherChoice)}>
+            <option value="off">Weather β</option>
+            <option value="live">β live now</option>
+            {WEATHERS.map((w) => <option key={w} value={w}>β {WEATHER_NAME[w]}</option>)}
           </select>
         </label>}
       </div>

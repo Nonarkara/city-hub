@@ -330,7 +330,6 @@
 /* ── Weather over the 3D view (beta) ──────────────────────────────────── */
 .weather-fx, .flow-traces { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .weather-pick { display: flex; align-items: center; gap: 6px; color: var(--cmp-quiet); font: 10px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
-.weather-pick small { color: var(--amber); font-size: 9px; }
 .weather-pick select { height: 32px; padding: 0 6px; background: var(--bg); color: var(--fg); border: 1px solid var(--line); font: 12px var(--font-body); }
 .weather-note { color: var(--amber); }
 
@@ -467,3 +466,45 @@
 .measure-values > span { position: relative; }
 .measure-slic-head { padding-top: 8px; border-top: 2px solid var(--line); }
 .measure-values em { font-style: normal; font-size: 9px; color: var(--cmp-quiet); }
+
+/* ── Thin bars: every pixel they give up is map ───────────────────────── */
+.split-compare .split-pane-stats { padding-top: 2px; padding-bottom: 2px; }
+.split-compare .split-pane-stat { display: flex; flex-flow: row wrap; align-items: baseline; align-content: flex-start; align-self: start; column-gap: 4px; }
+.split-compare .split-pane-stat-label { flex: 0 0 100%; }
+.split-pane-city small { line-height: 1.2; }
+@media (min-width: 768px) {
+  .city-image-nav { min-height: 33px; gap: 0 8px; padding: 0 8px; }
+  .city-image-nav .city-image-mode, .city-image-nav nav button { min-height: 32px; padding: 0 6px; letter-spacing: 0.06em; }
+  .city-image-nav .sky-pick { min-height: 32px; height: 32px; }
+  .city-image-nav select.sky-pick { width: 72px; }
+  .weather-pick select { max-width: 118px; }
+  .walk-minutes { gap: 6px; }
+  .walk-ruler { width: 216px; }
+}
+@media (min-width: 768px) and (max-width: 1279px) {
+  .city-image-nav .lens-k { display: none; }
+  .walk-ruler { width: 144px; }
+  .walk-ruler span:not(:nth-child(5n)) { font-size: 0; }
+}
+@container (min-width: 460px) {
+  .split-compare .split-pane-stats { grid-template-columns: 148px repeat(4, minmax(0, auto)) !important; justify-content: space-between; align-items: center; }
+  .split-compare .split-pane-city { grid-column: auto; font-size: 14px; line-height: 1.15; }
+  .split-pane-city .split-pane-stat-legend { display: none; }
+  .split-compare .split-pane-city small { display: block; margin: 1px 0 0; font-size: 10px; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+@container (min-width: 560px) {
+  .split-compare .split-pane-stats { grid-template-columns: 168px repeat(4, minmax(0, auto)) !important; }
+}
+@media (max-width: 767px) {
+  .city-image-nav .city-image-mode, .city-image-nav nav button, .view-modes .city-image-mode { min-height: 34px; }
+}
+/* A number is never cut: the place steps below it first. */
+.split-compare .split-pane-stat-reading { flex-wrap: wrap; }
+.split-compare .split-pane-stat-value { flex: none; overflow: visible; }
+/* The close button is 44 px; the readings stop short of it. */
+.split-compare .split-pane:has(.split-pane-remove) .split-pane-stats { padding-right: 46px; }
+/* The ruler's hit strip stays inside its own row. */
+.walk-ruler input { inset: -4px 0; height: 32px; }
+.walk-ruler input::-webkit-slider-runnable-track { height: 32px; }
+.walk-ruler input::-webkit-slider-thumb { height: 32px; }
+.walk-ruler input::-moz-range-thumb { height: 32px; }
