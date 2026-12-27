@@ -42,7 +42,9 @@ OVERPASS_URLS = [
     "https://overpass.kumi.systems/api/interpreter",
     "https://overpass.private.coffee/api/interpreter",
 ]
-USER_AGENT = "CityHub/0.9 (https://city-hub.pages.dev; OSM building bake)"
+_SITE = (Path(__file__).resolve().parent.parent / "src/config/site.ts").read_text()
+_URL = re.search("url: '([^']+)'", _SITE)[1]
+USER_AGENT = f"CityHub/0.9 ({_URL}; OSM building bake)"
 OVERPASS_TIMEOUT_S = 90
 
 

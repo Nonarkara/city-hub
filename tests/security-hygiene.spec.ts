@@ -8,6 +8,7 @@ import {
   validateForecastDomain,
   validateNarrateInput,
 } from '../src/lib/proxy-security'
+import { SITE } from '../src/config/site'
 
 test('escapeHtml neutralizes HTML metacharacters and quotes', () => {
   expect(escapeHtml('<script>alert("x"&\'y\')</script>')).toBe(
@@ -34,9 +35,8 @@ test('safeHttpUrl blocks javascript:, data:, control chars, and malformed URLs',
 })
 
 test('worker isAllowedOrigin permits canonical + preview origins and denies strangers', () => {
-  expect(isAllowedOrigin('https://hub.nonarkara.org')).toBe(true)
-  expect(isAllowedOrigin('https://abc123.city-hub.pages.dev')).toBe(true)
-  expect(isAllowedOrigin('https://def456.unl-city-hub.pages.dev')).toBe(true)
+  for (const origin of [SITE.url, ...SITE.alsoAt]) expect(isAllowedOrigin(origin), origin).toBe(true)
+  for (const p of SITE.pagesProjects) expect(isAllowedOrigin(`https://abc123.${p}.pages.dev`), p).toBe(true)
   expect(isAllowedOrigin('http://localhost:5173')).toBe(true)
   expect(isAllowedOrigin('http://127.0.0.1:4185')).toBe(true)
   expect(isAllowedOrigin('https://evil.example')).toBe(false)

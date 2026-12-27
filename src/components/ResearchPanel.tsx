@@ -2,6 +2,7 @@
  * Research — the argument the bar is a short form of.
  * Opens from the Research button and from the reading line.
  */
+import { SITE } from '../config/site'
 import { useEffect } from 'react'
 import { useUIStore } from '../store/uiStore'
 import { RESEARCH_SECTIONS } from '../content/research'
@@ -50,7 +51,7 @@ export function ResearchPanel() {
         ))}
 
         <footer className="research-footer">
-          <span className="research-footer-text">Dr Non Arkara · non@nonarkara.org</span>
+          <span className="research-footer-text">Dr Non Arkara · {SITE.contact}</span>
           <span className="research-footer-text">WADA PLATE 002 · YELLOW ORANGE &amp; DARK TYRIAN BLUE</span>
         </footer>
       </div>

@@ -2,7 +2,7 @@
 # The browser tests, in SHARDS parts at once (default 2), each on its own port.
 # Each part draws real maps: more parts than the machine can draw only time out.
 # A test that fails once and passes on retry is listed as flaky, not hidden.
-# Needs the network: the tests draw real maps. Once: npx playwright install chromium
+# Needs the network: the tests draw real maps. Once: npx playwright install chromium webkit
 # Fails if any part fails. Logs stay in the folder it names.
 n=${SHARDS:-2}
 logs=$(mktemp -d)

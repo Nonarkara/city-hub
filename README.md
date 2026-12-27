@@ -121,7 +121,7 @@ flowchart TB
 - Optional Firebase (SitRep drafts / ASK cloud toggle) and optional Supabase cache
 - Zustand stores; city registry in `src/config/cities.ts`
 
-The Vite alias `@shared` → `../_shared` is used by `src/data/gistda.ts` for GISTDA helpers. **That sibling folder is not in this repository.** A clone of *only* `city-hub` will not resolve those imports until `_shared/lib/gistda.js` exists next to the checkout (or you change the alias). Other layers do not go through that file.
+The Vite alias `@shared` points at `shared/` in this repository.
 
 ---
 

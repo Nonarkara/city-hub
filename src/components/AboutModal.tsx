@@ -3,6 +3,7 @@
  * Opens from the ABOUT button in the topbar.
  * Follows §12 Nonism: concrete first, philosophy last, no corporate copy.
  */
+import { SITE } from '../config/site'
 import { useEffect } from 'react'
 import { useUIStore } from '../store/uiStore'
 import { CITIES } from '../config/cities'
@@ -166,8 +167,8 @@ export function AboutModal() {
         <div className="about-footer-row">
           <a
             className="about-link"
-            href="mailto:non@nonarkara.org"
-          >non@nonarkara.org</a>
+            href={`mailto:${SITE.contact}`}
+          >{SITE.contact}</a>
           <a
             className="about-link"
             href="https://www.linkedin.com/in/drnon/"
@@ -177,7 +178,7 @@ export function AboutModal() {
         </div>
 
         <div className="about-footer-row">
-          <span className="about-footer-dim">hub.nonarkara.org</span>
+          <span className="about-footer-dim">{new URL(SITE.url).host}</span>
           <span className="about-footer-dim">self-hosted · © 2026 Non Arkaraprasertkul</span>
         </div>
       </div>

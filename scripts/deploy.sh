@@ -5,7 +5,7 @@
 # No project name is built in, so a fork can never publish over somebody else's.
 set -e
 : "${PAGES_PROJECT:?Set PAGES_PROJECT to your Cloudflare Pages project name}"
-if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+if ! git diff --quiet HEAD || [ -n "$(git ls-files --others --exclude-standard -- src public functions shared)" ]; then
   echo "Uncommitted changes. Commit first, so what is live is what is in git." >&2
   exit 1
 fi

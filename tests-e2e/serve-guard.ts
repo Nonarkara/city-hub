@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 /**
  * Fails the e2e run if the server answering on the test port is not this app.
  *
@@ -24,10 +25,12 @@ export default async function globalSetup(): Promise<void> {
       `(npm run dev -- --host 127.0.0.1 --port 4183). Underlying: ${String(err)}`,
     )
   }
-  if (!/Cityhub/i.test(html)) {
-    const title = /<title>([^<]*)<\/title>/i.exec(html)?.[1] ?? '(no title)'
+  // Our own title as written in index.html, so a renamed copy still recognises itself.
+  const titleOf = (s: string) => /<title>([^<]*)<\/title>/i.exec(s)?.[1] ?? '(no title)'
+  const title = titleOf(html)
+  if (title !== titleOf(readFileSync('index.html', 'utf8'))) {
     throw new Error(
-      `[e2e] ${baseURL} is serving "${title}", not Dr Non's Cityhub™.\n` +
+      `[e2e] ${baseURL} is serving "${title}", not this app.\n` +
       `Another project's dev server is on that port. Use the dedicated port 4183 ` +
       `rather than a shared one, or stop the other server.`,
     )

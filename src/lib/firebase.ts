@@ -28,12 +28,14 @@ const firebaseConfig = (() => {
     console.warn('[firebase] VITE_FIREBASE_* env vars missing in production build — Firebase disabled (not falling back to dev project)')
     return null
   }
-  return DEV_CONFIG
+  // A copy running under another address never borrows this project's database.
+  return SITE.url === 'https://hub.nonarkara.org' ? DEV_CONFIG : null
 })()
 
 // The Firebase SDK (~150 KB gzip) is lazy-loaded: nothing here runs at startup.
 // App + Firestore initialize on first real use (chat, action center, analytics),
 // keeping the firebase chunk off the critical path.
+import { SITE } from '../config/site'
 import type { FirebaseApp } from 'firebase/app'
 import type { Firestore } from 'firebase/firestore'
 

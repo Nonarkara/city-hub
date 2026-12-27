@@ -6,6 +6,8 @@
 export const SITE = {
   /** Where this copy lives. */
   url: 'https://hub.nonarkara.org',
+  /** Who visitors write to. */
+  contact: 'non@nonarkara.org',
   /** Every other address that serves the same copy. */
   alsoAt: ['https://city-hub.pages.dev', 'https://city.nonarkara.org', 'https://unl-city-hub.pages.dev', 'https://unl.nonarkara.org'],
   /** Cloudflare Pages projects, so their preview addresses may use the proxy. */
