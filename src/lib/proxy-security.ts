@@ -2,19 +2,16 @@
  * Pure security helpers for the City Hub Cloudflare Worker proxy.
  * Kept free of Cloudflare runtime globals so unit tests can import directly.
  */
+import { SITE } from '../config/site'
 
-const ALLOWED_ORIGINS = new Set([
-  'https://hub.nonarkara.org',
-  'https://city-hub.pages.dev',
-  'https://city.nonarkara.org',
-  'https://unl-city-hub.pages.dev',
-  'https://unl.nonarkara.org',
-])
+
+const ALLOWED_ORIGINS = new Set([SITE.url, ...SITE.alsoAt])
+const PREVIEW = new RegExp(`^https://[a-f0-9]+\\.(${SITE.pagesProjects.join('|')})\\.pages\\.dev$`)
 
 export function isAllowedOrigin(origin: string | null): boolean {
   if (!origin) return false
   if (ALLOWED_ORIGINS.has(origin)) return true
-  if (/^https:\/\/[a-f0-9]+\.(city-hub|unl-city-hub)\.pages\.dev$/.test(origin)) return true
+  if (PREVIEW.test(origin)) return true
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return true
   return false
 }

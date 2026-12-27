@@ -4,6 +4,7 @@
  * User-Agent is sent for runtimes that allow it (Workers, Node). Browsers strip
  * that header, so a 406 on the primary mirror falls through to the next one.
  */
+import { SITE } from '../../config/site'
 import { timeoutSignal } from '../request-timeout'
 import { systemClock, type Clock } from './rate-limit'
 
@@ -14,7 +15,7 @@ export const OVERPASS_MIRRORS = [
 ] as const
 
 export const OVERPASS_USER_AGENT =
-  'CityHub/0.9 (https://city-hub.pages.dev; civic place overlay)'
+  `CityHub/0.9 (${SITE.url}; civic place overlay)`
 
 /**
  * Per-attempt budget.

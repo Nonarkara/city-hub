@@ -1,10 +1,15 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { fileURLToPath, URL } from 'node:url'
+import { SITE } from './src/config/site'
 import { nominatimDevPlugin } from './src/lib/osm/nominatim-dev-plugin'
 
 export default defineConfig({
-  plugins: [react(), nominatimDevPlugin()],
+  plugins: [react(), nominatimDevPlugin(), {
+    // Link previews are read without running the app, so the address is written in at build.
+    name: 'site-address',
+    transformIndexHtml: (html) => html.replaceAll('https://hub.nonarkara.org', SITE.url),
+  }],
   resolve: {
     alias: {
       // In-repo, not '../_shared'. That pointed outside the repository at

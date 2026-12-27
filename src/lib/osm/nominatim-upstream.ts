@@ -6,11 +6,12 @@
  * this module must run only on the Worker, the Pages function, or the Vite
  * dev server — never in the SPA bundle.
  */
+import { SITE } from '../../config/site'
 import { createRateLimiter, systemClock, type Clock } from './rate-limit'
 
 export const NOMINATIM_ENDPOINT = 'https://nominatim.openstreetmap.org/search'
 export const NOMINATIM_USER_AGENT =
-  'CityHub/0.9 (https://city-hub.pages.dev; civic city search)'
+  `CityHub/0.9 (${SITE.url}; civic city search)`
 export const NOMINATIM_MIN_INTERVAL_MS = 1000
 export const NOMINATIM_CACHE_TTL_MS = 24 * 60 * 60 * 1000
 export const NOMINATIM_TIMEOUT_MS = 10_000
@@ -112,7 +113,7 @@ export class NominatimUpstream {
         headers: {
           Accept: 'application/json',
           'User-Agent': NOMINATIM_USER_AGENT,
-          Referer: 'https://city-hub.pages.dev/',
+          Referer: `${SITE.url}/`,
         },
         signal: AbortSignal.timeout(this.timeoutMs),
       })

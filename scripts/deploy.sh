@@ -1,0 +1,26 @@
+#!/bin/sh
+# Check, build, publish to Cloudflare Pages, then prove the live site serves this build.
+#   PAGES_PROJECT=my-city-hub npm run deploy
+# More than one project: PAGES_PROJECT="a b". Own domain: add LIVE_URL=https://...
+# No project name is built in, so a fork can never publish over somebody else's.
+set -e
+: "${PAGES_PROJECT:?Set PAGES_PROJECT to your Cloudflare Pages project name}"
+if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+  echo "Uncommitted changes. Commit first, so what is live is what is in git." >&2
+  exit 1
+fi
+npm run verify
+built=$(grep -o 'assets/index-[^"]*\.js' dist/index.html | head -1)
+for p in $PAGES_PROJECT; do
+  npx wrangler pages deploy dist --project-name="$p" --branch=main
+done
+urls=${LIVE_URL:-$(for p in $PAGES_PROJECT; do printf 'https://%s.pages.dev ' "$p"; done)}
+for url in $urls; do
+  tries=0
+  until curl -fsS "$url/" | grep -q "$built"; do
+    tries=$((tries + 1))
+    [ "$tries" -ge 12 ] && { echo "NOT LIVE: $url does not serve $built" >&2; exit 1; }
+    sleep 5
+  done
+  echo "live: $url serves $built"
+done

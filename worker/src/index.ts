@@ -38,6 +38,7 @@
  * All responses carry CORS headers + short Cloudflare cache.
  */
 
+import { SITE } from '../../src/config/site'
 import { handleNominatimRequest } from '../../src/lib/osm/nominatim-http'
 import {
   isAllowedOrigin,
@@ -61,7 +62,7 @@ export interface Env {
 }
 
 function corsHeaders(origin: string | null): Record<string, string> {
-  const allow = isAllowedOrigin(origin) ? origin! : 'https://hub.nonarkara.org'
+  const allow = isAllowedOrigin(origin) ? origin! : SITE.url
   return {
     'Access-Control-Allow-Origin': allow,
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',

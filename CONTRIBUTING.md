@@ -7,6 +7,8 @@ BMA, DEPA, or government product. Keep it that way.
 
 ## Run it first
 
+Forking it for your own project? Start with [FORKING.md](FORKING.md).
+
 The honest path is in the README. Short version:
 
 ```bash
@@ -42,7 +44,7 @@ Optional CORS proxy: `cd worker && npm install && npx wrangler dev`, then set
 
 ## Pull requests
 
-1. Branch from `main`.
+1. Branch from `main`, and run `npm run verify` before you push.
 2. Keep the change focused.
 3. Do not paste credentials into the PR, screenshots, or logs.
 

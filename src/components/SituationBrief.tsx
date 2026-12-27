@@ -15,6 +15,7 @@
  * Output: Gemini-narrated paragraph (via /narrate endpoint) with a
  * deterministic template fallback when the AI endpoint is unavailable.
  */
+import { SITE } from '../config/site'
 import { useEffect, useState, useCallback, useMemo } from 'react'
 import type { CityConfig } from '../config/cities'
 import { CITIES } from '../config/cities'
@@ -318,7 +319,7 @@ export function SituationBrief({ allCities }: { allCities?: CityConfig[] }) {
                   brief,
                   history ? `📊 7-day avg AQI: ${history.weekAvg} (${history.vsYesterday > 0 ? '+' : ''}${history.vsYesterday}% vs yesterday)` : '',
                   ``,
-                  `🔗 hub.nonarkara.org`,
+                  `🔗 ${new URL(SITE.url).host}`,
                 ].filter(Boolean).join('\n')
                 navigator.clipboard.writeText(msg).then(() => {
                   setCopied(true)

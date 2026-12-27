@@ -25,6 +25,9 @@
     "openstreetmap"
   ],
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build && cp dist/index.html dist/embed.html",
@@ -34,7 +37,10 @@
     "test:list": "playwright test --list",
     "check:slop": "node .non-slop/bin/non-slop.mjs scan . --baseline non-slop-baseline.json --fail-on=P1",
     "check": "npm run check:slop",
-    "bake:measures": "node scripts/bake-measures.mjs"
+    "bake:measures": "node scripts/bake-measures.mjs",
+    "verify": "npm run build && npm test && npm run check",
+    "test:e2e:fast": "sh scripts/e2e-shards.sh",
+    "deploy": "sh scripts/deploy.sh"
   },
   "dependencies": {
     "@mapbox/vector-tile": "^3.0.0",

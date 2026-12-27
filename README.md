@@ -13,6 +13,8 @@ This is **not** an official product of BMA, DEPA, or any government. It is indep
 
 ---
 
+**Using it in your own project:** [FORKING.md](FORKING.md).
+
 ## What this is
 
 City Hub is a replicable **civic intelligence and planning tool**. Bangkok is the full-tier city (`tier: 'full'` in `src/config/cities.ts`). Other cities in that same registry — Chiang Mai, Phuket, Singapore, Kuching, Kranj, Ljubljana, and more — run on global open sources (`tier: 'lite'`). Adding a city is one config object; pointing the map at a typed name uses OpenStreetMap Nominatim for a session-only view.
@@ -215,10 +217,7 @@ Then set `threeD: true` and `buildings3dUrl` on that city in `src/config/cities.
 From the previous README and `context.md` (Vite inlines `VITE_*` at **build** time):
 
 ```bash
-npm run build
-npx wrangler pages deploy dist --project-name city-hub --branch main \
-  --commit-hash=$(git rev-parse --short HEAD) \
-  --commit-message="$(git log -1 --pretty=%s)"
+PAGES_PROJECT=your-project npm run deploy   # see FORKING.md
 ```
 
 `functions/` is bundled with the Pages deploy automatically — the Nominatim and

@@ -1,4 +1,5 @@
 /** One city, the hub's own map pane, and the buttons to change what it shows. */
+import { SITE } from '../config/site'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { CompareMapPane } from './SplitCompare'
@@ -105,7 +106,7 @@ function Embedded({ city, view }: NonNullable<ReturnType<typeof parseEmbed>>) {
           onChange={nothing} onRemove={nothing} onExplore={nothing} onCity={nothing} sky={null} onPaneReadout={nothing}
         />
       </div>
-      <p className="embed-credit">© OpenStreetMap contributors, Overture Maps, ESA WorldCover, OpenMapTiles. Imagery Esri, Maxar. <a href="https://hub.nonarkara.org/" target="_blank" rel="noopener">Dr Non's Cityhub™</a></p>
+      <p className="embed-credit">© OpenStreetMap contributors, Overture Maps, ESA WorldCover, OpenMapTiles. Imagery Esri, Maxar. <a href={SITE.url} target="_blank" rel="noopener">Dr Non's Cityhub™</a></p>
     </div>
   )
 }

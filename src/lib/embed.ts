@@ -1,6 +1,7 @@
 /** /embed?at=LAT,LNG&name=…: one city's views inside someone else's page.
  *  The other parameters are the hub's own (view, over, 3d, el, min, hour, flow),
  *  plus lang=th|zh (lib/embed-words.ts). */
+import { SITE } from '../config/site'
 import type { CityConfig } from '../config/cities'
 import { parseShareView } from './shareable-view'
 
@@ -43,5 +44,5 @@ export function embedCode(city: Pick<CityConfig, 'name' | 'center' | 'timezone'>
   if (view.ground === 'shade') q.set('hour', String(view.hour))
   if (view.is3d) q.set('3d', '1')
   const title = city.name.replace(/[&"<>]/g, (c) => `&#${c.charCodeAt(0)};`)
-  return `<iframe src="https://hub.nonarkara.org/embed?${q}" title="${title}: Dr Non's Cityhub™" width="100%" height="520" loading="lazy"></iframe>`
+  return `<iframe src="${SITE.url}/embed?${q}" title="${title}: Dr Non's Cityhub™" width="100%" height="520" loading="lazy"></iframe>`
 }
