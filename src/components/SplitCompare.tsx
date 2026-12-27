@@ -406,7 +406,7 @@ function FormDock({ city, name, lens, form: { buildings: b, green: g, walk: w, s
   ] : lens === 'move' ? [
     // The population's reach is read at ten minutes; another minute is another question.
     [t(EMBED ? '{n}-min walk covers' : 'In {n} min', { n: minutes }), say(w, (v) => pct(v.reach[minutes])), 'ring', minutes === 10 && w ? place('reach', w.reach[10]) : undefined],
-    ['Detour', say(w, (v) => (v.detour === null ? '—' : `×${v.detour.toFixed(2)}`)), 'vs line', w ? place('detour', w.detour) : undefined],
+    ['Detour', say(w, (v) => (v.detour === null ? '—' : `${EMBED ? '' : '×'}${v.detour.toFixed(2)}`)), 'vs line', w ? place('detour', w.detour) : undefined],
     ['Stops', say(s, (v) => v.count.toLocaleString('en')), 'mapped'],
     liveRow(city, live),
   ] : lens === 'syntax' ? [
@@ -417,7 +417,7 @@ function FormDock({ city, name, lens, form: { buildings: b, green: g, walk: w, s
   ] : lens === 'shade' ? [
     ['In shade', sun.altitude <= 0 ? t('Night') : say(d, (v) => { const at = v.day.find((x) => x.hour === hour)?.pct; return at == null ? '—' : `${v.coverage.satellite + (v.coverage.estimated ?? 0) + v.coverage.unknown ? '~' : ''}${pct(at)}` }), sun.altitude <= 0 ? 'sun is down' : d && d.known < 0.5 ? 'few heights' : 'open ground'],
     ['Sun height', sun.altitude <= 0 ? '—' : `${Math.round(sun.altitude)}°`, 'above horizon'],
-    ['Sun from', sun.altitude <= 0 ? '—' : compass(sun.azimuth), 'compass'],
+    ['Sun from', sun.altitude <= 0 ? '—' : t(compass(sun.azimuth)), 'compass'],
     ['Heights', say(d, (v) => pct(v.known * 100)), 'known'],
   ] : [
     ['Green', say(g, (v) => pct(v.greenPct)), 'of area', g ? place('green', g.greenPct) : undefined],
@@ -429,7 +429,7 @@ function FormDock({ city, name, lens, form: { buildings: b, green: g, walk: w, s
   const ranked = rows.map(([, , , r]) => r?.of).find((of): of is number => typeof of === 'number')
   return (
     <div className="split-pane-stats" aria-label={`${city.name} measured form`}>
-      <strong className="split-pane-city">{name}<small>{sunlit ? `${atLocalHour(city.timezone, hour).toLocaleDateString(DATES, { timeZone: city.timezone, day: 'numeric', month: 'short' })}, ${hour}:00 ${t('there')}` : `${t(isSite(city) ? 'chosen' : 'central')} 2 × 2 km`}{lens === 'move' && !sunlit && city.timezone && `, ${new Date().toLocaleTimeString('en-GB', { timeZone: city.timezone, hour: '2-digit', minute: '2-digit' })} ${t('there')}`}{ranked && <span className="split-pane-stat-legend"> · {t('rank among {n} cities', { n: ranked })}</span>}</small></strong>
+      <strong className="split-pane-city">{name}<small>{sunlit ? `${atLocalHour(city.timezone, hour).toLocaleDateString(DATES, { timeZone: city.timezone, day: 'numeric', month: 'short' })}, ${hour}:00 ${t('there')}` : `${t(isSite(city) ? 'chosen' : 'central')} ${t('2 × 2 km')}`}{lens === 'move' && !sunlit && city.timezone && `, ${new Date().toLocaleTimeString('en-GB', { timeZone: city.timezone, hour: '2-digit', minute: '2-digit' })} ${t('there')}`}{ranked && <span className="split-pane-stat-legend"> · {t('rank among {n} cities', { n: ranked })}</span>}</small></strong>
       {rows.map(([label, value, unit, rank]) => (
         <div key={label} className="split-pane-stat">
           <span className="split-pane-stat-label">{t(EMBED ? PLAIN[label] ?? label : label)}</span>
@@ -626,6 +626,14 @@ export function CompareMapPane({
     fitted.current = fit
     onHome(state.id, fit)
   }
+  // In someone else's page the square is fitted under the figures, which grow when they arrive.
+  useEffect(() => {
+    const bar = EMBED && containerRef.current?.parentElement?.querySelector('.split-pane-stats')
+    if (!bar) return
+    const ro = new ResizeObserver(() => refit.current())
+    ro.observe(bar)
+    return () => ro.disconnect()
+  }, [formLens])
   const imageFeatures = image?.collection.features.filter((feature) => feature.properties?.kind === cityElement) ?? []
 
   useEffect(() => {
