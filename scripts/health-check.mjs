@@ -7,7 +7,7 @@ const url = process.env.HEALTH_URL ?? site.match(/^\s*url:\s*'([^']+)'/m)[1]
 const bundleRe = /\/assets\/index-[\w-]+\.js/
 
 async function get(target, init = {}) {
-  const res = await fetch(target, { ...init, signal: AbortSignal.timeout(45_000) })
+  const res = await fetch(target, { signal: AbortSignal.timeout(45_000), ...init })
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
   return res
 }
@@ -33,9 +33,15 @@ const CHECKS = [
     const r = await json(`${proxy}/nominatim?q=Lisbon`, fromSite)
     if (!r.results?.length) throw new Error('no result')
   }],
-  ['street data', true, async () => {
+  // Ours: the function answers (400 = "no query given"). Theirs: the public map servers behind it.
+  ['street data service', true, async () => {
+    const res = await fetch(`${url}/api/overpass`, { signal: AbortSignal.timeout(45_000) })
+    if (res.status !== 400) throw new Error(`HTTP ${res.status}`)
+  }],
+  ['street data (Overpass)', false, async () => {
     const data = '[out:json][timeout:25];node["amenity"="school"](13.745,100.53,13.755,100.54);out 1;'
-    const r = await json(`${url}/api/overpass`, { method: 'POST', body: new URLSearchParams({ data }) })
+    // The app itself waits 90 s for this.
+    const r = await json(`${url}/api/overpass`, { method: 'POST', body: new URLSearchParams({ data }), signal: AbortSignal.timeout(90_000) })
     if (!Array.isArray(r.elements)) throw new Error('no elements')
   }],
   ['weather (Open-Meteo)', false, async () => { await json('https://api.open-meteo.com/v1/forecast?latitude=13.75&longitude=100.5&current=temperature_2m') }],
