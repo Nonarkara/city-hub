@@ -53,3 +53,10 @@ cd worker && npm install && npx wrangler deploy
 ```
 
 Put the address it prints in `VITE_PROXY_URL` in `.env.local`, and publish again. Secrets and details: [worker/README.md](worker/README.md). Never open the proxy to every site.
+
+## Keep it working
+
+`npm run health` checks the live site from outside: the page, search, street
+data and each outside feed. `.github/workflows/health.yml` runs it every three
+hours on GitHub, and a failed run emails you. In your copy, change the
+repository name in that file, or delete its `if:` line.

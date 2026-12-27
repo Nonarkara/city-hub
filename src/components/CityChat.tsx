@@ -11,7 +11,7 @@ import { CITIES, type CityConfig } from '../config/cities'
 import { useCityStore } from '../store/cityStore'
 import { useUIStore } from '../store/uiStore'
 import { getCityScore } from '../lib/slic'
-import { streamCityChat, OLLAMA_INFO, type ChatMessage } from '../lib/ollama'
+import { streamCityChat, OLLAMA_AVAILABLE, OLLAMA_INFO, type ChatMessage } from '../lib/ollama'
 import { streamGeminiChat, GEMINI_INFO } from '../lib/gemini'
 
 type Backend = 'cloud' | 'local'
@@ -93,33 +93,23 @@ export function CityChat({ activeCity }: { activeCity: CityConfig }) {
       )
     }
 
+    const fail = (content: string) => setMessages((m) => {
+      const copy = [...m]
+      copy[copy.length - 1] = { role: 'assistant', content }
+      return copy
+    })
+    const noOllama = `⚠ Can't reach Ollama at ${OLLAMA_INFO.url}. Start it with \`ollama serve\` and make sure \`${OLLAMA_INFO.model}\` is pulled.`
+
     try {
       await tryStream(backend)
-    } catch (cloudErr) {
-      // Cloud failed — auto-fallback to local (Ollama) silently
-      if (backend === 'cloud' && !ctrl.signal.aborted) {
+    } catch {
+      // Cloud failed: on a developer's own machine, try Ollama before giving up.
+      if (backend === 'cloud' && OLLAMA_AVAILABLE && !ctrl.signal.aborted) {
         setBackend('local')
-        // Reset the assistant placeholder before retrying
-        setMessages((m) => {
-          const copy = [...m]
-          copy[copy.length - 1] = { role: 'assistant', content: '' }
-          return copy
-        })
-        try {
-          await tryStream('local')
-        } catch {
-          setMessages((m) => {
-            const copy = [...m]
-            copy[copy.length - 1] = { role: 'assistant', content: `⚠ Can't reach Ollama at ${OLLAMA_INFO.url}. Start it with \`ollama serve\` and make sure \`${OLLAMA_INFO.model}\` is pulled.` }
-            return copy
-          })
-        }
+        fail('')
+        try { await tryStream('local') } catch { fail(noOllama) }
       } else {
-        setMessages((m) => {
-          const copy = [...m]
-          copy[copy.length - 1] = { role: 'assistant', content: `⚠ Can't reach Ollama at ${OLLAMA_INFO.url}. Start it with \`ollama serve\` and make sure \`${OLLAMA_INFO.model}\` is pulled.` }
-          return copy
-        })
+        fail(backend === 'local' ? noOllama : '⚠ The chat service did not answer. Try again in a moment.')
       }
     } finally {
       setBusy(false)
@@ -131,20 +121,22 @@ export function CityChat({ activeCity }: { activeCity: CityConfig }) {
     <div className="citychat" role="dialog" aria-label="City chatbot">
       <div className="citychat-header">
         <span className="citychat-title">ASK · CITIES</span>
-        <div className="citychat-backend" role="group" aria-label="Chat backend">
-          <button
-            className={`citychat-backend-btn ${backend === 'cloud' ? 'citychat-backend-btn--on' : ''}`}
-            onClick={() => setBackend('cloud')}
-            disabled={busy}
-            title={`Gemini (${GEMINI_INFO.model}) — works anywhere, via Firebase`}
-          >CLOUD</button>
-          <button
-            className={`citychat-backend-btn ${backend === 'local' ? 'citychat-backend-btn--on' : ''}`}
-            onClick={() => setBackend('local')}
-            disabled={busy}
-            title={`Ollama (${OLLAMA_INFO.model}) — private, on your machine`}
-          >LOCAL</button>
-        </div>
+        {OLLAMA_AVAILABLE && (
+          <div className="citychat-backend" role="group" aria-label="Chat backend">
+            <button
+              className={`citychat-backend-btn ${backend === 'cloud' ? 'citychat-backend-btn--on' : ''}`}
+              onClick={() => setBackend('cloud')}
+              disabled={busy}
+              title={`Gemini (${GEMINI_INFO.model}) — works anywhere, via Firebase`}
+            >CLOUD</button>
+            <button
+              className={`citychat-backend-btn ${backend === 'local' ? 'citychat-backend-btn--on' : ''}`}
+              onClick={() => setBackend('local')}
+              disabled={busy}
+              title={`Ollama (${OLLAMA_INFO.model}) — private, on your machine`}
+            >LOCAL</button>
+          </div>
+        )}
         <button className="citychat-close" onClick={() => setChatOpen(false)} aria-label="Close chat">✕</button>
       </div>
 

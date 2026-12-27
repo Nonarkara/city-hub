@@ -24,20 +24,7 @@ function DistrictMini({ district, onClick, selected }: {
   onClick: () => void
   selected: boolean
 }) {
-  // Generate a synthetic sparkline from vulnerability score
-  const sparkData = useMemo(() => {
-    const base = district.vulnerability_score
-    return Array.from({ length: 12 }, (_, i) =>
-      Math.max(0, base + Math.sin(i * 0.8) * 15 + (Math.random() - 0.5) * 10),
-    )
-  }, [district.vulnerability_score])
-
   const color = RISK_COLOR[district.risk_level]
-  const W = 60
-  const H = 20
-  const max = Math.max(10, ...sparkData)
-  const pts = sparkData.map((v, i) => `${(i / (sparkData.length - 1)) * W},${H - (v / max) * H}`).join(' ')
-
   return (
     <button
       className={`small-multiple ${selected ? 'small-multiple--selected' : ''}`}
@@ -49,9 +36,6 @@ function DistrictMini({ district, onClick, selected }: {
       </div>
       <div className="small-multiple-body">
         <span className="small-multiple-value">{district.complaint_count}</span>
-        <svg className="small-multiple-spark" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
-          <polyline points={pts} fill="none" stroke={color} strokeWidth="1.2" opacity="0.7" />
-        </svg>
       </div>
       <div className="small-multiple-meta">
         Vuln: {district.vulnerability_score}

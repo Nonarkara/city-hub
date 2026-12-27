@@ -24,7 +24,7 @@ import {
 } from '../lib/intelligence'
 import { computeAlerts, RISK_COLOR, type CityAlert, type RiskLevel } from '../lib/risk'
 import { forecastSeries, type ForecastResult } from '../lib/forecast'
-import { narrate, type NarrateResult } from '../lib/narrate'
+import { narrate } from '../lib/narrate'
 import { computeCorrelations, type CorrelationInsight } from '../lib/correlations'
 import { fetchBangkokTrafficFlow } from '../data/tomtom-traffic'
 import { fetchCanals, summariseCanals } from '../data/bma-canals'
@@ -200,32 +200,6 @@ function AnomalyBar({ anomalies }: { anomalies: Anomaly[] }) {
 
 function AlertCard({ alert, onAction }: { alert: CityAlert; onAction: (a: CityAlert) => void }) {
   const hasAction = !!alert.draft && alert.action !== 'NO ACTION REQUIRED' && alert.action !== 'MONITOR' // a button only where it does something
-  const [explain, setExplain] = useState<NarrateResult | null>(null)
-  const [loading, setLoading] = useState(false)
-
-  const askWhy = useCallback(async () => {
-    if (explain || loading) return
-    setLoading(true)
-    try {
-      const r = await narrate(
-        `Why is this alert active? What does it mean for Bangkok right now?`,
-        {
-          level: alert.level,
-          headline: alert.headline,
-          detail: alert.detail,
-          recommendedAction: alert.action,
-          time: new Date().toISOString(),
-        },
-        { style: 'brief', maxWords: 50 },
-      )
-      setExplain(r)
-    } catch (e) {
-      console.error('[AlertCard] narrate failed:', e)
-    } finally {
-      setLoading(false)
-    }
-  }, [alert, explain, loading])
-
   return (
     <div className="alert-card" data-level={alert.level}>
       <div className="alert-card-header">
@@ -235,25 +209,9 @@ function AlertCard({ alert, onAction }: { alert: CityAlert; onAction: (a: CityAl
         >
           {levelLabel(alert.level)}
         </span>
-        <button
-          className="alert-why-btn"
-          onClick={askWhy}
-          disabled={loading}
-          title="Ask Gemini why this is happening"
-        >
-          {loading ? '…' : explain ? '✓ AI' : 'WHY?'}
-        </button>
       </div>
       <div className="alert-headline">{alert.headline}</div>
       <p className="alert-detail">{alert.detail}</p>
-      {explain && (
-        <div className={`alert-explain ${explain.model === 'gemini-2.5' ? 'ai' : ''}`}>
-          <span className="alert-explain-tag">
-            {explain.model === 'gemini-2.5' ? 'GEMINI 2.5' : 'TEMPLATE'}
-          </span>
-          {explain.narration}
-        </div>
-      )}
       {hasAction ? (
         <button className="alert-action-btn" onClick={() => onAction(alert)}>
           {alert.action} →
@@ -748,10 +706,10 @@ export function AlertPanel() {
             <span className="footer-aphorism-en">— the data has gaps. the city still moves.</span>
           </div>
           <div className="footer-sources">
-            live · gistda · tmd · open-meteo · traffy · gdelt · nasa · bma · air4thai · tomtom · osm
+            live · gistda · tmd · open-meteo · traffy · gdelt · nasa · bma · air4thai · osm
           </div>
           <div className="footer-sources">
-            predictive · gemini 2.5 · holt-winters · correlation engine
+            predictive · holt-winters · correlation engine
           </div>
           <div className="footer-signature">
             Non Arkaraprasertkul · DEPA Thailand

@@ -45,6 +45,8 @@ import { SituationBrief } from './components/SituationBrief'
 import { CopernicusAlert } from './components/CopernicusAlert'
 import { DisasterAlerts } from './components/DisasterAlerts'
 import { SmokeConeOverlay } from './components/SmokeConeOverlay'
+import { BANGKOK_LAYERS } from './config/bangkok-layers'
+import { CHAT_AVAILABLE } from './lib/ollama'
 import { DataStatusChip } from './components/DataStatusChip'
 import { sourceCountForCity } from './data/source-registry'
 import { ErrorBoundary } from './components/ErrorBoundary'
@@ -114,6 +116,9 @@ function CompareFailure({ onClose }: { onClose: () => void }) {
     </div>
   )
 }
+
+// Smoke cones are drawn from NASA FIRMS; without its key the menu item does nothing.
+const SMOKE_AVAILABLE = BANGKOK_LAYERS.some((l) => l.id === 'fires-firms' && l.status === 'live')
 
 export default function App() {
   const [map, setMap] = useState<MapLibreMap | null>(null)
@@ -356,7 +361,7 @@ export default function App() {
         </ErrorBoundary>
       )}
 
-      {chatOpen && <ErrorBoundary fallback={null}><Suspense fallback={null}><CityChat activeCity={activeCity} /></Suspense></ErrorBoundary>}
+      {chatOpen && CHAT_AVAILABLE && <ErrorBoundary fallback={null}><Suspense fallback={null}><CityChat activeCity={activeCity} /></Suspense></ErrorBoundary>}
 
       {forecastOpen && <ErrorBoundary fallback={null}><Suspense fallback={null}><ForecastPanel activeCity={activeCity} /></Suspense></ErrorBoundary>}
 
@@ -699,7 +704,7 @@ export default function App() {
                 <MoreItem label={planOpen ? 'Close the plan' : 'Plan'} onClick={() => { setPlanOpen(!planOpen); setMoreOpen(false) }} />
                 <MoreItem label={intelOpen ? 'Close this view' : 'This view'} onClick={() => { setIntelOpen(!intelOpen); setMoreOpen(false) }} />
                 <MoreItem label={forecastOpen ? 'Close the next 48 hours' : 'Next 48 hours'} onClick={() => { setForecastOpen(!forecastOpen); setMoreOpen(false) }} />
-                <MoreItem label={chatOpen ? 'Close ask' : 'Ask'} onClick={() => { setChatOpen(!chatOpen); setMoreOpen(false) }} />
+                {CHAT_AVAILABLE && <MoreItem label={chatOpen ? 'Close ask' : 'Ask'} onClick={() => { setChatOpen(!chatOpen); setMoreOpen(false) }} />}
                 <MoreItem label="Patterns" onClick={() => { setInsightOpen(true); setMoreOpen(false) }} />
                 {/* Research and the source-health panel each have exactly one
                     route in the product — the topbar button. On a phone the
@@ -709,7 +714,7 @@ export default function App() {
                     where a phone-reachable feature lives. */}
                 <MoreItem label="Research" onClick={() => { setResearchOpen(true); setMoreOpen(false) }} />
                 <MoreItem label="Sources" onClick={() => { setDataStatusOpen(true); setMoreOpen(false) }} />
-                {bangkokMode && (
+                {bangkokMode && SMOKE_AVAILABLE && (
                   <MoreItem label={smokeVisible ? 'Hide smoke' : 'Smoke from fires'} onClick={() => { setSmokeVisible((v) => !v); setMoreOpen(false) }} />
                 )}
                 {bangkokMode && (

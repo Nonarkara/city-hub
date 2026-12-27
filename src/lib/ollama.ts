@@ -12,8 +12,16 @@ const OLLAMA_URL   = (import.meta.env.VITE_OLLAMA_URL   as string | undefined) ?
 const OLLAMA_MODEL = (import.meta.env.VITE_OLLAMA_MODEL as string | undefined) ?? 'phi4-mini'
 
 import { timeoutSignal } from '../data/source-registry'
+import { FIREBASE_CONFIGURED } from './firebase'
 
 export const OLLAMA_INFO = { url: OLLAMA_URL, model: OLLAMA_MODEL }
+
+/** False on the hosted site: its security policy blocks a plain-http Ollama. */
+export const OLLAMA_AVAILABLE =
+  OLLAMA_URL.startsWith('https:') || ['localhost', '127.0.0.1'].includes(globalThis.location?.hostname)
+
+/** Ask needs a backend: Firebase for the cloud model, or Ollama beside the browser. */
+export const CHAT_AVAILABLE = FIREBASE_CONFIGURED || OLLAMA_AVAILABLE
 
 export interface ChatMessage {
   role:    'system' | 'user' | 'assistant'
@@ -89,6 +97,7 @@ export async function generateText(
 
 /** Check if Ollama is reachable (fast probe). */
 export async function ollamaReachable(): Promise<boolean> {
+  if (!OLLAMA_AVAILABLE) return false
   try {
     const res = await fetch(`${OLLAMA_URL}/api/tags`, { signal: timeoutSignal(2000) })
     return res.ok

@@ -21,6 +21,7 @@ import { useDistrictData, type DistrictSummary } from '../hooks/useDistrictData'
 import type { CityConfig, BasemapId } from '../config/cities'
 import { cityRegion } from '../config/cities'
 import { BASEMAP_GROUPS, getBasemapDef } from './MapView'
+import { CHAT_AVAILABLE } from '../lib/ollama'
 
 type Item =
   | { kind: 'layer';    id: string; label: string; sub: string; active: boolean }
@@ -147,7 +148,7 @@ export function CommandPalette({
       { kind: 'action' as const, id: 'globe',    label: globeView    ? 'EXIT GLOBE VIEW'    : 'ENTER GLOBE VIEW',    sub: 'VIEW · G',   exec: () => onSetGlobeView(!globeView)    },
       { kind: 'action' as const, id: 'forecast', label: forecastOpen ? 'CLOSE FORECAST'     : 'OPEN FORECAST',      sub: 'PANEL · F',  exec: () => onSetForecast(!forecastOpen)  },
       { kind: 'action' as const, id: 'split',    label: splitOpen    ? 'CLOSE SPLIT VIEW'   : 'OPEN SPLIT COMPARE', sub: 'PANEL · S',  exec: () => onSetSplit(!splitOpen)        },
-      { kind: 'action' as const, id: 'chat',     label: chatOpen     ? 'CLOSE CITY CHAT'    : 'OPEN CITY CHAT',     sub: 'PANEL · A',  exec: () => onSetChat(!chatOpen)          },
+      ...(CHAT_AVAILABLE ? [{ kind: 'action' as const, id: 'chat',     label: chatOpen     ? 'CLOSE CITY CHAT'    : 'OPEN CITY CHAT',     sub: 'PANEL · A',  exec: () => onSetChat(!chatOpen)          }] : []),
       ...(onOpenCompareLens ? [
         { kind: 'action' as const, id: 'cmp-figure', label: 'COMPARE · FIGURE-GROUND (2 × 2 KM)', sub: 'LENS · SPLIT', exec: () => onOpenCompareLens('figure') },
         { kind: 'action' as const, id: 'cmp-green',  label: 'COMPARE · GREEN COVER (ESA 10 M)',   sub: 'LENS · SPLIT', exec: () => onOpenCompareLens('green') },

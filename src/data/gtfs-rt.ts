@@ -74,7 +74,6 @@ export async function fetchMockGTFSRealtime(): Promise<GeoJSON.FeatureCollection
         route: 'BTS Sukhumvit Line',
         direction: isForward ? 'Outbound' : 'Inbound',
         status: 'IN_TRANSIT_TO',
-        speed: Math.round(30 + Math.random() * 20), // km/h
       }
     })
   }

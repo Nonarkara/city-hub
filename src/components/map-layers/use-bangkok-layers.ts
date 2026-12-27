@@ -1728,7 +1728,7 @@ async function addGTFSTransit(map: MapLibre) {
     type: 'symbol',
     source: 'src-gtfs',
     layout: {
-      'text-field': ['concat', ['get', 'direction'], ' (', ['get', 'speed'], ' km/h)'],
+      'text-field': ['get', 'direction'],
       'text-size': 10,
       'text-font': ['Fira GO Regular'],
       'text-offset': [0, 1.5],

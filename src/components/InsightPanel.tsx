@@ -10,7 +10,7 @@
  */
 import { useState } from 'react'
 import type { CityConfig } from '../config/cities'
-import { INSIGHTS, insightsForCity, type InsightTemplate } from '../config/insights'
+import { INSIGHTS, insightsForCity, isRunnable, type InsightTemplate } from '../config/insights'
 
 interface Props {
   open: boolean
@@ -34,7 +34,7 @@ export function InsightPanel({ open, onClose, activeCity, onApply }: Props) {
   if (!open) return null
 
   const templates = insightsForCity(activeCity.id)
-  const otherTemplates = INSIGHTS.filter((t) => t.cityScope !== activeCity.id && t.cityScope !== 'all')
+  const otherTemplates = INSIGHTS.filter((t) => t.cityScope !== activeCity.id && t.cityScope !== 'all' && isRunnable(t))
 
   return (
     <>

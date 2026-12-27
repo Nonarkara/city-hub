@@ -40,7 +40,8 @@
     "bake:measures": "node scripts/bake-measures.mjs",
     "verify": "npm run build && npm test && npm run check",
     "test:e2e:fast": "sh scripts/e2e-shards.sh",
-    "deploy": "sh scripts/deploy.sh"
+    "deploy": "sh scripts/deploy.sh",
+    "health": "node scripts/health-check.mjs"
   },
   "dependencies": {
     "@mapbox/vector-tile": "^3.0.0",

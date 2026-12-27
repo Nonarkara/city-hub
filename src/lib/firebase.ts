@@ -32,6 +32,8 @@ const firebaseConfig = (() => {
   return SITE.url === 'https://hub.nonarkara.org' ? DEV_CONFIG : null
 })()
 
+export const FIREBASE_CONFIGURED = firebaseConfig !== null
+
 // The Firebase SDK (~150 KB gzip) is lazy-loaded: nothing here runs at startup.
 // App + Firestore initialize on first real use (chat, action center, analytics),
 // keeping the firebase chunk off the critical path.

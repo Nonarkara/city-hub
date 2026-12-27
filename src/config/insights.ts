@@ -9,6 +9,7 @@
  * once the layers stack.
  */
 import type { BasemapId } from './cities'
+import { BANGKOK_LAYERS } from './bangkok-layers'
 
 export interface InsightTemplate {
   id: string
@@ -96,7 +97,12 @@ export const INSIGHTS: InsightTemplate[] = [
   },
 ]
 
+/** False while a template needs a layer that is not switched on here. */
+export function isRunnable(t: InsightTemplate): boolean {
+  return !t.layers.some((id) => BANGKOK_LAYERS.some((l) => l.id === id && l.status === 'pending'))
+}
+
 /** Filter templates by current city's scope. */
 export function insightsForCity(cityId: string): InsightTemplate[] {
-  return INSIGHTS.filter((t) => t.cityScope === 'all' || t.cityScope === cityId)
+  return INSIGHTS.filter((t) => (t.cityScope === 'all' || t.cityScope === cityId) && isRunnable(t))
 }
