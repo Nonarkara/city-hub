@@ -41,7 +41,7 @@ import { SKIES, SKY_MPP, type Sky } from '../data/sky'
 import { fetchCityShade, LOW_HOUSE_M, SHADE_HOURS, type CityShade } from '../data/city-shade'
 import { atLocalHour, compass, sunAt, type Sun } from '../lib/sun'
 import { startWeather, WEATHER_NAME, WEATHERS, weatherNow, type Weather, type WeatherChoice } from '../lib/weather-fx'
-import { FLOW_INK, keepForm, updateFlow, updateMove, updateShade, walkInk, type Flow, type FormLens, type FormNow, type Ground, type Structure } from '../lib/form-layers'
+import { FLOW_INK, keepForm, updateFlow, updateMove, updateShade, walkInk, type Around, type Flow, type FormLens, type FormNow, type Ground, type Structure } from '../lib/form-layers'
 import { clearImage, drawWholeImage, LYNCH_INK } from '../lib/lynch-layers'
 import { keepNamesSingle } from '../lib/place-names'
 import { arrange } from '../lib/layer-order'
@@ -466,7 +466,7 @@ function groundLine(ground: Ground | null, form: CityForm, city: CityConfig): st
 // Single map pane
 // ─────────────────────────────────────────────────────────────────────────────
 export function CompareMapPane({
-  state, onChange, onRemove, onExplore, cities, tokenAvailable, index, canRemove, trafficOn, live, liveLoading, cityElement, ground, over, flow, minutes, hour, weather, isPrimary,
+  state, onChange, onRemove, onExplore, cities, tokenAvailable, index, canRemove, trafficOn, live, liveLoading, cityElement, ground, over, flow, minutes, hour, weather, around = 'streets', isPrimary,
   view3d, viewFor, onHome, onCity, sky, onMap, onPaneReadout, highlighted, cooperative,
 }: {
   state:          PaneState
@@ -487,6 +487,8 @@ export function CompareMapPane({
   minutes:        number
   hour:           number
   weather:        WeatherChoice
+  /** What surrounds the measured square on a drawn ground. */
+  around?:        Around
   isPrimary:      boolean
   view3d:         boolean
   /** The camera for `city` now: the shared view when linked, else its own
@@ -849,8 +851,8 @@ export function CompareMapPane({
   useEffect(() => {
     const map = mapRef.current
     if (!map || !(ground || over)) return
-    return keepForm(map, ground, over, city.center, { ...form, credit: FLEETS[rootId(city.id)]?.credit }, now)
-  }, [ground, over, city, form.buildings, form.green, form.walk, form.stops, form.shade, form.syntax, view3d])
+    return keepForm(map, ground, over, city.center, { ...form, credit: FLEETS[rootId(city.id)]?.credit }, now, around)
+  }, [ground, over, city, form.buildings, form.green, form.walk, form.stops, form.shade, form.syntax, view3d, around])
 
   useEffect(() => {
     if (mapRef.current && over === 'syntax') updateFlow(mapRef.current, flow, paper)
@@ -1164,6 +1166,11 @@ export function SplitCompare() {
   const minutes = compareMinutes
   const hour = useUIStore((s) => s.compareHour)
   const setHour = useUIStore((s) => s.setCompareHour)
+  // How someone likes their squares framed is theirs, not the link's: kept on their own device.
+  const [around, setAround] = useState<Around>(() => {
+    try { const kept = localStorage.getItem('cityhub.around'); return kept === 'photo' || kept === 'blank' ? kept : 'streets' } catch { return 'streets' }
+  })
+  const pickAround = (a: Around) => { setAround(a); try { localStorage.setItem('cityhub.around', a) } catch { /* private window */ } }
   const weather = useUIStore((s) => s.compareWeather)
   const setWeather = useUIStore((s) => s.setCompareWeather)
   const setMinutes = setCompareMinutes
@@ -1520,7 +1527,7 @@ export function SplitCompare() {
         <div className="lens-strip" role="group" aria-label="Ground: one at a time">
           <span className="lens-k" aria-hidden="true">Ground</span>
           <button type="button" className="city-image-mode" aria-label="Satellite" aria-pressed={!ground} title="Satellite and spectral imagery" onClick={() => setGround(null)}>Sat<span className="nav-long">ellite</span></button>
-          <button type="button" className="city-image-mode" aria-label="Figure-ground" aria-pressed={ground === 'figure'} title="Buildings black, everything else blank: the same 2 × 2 km of every city" onClick={() => pickGround('figure')}>Figure<span className="nav-long">-ground</span></button>
+          <button type="button" className="city-image-mode" aria-label="Figure-ground" aria-pressed={ground === 'figure'} title="Buildings black inside the square: the same 2 × 2 km of every city" onClick={() => pickGround('figure')}>Figure<span className="nav-long">-ground</span></button>
           <button type="button" className="city-image-mode" aria-pressed={ground === 'green'} title="Trees, grass and shrubs as satellites see them, measured the same way in every city" onClick={() => pickGround('green')}>Green</button>
           <button type="button" className="city-image-mode" aria-label="Sun and shade" aria-pressed={ground === 'shade'} title="Where the sun reaches the ground, hour by hour, from the buildings whose height is known" onClick={() => pickGround('shade')}>Sun</button>
         </div>
@@ -1530,11 +1537,16 @@ export function SplitCompare() {
           <button type="button" className="city-image-mode" aria-label="Space syntax" aria-pressed={over === 'syntax'} title="Bill Hillier: how the layout of the streets alone spreads movement over them" onClick={() => pickOver('syntax')}><span className="nav-long">Space </span>syntax</button>
           <button type="button" className="city-image-mode" aria-label="Movement" aria-pressed={over === 'move'} title="How far you get on foot from the centre, and what is moving now where the city publishes it" onClick={() => pickOver('move')}>Move<span className="nav-long">ment</span></button>
         </div>
-        {/* One menu, not three buttons: a phone has two rows for all of this. */}
-        <select className="split-select sky-pick" aria-label="Sky over the region" title="Rain radar, cloud or haze over the whole region" value={sky ?? ''} onChange={(e) => setSky((e.target.value || null) as Sky | null)}>
+        {/* One menu, not three buttons: a phone has two rows for all of this. A
+            drawn ground has no sky over it, so its surroundings take the place. */}
+        {ground ? <select className="split-select sky-pick around-pick" aria-label="Around the square" title="What surrounds the measured square" value={around} onChange={(e) => pickAround(e.target.value as Around)}>
+          <option value="streets">Streets</option>
+          <option value="photo">Satellite</option>
+          <option value="blank">Blank</option>
+        </select> : <select className="split-select sky-pick" aria-label="Sky over the region" title="Rain radar, cloud or haze over the whole region" value={sky ?? ''} onChange={(e) => setSky((e.target.value || null) as Sky | null)}>
           <option value="">Sky</option>
           {SKIES.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
-        </select>
+        </select>}
         {ground === 'shade' && <div className="walk-minutes">
           <button type="button" className="city-image-mode" aria-label="Play the day" onClick={() => { setHour(7); setPassing(true) }} title="Seven in the morning to six in the evening, on each city's own clock"><span aria-hidden="true">▶</span> Day</button>
           <div className="walk-ruler walk-ruler--hours">
@@ -1608,6 +1620,7 @@ export function SplitCompare() {
             minutes={minutes}
             hour={hour}
             weather={weather}
+            around={around}
             isPrimary={i === 0}
             view3d={view3d}
             viewFor={viewFor}

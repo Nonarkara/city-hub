@@ -4,14 +4,14 @@
  * A drawn ground is on paper and hides the photo; over the photo the structure
  * gets a dark veil and brighter ink. lib/layer-order.ts says what lies on what.
  */
-import type { CanvasSource, DataDrivenPropertyValueSpecification, GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl'
+import type { CanvasSource, DataDrivenPropertyValueSpecification, FilterSpecification, GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl'
 import { FORM_WINDOW_M, squareAround, type Cover, type FormBuildings, type FormGreen } from '../data/city-form'
 import { WALK_M_PER_MIN, type CityStops, type CityWalk } from '../data/city-walk'
 import type { Track } from '../data/live-fleet'
 import { castShade, type CityShade } from '../data/city-shade'
 import type { CitySyntax } from './space-syntax'
 import { arrange } from './layer-order'
-import { PLACE_NAMES } from './place-names'
+import { PLACE_SOURCE, PLACE_NAMES } from './place-names'
 import type { Sun } from './sun'
 
 export type Ground = 'figure' | 'green' | 'shade'
@@ -21,8 +21,32 @@ export type Structure = 'move' | 'syntax' | 'image'
 export type FormLens = Ground | 'move' | 'syntax'
 /** Movement along a street, or to it. */
 export type Flow = 'through' | 'to'
-const LAYERS = ['ly-form-sheet', 'ly-form-cover', 'ly-form-buildings', 'ly-form-shade', 'ly-form-roofs', 'ly-form-rails', 'ly-form-syntax', 'ly-form-streets', 'ly-form-ring', 'ly-form-stops', 'ly-form-start', 'ly-form-trails', 'ly-form-fleet', 'ly-form-frame']
-const SOURCES = ['form-cover', 'form-buildings', 'form-shade', 'form-rails', 'form-syntax', 'form-streets', 'form-ring', 'form-stops', 'form-start', 'form-fleet', 'form-frame']
+/** What surrounds the measured square on a drawn ground. */
+export type Around = 'streets' | 'photo' | 'blank'
+
+/** The city around the square: water, parks, roads and their names in the same
+ *  printed ink, quiet enough that the square still wins. Drawn before the square
+ *  is laid over it, so none of it can reach inside. */
+function drawStreets(map: MapLibreMap) {
+  map.addSource('form-around', PLACE_SOURCE)
+  const source = 'form-around', width = (z12: number, z16: number) => ['interpolate', ['exponential', 1.6], ['zoom'], 12, z12, 16, z16] as unknown as DataDrivenPropertyValueSpecification<number>
+  const name = ['coalesce', ['get', 'name:en'], ['get', 'name:latin']] as unknown as string
+  const major = ['match', ['get', 'class'], ['motorway', 'trunk', 'primary', 'secondary'], true, false] as unknown as FilterSpecification
+  map.addLayer({ id: 'ly-around-green', type: 'fill', source, 'source-layer': 'landcover', filter: ['match', ['get', 'class'], ['wood', 'grass'], true, false], paint: { 'fill-color': '#e2e7d8' } })
+  map.addLayer({ id: 'ly-around-park', type: 'fill', source, 'source-layer': 'park', paint: { 'fill-color': '#e2e7d8' } })
+  map.addLayer({ id: 'ly-around-water', type: 'fill', source, 'source-layer': 'water', paint: { 'fill-color': '#c9d8dd' } })
+  map.addLayer({ id: 'ly-around-minor', type: 'line', source, 'source-layer': 'transportation', filter: ['match', ['get', 'class'], ['tertiary', 'minor', 'service'], true, false], layout: { 'line-cap': 'round' }, paint: { 'line-color': '#c6c3b9', 'line-width': width(0.5, 3) } })
+  map.addLayer({ id: 'ly-around-major', type: 'line', source, 'source-layer': 'transportation', filter: major, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#9d9a90', 'line-width': width(1.2, 7) } })
+  map.addLayer({ id: 'ly-around-rail', type: 'line', source, 'source-layer': 'transportation', filter: ['match', ['get', 'class'], ['rail', 'transit'], true, false], paint: { 'line-color': '#77756e', 'line-width': 1, 'line-dasharray': [4, 3] } })
+  const lettering = { 'text-color': '#4a4943', 'text-halo-color': '#f5f5f0', 'text-halo-width': 1.4 }
+  map.addLayer({ id: 'ly-around-road-names', type: 'symbol', source, 'source-layer': 'transportation_name', minzoom: 13, filter: major, layout: { 'symbol-placement': 'line', 'text-field': name, 'text-font': ['Noto Sans Regular'], 'text-size': 11, 'symbol-spacing': 420 }, paint: lettering })
+  map.addLayer({ id: 'ly-around-place-names', type: 'symbol', source, 'source-layer': 'place', filter: ['match', ['get', 'class'], ['suburb', 'quarter', 'neighbourhood', 'village'], true, false], layout: { 'text-field': name, 'text-font': ['Noto Sans Bold'], 'text-size': 12, 'text-max-width': 8 }, paint: lettering })
+}
+
+const AROUND = ['green', 'park', 'water', 'minor', 'major', 'rail', 'road-names', 'place-names'].map((k) => `ly-around-${k}`)
+
+const LAYERS = [...AROUND, 'ly-form-window', 'ly-form-sheet', 'ly-form-cover', 'ly-form-buildings', 'ly-form-shade', 'ly-form-roofs', 'ly-form-rails', 'ly-form-syntax', 'ly-form-streets', 'ly-form-ring', 'ly-form-stops', 'ly-form-start', 'ly-form-trails', 'ly-form-fleet', 'ly-form-frame']
+const SOURCES = ['form-around', 'form-window', 'form-cover', 'form-buildings', 'form-shade', 'form-rails', 'form-syntax', 'form-streets', 'form-ring', 'form-stops', 'form-start', 'form-fleet', 'form-frame']
 /** Printed-map colours: one step per meaning, and the buildings recede on green. */
 const INK: Partial<Record<Cover, [number, number, number]>> = { tree: [46, 107, 62], low: [150, 184, 112], water: [176, 200, 212] }
 
@@ -135,14 +159,21 @@ function clear(map: MapLibreMap) {
 /** Keep the lens drawn while the caller wants it. It does not wait for the map to
  *  go quiet: with eight maps loading photos in 3D that takes long enough for the
  *  photo to stand under a heading that says figure-ground. */
-export function keepForm(map: MapLibreMap, ground: Ground | null, over: Structure | null, center: [number, number], { buildings, green, walk, stops, shade, syntax, credit }: FormParts, now: { current: FormNow }): () => void {
+export function keepForm(map: MapLibreMap, ground: Ground | null, over: Structure | null, center: [number, number], { buildings, green, walk, stops, shade, syntax, credit }: FormParts, now: { current: FormNow }, around: Around = 'streets'): () => void {
   const paper = ground !== null, line = paper ? '#04060b' : '#f7f5ef', gap = paper ? '#f5f5f0' : '#04060b'
   const draw = () => {
     if (!map.getStyle()) return // `style.load` calls again
     clear(map)
     // The names are lettered for a photo; on paper they would be smudges.
     if (paper) for (const id of PLACE_NAMES) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none')
-    map.addLayer({ id: 'ly-form-sheet', type: 'background', paint: paper ? { 'background-color': '#f5f5f0' } : { 'background-color': '#04060b', 'background-opacity': 0.62 } })
+    // With the photograph around it, only the square itself is paper.
+    if (!paper || around !== 'photo') map.addLayer({ id: 'ly-form-sheet', type: 'background', paint: paper ? { 'background-color': '#f5f5f0' } : { 'background-color': '#04060b', 'background-opacity': 0.62 } })
+    if (paper && around !== 'blank') {
+      if (around === 'streets') drawStreets(map)
+      const b = squareAround(center, FORM_WINDOW_M)
+      map.addSource('form-window', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[[b.west, b.south], [b.east, b.south], [b.east, b.north], [b.west, b.north], [b.west, b.south]]] } } })
+      map.addLayer({ id: 'ly-form-window', type: 'fill', source: 'form-window', paint: { 'fill-color': '#f5f5f0', 'fill-antialias': false } })
+    }
     if (ground === 'green' && green) {
       const b = squareAround(center, green.size * 10)
       // The canvas itself: MapLibre fetches a picture by address, and the site's

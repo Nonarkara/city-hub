@@ -171,3 +171,14 @@ test('four maps fit a small laptop without scrolling', async ({ page }) => {
   await expect(page.locator('.split-pane')).toHaveCount(4)
   expect(await page.locator('.split-grid').evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0)
 })
+
+test('a drawn ground offers its surroundings, and the choice is remembered', async ({ page }) => {
+  await open(page, 'all trees')
+  const around = page.getByLabel('Around the square')
+  await expect(around).toHaveCount(0) // over the photograph there is nothing to choose
+  await lens(page, 'Figure-ground').click()
+  await expect(around).toHaveValue('streets')
+  await around.selectOption('photo')
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await expect(page.getByLabel('Around the square')).toHaveValue('photo')
+})
