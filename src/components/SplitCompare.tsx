@@ -503,6 +503,7 @@ function groundLine(ground: Ground | null, form: CityForm, city: CityConfig): st
   if (!ground) return ''
   const whole = ground === 'shade' ? !!form.shade && form.shade.known >= 0.5 : !!form.buildings && !!form.green
   if (!whole) return ` ${formLine(ground, form, false, city, null, true, 'through')}`
+  if (LANG !== 'en') return ground === 'shade' && form.shade ? ` ${otherLine('shade', form, false, city, null, 'through')}` : ''
   return ground === 'shade' && form.shade ? ` Heights for ${(form.shade.coverage.total - form.shade.coverage.unknown).toLocaleString('en')} of ${form.shade.coverage.total.toLocaleString('en')} buildings${form.shade.coverage.satellite + (form.shade.coverage.estimated ?? 0) ? ', some estimated' : ''}. Grey buildings: assumed ${LOW_HOUSE_M} m.` : ''
 }
 
@@ -961,7 +962,7 @@ export function CompareMapPane({
   const weatherNote = effects && <span className="weather-note">{weather !== 'live' ? `Simulated ${WEATHER_NAME[weather as Weather]}, not a reading. `
     : !live?.weather ? (liveLoading || !live ? 'Reading the weather… ' : 'No weather reading came back. ')
       : `Now: ${falling ? WEATHER_NAME[falling] : 'nothing falling'}, ${Math.round(live.weather.temp)} °C. Open-Meteo. `}</span>
-  const again = Object.values(form).some((part) => part === null) && <button type="button" onClick={form.retry}>Try again</button>
+  const again = Object.values(form).some((part) => part === null) && <button type="button" onClick={form.retry}>{t('Try again')}</button>
   const beneath = groundLine(ground, form, city)
   /** The city's name is its menu: the header says which city, and changes it. */
   const docked = !!formLens || !cityElement

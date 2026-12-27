@@ -39,7 +39,7 @@ const WORDS: Record<string, [th: string, zh: string]> = {
   'Building heights: {a} recorded, {b} estimated, {c} unknown and drawn flat. This 2 × 2 km. Overture Maps, {d}.': ['ความสูงอาคาร: บันทึกไว้ {a} ประมาณ {b} ไม่ทราบ {c} (แสดงราบ) พื้นที่ 2 × 2 กม. นี้ Overture Maps {d}', '建筑高度：实录 {a}，估算 {b}，未知 {c}（按平面显示）。本 2 × 2 公里。Overture Maps，{d}。'],
   'Reading building outlines…': ['กำลังอ่านข้อมูลอาคาร…', '正在读取建筑轮廓…'],
   'No building outlines came back. Terrain only.': ['ไม่ได้รับข้อมูลอาคาร แสดงเฉพาะภูมิประเทศ', '未获取到建筑轮廓，仅显示地形。'],
-  Retry: ['ลองใหม่', '重试'], 'Views of {name}': ['มุมมองของ{name}', '{name} 的视图'], Ground: ['พื้น', '底图'], 'On top': ['ชั้นซ้อน', '叠加层'],
+  Retry: ['ลองใหม่', '重试'], 'Try again': ['ลองอีกครั้ง', '再试一次'], 'Views of {name}': ['มุมมองของ{name}', '{name} 的视图'], Ground: ['พื้น', '底图'], 'On top': ['ชั้นซ้อน', '叠加层'],
   'Minutes of walking': ['เวลาเดิน (นาที)', '步行分钟数'], 'Hour of the day': ['ชั่วโมงของวัน', '一天中的时刻'], 'Movement read as': ['อ่านการสัญจรแบบ', '移动解读方式'],
   // City image.
   Paths: ['เส้นทาง', '道路'], Edges: ['ขอบเขต', '边界'], Districts: ['ย่าน', '区域'], Nodes: ['จุดรวม', '节点'], Landmarks: ['จุดหมายตา', '地标'],
