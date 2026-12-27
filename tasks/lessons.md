@@ -68,6 +68,6 @@
 - **How to recognise:** look at one raw tile. If it has no transparent pixels, it is a basemap, not an overlay.
 
 ## 2026-12-27 · A publish from a stale checkout replaced another session's live work
-- **What went wrong:** the push was rejected as behind, the chained command carried on, and `wrangler pages deploy` replaced a newer live build (embed in Thai and Chinese) for about eight minutes.
+- **What went wrong:** the push was rejected as behind, the chained command carried on, and `wrangler pages deploy` replaced a newer live build (embed in Thai and Chinese) for a few minutes.
 - **Correct behaviour:** publish only through `npm run deploy`, which now fetches and refuses while behind the shared branch. Never chain a deploy after a push with `set -e` alone.
 - **How to recognise:** more than one worktree or session on this repo, or `git push` says non-fast-forward.
