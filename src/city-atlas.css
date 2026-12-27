@@ -49,6 +49,16 @@
 .walk-ruler { position: relative; display: grid; grid-template-columns: repeat(12, 1fr); width: 300px; container-type: inline-size; border: 1px solid var(--line); }
 .walk-ruler span { display: grid; place-items: center; height: 22px; color: var(--cmp-quiet); }
 .walk-ruler span + span { border-left: 1px solid var(--line); }
+.walk-ruler span[data-mark] { outline: 1px solid var(--amber); outline-offset: -2px; font-weight: 600; }
+.walk-stop { color: var(--cmp-quiet); font: 10px var(--font-mono); white-space: nowrap; }
+@media (max-width: 767px) { .walk-stop { display: none; } }
+.method-note { display: flex; align-items: baseline; gap: 10px; flex: 0 0 auto; padding: 6px 10px; background: var(--cmp-panel); border-bottom: 1px solid var(--line); }
+.method-note-langs { display: flex; flex: none; }
+.method-note p { margin: 0; font-size: 12px; line-height: 1.45; color: var(--fg); }
+.method-note[lang="th"] { font-family: var(--font-thai, 'IBM Plex Sans Thai'), var(--font-body); line-height: 1.5; }
+.method-note[lang="zh-Hans"] { line-height: 1.5; }
+.height-key { display: inline-flex; gap: 3px; margin-right: 6px; vertical-align: middle; }
+.height-key i { display: inline-block; width: 9px; height: 9px; }
 .walk-ruler input { position: absolute; inset: -9px 0; width: 100%; height: 40px; margin: 0; opacity: 0; cursor: pointer; appearance: none; }
 .walk-ruler input::-webkit-slider-runnable-track { height: 40px; }
 .walk-ruler input::-webkit-slider-thumb { appearance: none; width: calc(100cqw / 12); height: 40px; }
@@ -180,8 +190,12 @@
 @media (max-width: 1100px) {
   .split-compare { --cmp-rail: 224px; }
 }
+.nav-short { display: none; }
 @media (max-width: 1360px) {
   .city-image-scale, .nav-long { display: none; }
+}
+@media (max-width: 767px) {
+  .nav-short { display: inline; }
 }
 @media (min-width: 768px) and (max-width: 1000px) {
   .city-image-nav { gap: 2px 6px; padding: 0 6px; }
@@ -237,7 +251,7 @@
   .split-compare .split-toolbar-title { display: none; }
   .split-compare .split-share-btn { display: none; }
   .split-compare .split-count-btn,
-  .split-compare .split-toolbar-btn { white-space: nowrap; padding: 0 6px; font-size: 9px; letter-spacing: 0.06em; min-height: 40px; }
+  .split-compare .split-toolbar-btn { white-space: nowrap; padding: 0 4px; font-size: 9px; letter-spacing: 0.04em; min-height: 40px; }
   .split-compare .split-pane-stat-value { font-size: 14px; }
   .city-image-caption { max-width: calc(100% - 20px); }
 }

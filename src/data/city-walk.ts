@@ -19,8 +19,11 @@ import { FORM_WINDOW_M, readOverture, readStreetMap, squareAround, TILE_ZOOM } f
 
 /** 4.8 km/h, a common planning figure for walking. */
 export const WALK_M_PER_MIN = 80
-/** At this speed the circle still fits in the measured square. */
+/** At this speed the circle still fits in the measured square. 15 min is 1,200 m;
+ *  the square only holds 1,000 m from the centre to the edge. */
 export const MAX_MINUTES = 12
+/** Straight-line metres a 15-minute walk would need. */
+export const FIFTEEN_MIN_M = 15 * WALK_M_PER_MIN
 /** From the street to a door or a bench: as far as ground counts as reached. */
 const OFF_STREET_M = 50
 /** Posts closer than this are one place to board: a bus station is not twenty stops. */
@@ -176,6 +179,32 @@ export function boardingPlaces(points: GeoJSON.Feature<GeoJSON.Point>[]): GeoJSO
     if (!kept.some(({ geometry: { coordinates: [x, y] } }) => Math.hypot((x - lng) * wide, y - lat) * 111_320 < ONE_STOP_M)) kept.push(f)
   }
   return kept
+}
+
+/** Street-network minutes from the walk start to a mapped point, plus the walk
+ *  off the street. Null when no reached street is near enough to time it. */
+export function minutesTo(walk: CityWalk, lng: number, lat: number): number | null {
+  const wide = Math.cos((lat * Math.PI) / 180)
+  const gap = (a: number, b: number, c: number, d: number) => Math.hypot((a - c) * wide, (b - d)) * 111_320
+  const toSegment = (px: number, py: number, ax: number, ay: number, bx: number, by: number) => {
+    const dx = (bx - ax) * wide, dy = by - ay
+    const span = dx * dx + dy * dy
+    const f = span === 0 ? 0 : Math.max(0, Math.min(1, (((px - ax) * wide) * dx + (py - ay) * dy) / span))
+    return gap(px, py, ax + f * (bx - ax), ay + f * (by - ay))
+  }
+  let best: number | null = null
+  for (const f of walk.streets.features) {
+    const t = f.properties?.t
+    if (typeof t !== 'number' || f.geometry.type !== 'MultiLineString') continue
+    for (const line of f.geometry.coordinates) {
+      for (let i = 1; i < line.length; i++) {
+        const off = toSegment(lng, lat, line[i - 1][0], line[i - 1][1], line[i][0], line[i][1])
+        const minutes = t + off / WALK_M_PER_MIN
+        if (best === null || minutes < best) best = minutes
+      }
+    }
+  }
+  return best
 }
 
 export interface CityStops { points: GeoJSON.FeatureCollection; count: number }

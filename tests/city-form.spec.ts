@@ -57,6 +57,9 @@ test('a height stands only where the source gave one, and says who did', () => {
   ])
   expect(form.coverage).toMatchObject({ total: 4, height: 1, floors: 1, estimated: 1, unknown: 1 })
   for (const { properties: p } of form.solids.features) expect(p!.h !== undefined).toBe(p!.src !== undefined)
+  const unknown = form.footprints.features.filter((f) => f.properties?.h == null)
+  expect(unknown.length).toBeGreaterThan(0)
+  expect(unknown.every((f) => f.properties?.h == null && f.properties?.src == null)).toBe(true)
   expect(form.tracedPct).toBe(50)
 })
 
