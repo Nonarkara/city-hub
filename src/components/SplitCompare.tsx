@@ -56,7 +56,7 @@ import {
   getBasemapDef, BASEMAP_GROUPS, isTemporalBasemap, hasMapboxToken,
 } from './MapView'
 
-const DATES = { en: 'en-GB', th: 'th-TH-u-ca-gregory', zh: 'zh-CN' }[LANG]
+const DATES = { en: 'en-GB', th: 'th-TH-u-ca-gregory', zh: 'zh-CN', ja: 'ja-JP', ko: 'ko-KR', vi: 'vi-VN' }[LANG]
 const MS_DAY    = 86_400_000
 const MAX_BACK  = 30
 /** Marks a camera move as made by the app, so linked panes do not chase it. */

@@ -374,6 +374,10 @@
 .embed-bar input { accent-color: var(--amber); }
 .split-compare.embed:lang(th) { --font-body: 'Source Sans 3', 'IBM Plex Sans Thai', sans-serif; --font-mono: 'Space Mono', 'IBM Plex Sans Thai', monospace; --font-data: 'JetBrains Mono', 'IBM Plex Sans Thai', monospace; }
 .split-compare.embed:lang(zh) { --font-body: 'Source Sans 3', 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif; --font-mono: 'Space Mono', 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei', monospace; --font-data: 'JetBrains Mono', 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei', monospace; }
+.split-compare.embed:lang(ja) { --font-body: 'Source Sans 3', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic', sans-serif; --font-mono: 'Space Mono', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic', monospace; --font-data: 'JetBrains Mono', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic', monospace; }
+.split-compare.embed:lang(ko) { --font-body: 'Source Sans 3', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif; --font-mono: 'Space Mono', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', monospace; --font-data: 'JetBrains Mono', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', monospace; }
+.split-compare.embed:lang(ja) .split-pane-stat-label, .split-compare.embed:lang(ko) .split-pane-stat-label, .split-compare.embed:lang(vi) .split-pane-stat-label { letter-spacing: 0; line-height: 1.5; }
+.split-compare.embed:lang(ko) { word-break: keep-all; }
 /* Thai and Chinese: no tracked capitals. */
 .split-compare.embed:lang(th) .split-pane-stat-label, .split-compare.embed:lang(zh) .split-pane-stat-label { letter-spacing: 0; line-height: 1.5; }
 .embed-short { display: none; }

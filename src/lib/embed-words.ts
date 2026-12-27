@@ -1,8 +1,9 @@
-/** The embed's words in Thai and Chinese (/embed?…&lang=th|zh). The key is the
+/** The embed's words in Thai, Chinese, Japanese, Korean and Vietnamese (/embed?…&lang=th|zh|ja|ko|vi). The key is the
  *  English; anywhere else, and for anything missing, the English stands. */
-export type EmbedLang = 'en' | 'th' | 'zh'
+const LANGS = ['th', 'zh', 'ja', 'ko', 'vi'] as const
+export type EmbedLang = 'en' | (typeof LANGS)[number]
 
-const WORDS: Record<string, [th: string, zh: string]> = {
+export const WORDS: Record<string, [th: string, zh: string]> = {
   Satellite: ['ดาวเทียม', '卫星'], 'Figure-ground': ['รูป-พื้น', '图底'], Green: ['สีเขียว', '绿地'], Sun: ['แดด-เงา', '日照'],
   Walking: ['การเดิน', '步行'], 'City image': ['ภาพเมือง', '城市意象'], 'Space syntax': ['โครงข่ายถนน', '空间句法'],
   Through: ['ทางผ่าน', '穿行'], To: ['ปลายทาง', '到达'], min: ['นาที', '分钟'],
@@ -65,9 +66,139 @@ const WORDS: Record<string, [th: string, zh: string]> = {
   'Use two fingers to move the map': ['ใช้สองนิ้วเลื่อนแผนที่', '用双指移动地图'],
 }
 
+/** The same keys in Japanese, Korean and Vietnamese. */
+const MORE: Record<string, [ja: string, ko: string, vi: string]> = {
+  "Satellite": ["衛星", "위성", "Vệ tinh"],
+  "Figure-ground": ["図と地", "도형-배경", "Hình - nền"],
+  "Green": ["緑地", "녹지", "Cây xanh"],
+  "Sun": ["日影", "일조", "Nắng"],
+  "Walking": ["徒歩", "보행", "Đi bộ"],
+  "City image": ["都市イメージ", "도시 이미지", "Hình ảnh đô thị"],
+  "Space syntax": ["スペースシンタックス", "공간구문", "Cú pháp không gian"],
+  "Through": ["通過", "통과", "Đi qua"],
+  "To": ["目的地", "목적지", "Đi đến"],
+  "min": ["分", "분", "phút"],
+  "Built on": ["建物率", "건물 면적", "Đã xây"],
+  "of area": ["面積比", "면적 대비", "diện tích"],
+  "Buildings": ["建物", "건물", "Công trình"],
+  "per km²": ["1 km²あたり", "1 km²당", "mỗi km²"],
+  "Typical": ["標準的な建物", "일반 건물", "Điển hình"],
+  "m² footprint": ["建築面積 m²", "바닥면적 m²", "m² chiếm đất"],
+  "In {n} min": ["{n}分以内", "{n}분 이내", "Trong {n} phút"],
+  "ring": ["円の割合", "원 대비", "vòng tròn"],
+  "Detour": ["迂回率", "우회율", "Đi vòng"],
+  "vs line": ["直線比", "직선 대비", "so đường thẳng"],
+  "Stops": ["停留所", "정류장", "Trạm"],
+  "mapped": ["地図上", "지도 표시", "trên bản đồ"],
+  "Live": ["ライブ", "실시간", "Trực tiếp"],
+  "no open feed": ["公開データなし", "공개 데이터 없음", "không có dữ liệu mở"],
+  "Transit": ["公共交通", "대중교통", "Giao thông công cộng"],
+  "Bikes": ["自転車", "자전거", "Xe đạp"],
+  "Free taxis": ["空車タクシー", "빈 택시", "Taxi trống"],
+  "feed not working": ["データ停止中", "데이터 중단", "dữ liệu gián đoạn"],
+  "now": ["現在", "현재", "hiện tại"],
+  "docked now": ["駐輪中", "거치 중", "đang ở trạm"],
+  "no docks here": ["ポートなし", "거치대 없음", "không có trạm xe"],
+  "reported now": ["現在の報告", "현재 보고", "đang báo cáo"],
+  "Busiest 10%": ["混雑上位10%", "가장 붐비는 10%", "10% đông nhất"],
+  "of walking": ["歩行量の割合", "보행량 대비", "lượng đi bộ"],
+  "Turning": ["曲がる回数", "회전", "Rẽ"],
+  "right angles": ["直角", "직각", "góc vuông"],
+  "In reach": ["到達範囲", "도달 가능", "Trong tầm"],
+  "Measured": ["計測数", "측정", "Đã đo"],
+  "street pieces": ["街路区間", "가로 구간", "đoạn phố"],
+  "In shade": ["日陰", "그늘", "Trong bóng râm"],
+  "Night": ["夜", "밤", "Ban đêm"],
+  "sun is down": ["日没後", "해가 짐", "mặt trời đã lặn"],
+  "few heights": ["高さデータ少", "높이 자료 부족", "ít dữ liệu độ cao"],
+  "open ground": ["空地の割合", "공지 대비", "đất trống"],
+  "Sun height": ["太陽高度", "태양 고도", "Độ cao mặt trời"],
+  "above horizon": ["地平線から", "지평선 위", "trên đường chân trời"],
+  "Sun from": ["太陽の方角", "태양 방향", "Nắng từ"],
+  "compass": ["方位", "방위", "hướng"],
+  "Heights": ["建物高さ", "건물 높이", "Chiều cao"],
+  "known": ["判明", "확인됨", "đã biết"],
+  "Trees": ["樹木", "수목", "Cây"],
+  "Near green": ["緑の近く", "녹지 인접", "Gần cây xanh"],
+  "buildings": ["建物の割合", "건물 비율", "công trình"],
+  "Water": ["水面", "수면", "Mặt nước"],
+  "Top 10% of streets": ["上位10%の街路", "상위 10% 거리", "10% phố đông nhất"],
+  "of all walking": ["歩行全体のうち", "전체 보행량 중", "tổng lượng đi bộ"],
+  "Turns to get around": ["移動で曲がる回数", "이동 중 회전 수", "Số lần rẽ khi đi"],
+  "90° turns, average": ["直角の曲がり（平均）", "직각 회전(평균)", "lần rẽ 90°, trung bình"],
+  "Average reach": ["平均到達範囲", "평균 도달 범위", "Tầm với trung bình"],
+  "street sections": ["街路区間", "가로 구간", "đoạn phố"],
+  "Streets studied": ["調査した街路", "조사한 거리", "Phố đã khảo sát"],
+  "Land with buildings": ["建物のある土地", "건물이 있는 땅", "Đất có công trình"],
+  "of this square": ["この区画のうち", "이 구역 중", "của ô này"],
+  "Typical building": ["標準的な建物", "일반적인 건물", "Công trình điển hình"],
+  "m² on the ground": ["建築面積 m²", "바닥면적 m²", "m² trên mặt đất"],
+  "Green land": ["緑地", "녹지", "Đất xanh"],
+  "{n}-min walk covers": ["徒歩{n}分で届く", "도보 {n}분 범위", "Đi bộ {n} phút tới được"],
+  "of the full circle": ["円全体のうち", "전체 원 대비", "của cả vòng tròn"],
+  "Walking detour": ["歩行の遠回り", "보행 우회", "Đi vòng khi đi bộ"],
+  "times a straight line": ["直線の倍率", "직선거리의 배", "lần đường thẳng"],
+  "Transit stops": ["交通の停留所", "대중교통 정류장", "Trạm giao thông"],
+  "on the map": ["地図に掲載", "지도 표시", "trên bản đồ"],
+  "Near green space": ["緑地の近く", "녹지 인접", "Gần mảng xanh"],
+  "{o} of {of}": ["{of}都市中{o}位", "{of}개 중 {o}위", "hạng {o}/{of}"],
+  "2 × 2 km": ["2 × 2 km", "2 × 2 km", "2 × 2 km"],
+  "N": ["北", "북", "Bắc"],
+  "NE": ["北東", "북동", "Đông Bắc"],
+  "E": ["東", "동", "Đông"],
+  "SE": ["南東", "남동", "Đông Nam"],
+  "S": ["南", "남", "Nam"],
+  "SW": ["南西", "남서", "Tây Nam"],
+  "W": ["西", "서", "Tây"],
+  "NW": ["北西", "북서", "Tây Bắc"],
+  "central": ["中心部", "중심부", "trung tâm"],
+  "chosen": ["選択範囲", "선택 구역", "khu đã chọn"],
+  "there": ["現地時間", "현지 시각", "giờ địa phương"],
+  "rank among {n} cities": ["{n}都市中の順位", "{n}개 도시 중 순위", "xếp hạng trong {n} thành phố"],
+  "Reading map data…": ["地図データを読み込み中…", "지도 데이터를 읽는 중…", "Đang đọc dữ liệu bản đồ…"],
+  "No data came back.": ["データを取得できませんでした。", "데이터를 받지 못했습니다.", "Không nhận được dữ liệu."],
+  "{p}% traced by machine.": ["{p}%は機械による描画。", "{p}%는 기계가 그렸습니다.", "{p}% do máy vẽ."],
+  "No land cover data.": ["土地被覆データなし。", "토지피복 데이터 없음.", "Không có dữ liệu lớp phủ đất."],
+  "Heights for {a} of {b} buildings ({c} estimated), the rest flat.": ["建物{b}棟中{a}棟に高さあり（うち推定{c}棟）。残りは平面表示。", "건물 {b}동 중 {a}동의 높이 확인(추정 {c}동). 나머지는 평면.", "Có độ cao của {a}/{b} công trình ({c} ước tính), còn lại vẽ phẳng."],
+  "Heights for {a} of {b} buildings, the rest flat.": ["建物{b}棟中{a}棟に高さあり。残りは平面表示。", "건물 {b}동 중 {a}동의 높이 확인. 나머지는 평면.", "Có độ cao của {a}/{b} công trình, còn lại vẽ phẳng."],
+  "Too few heights here to give a shade figure.": ["高さデータが少なく、日陰の数値は出せません。", "높이 자료가 부족해 그늘 수치를 낼 수 없습니다.", "Quá ít dữ liệu độ cao để tính bóng râm."],
+  "{a} of {b} buildings have a height, {c} of them estimated.": ["建物{b}棟中{a}棟に高さあり、うち推定{c}棟。", "건물 {b}동 중 {a}동에 높이 있음(추정 {c}동).", "{a}/{b} công trình có độ cao, trong đó {c} ước tính."],
+  "{a} of {b} buildings have a height.": ["建物{b}棟中{a}棟に高さあり。", "건물 {b}동 중 {a}동에 높이 있음.", "{a}/{b} công trình có độ cao."],
+  "The other {a}, grey, are assumed to be low houses of {n} m.": ["残り{a}棟（灰色）は高さ{n} mの低い家と仮定。", "나머지 {a}동(회색)은 {n} m 저층 주택으로 가정.", "{a} công trình còn lại (màu xám) được coi là nhà thấp {n} m."],
+  "Trees, hills and buildings outside the square are left out.": ["樹木、丘、区画外の建物は含みません。", "나무, 언덕, 구역 밖 건물은 제외.", "Không tính cây, đồi và công trình ngoài ô."],
+  "Amber: reached on foot. Grey: not reached in time. Ring: with nothing in the way. Small circles: stops.": ["琥珀色：歩いて届く。灰色：時間内に届かない。円：障害がない場合の範囲。小円：停留所。", "호박색: 걸어서 도달. 회색: 시간 내 도달 불가. 원: 장애물이 없을 때. 작은 원: 정류장.", "Vàng cam: đi bộ tới được. Xám: không kịp. Vòng: nếu không vướng gì. Chấm tròn: trạm."],
+  "White or black dots: buses, trams.": ["白か黒の点：バス、路面電車。", "흰색·검은색 점: 버스, 트램.", "Chấm trắng hoặc đen: xe buýt, xe điện."],
+  "White or black dots: bikes to hire.": ["白か黒の点：レンタル自転車。", "흰색·검은색 점: 대여 자전거.", "Chấm trắng hoặc đen: xe đạp cho thuê."],
+  "White or black dots: free taxis.": ["白か黒の点：空車タクシー。", "흰색·검은색 점: 빈 택시.", "Chấm trắng hoặc đen: taxi trống."],
+  "A model, not a count: dots walk the ways with the least turning, about 800 m.": ["実測ではなくモデル：点は曲がりの少ない道を約800 m歩きます。", "실측이 아닌 모형: 점은 회전이 가장 적은 길을 약 800 m 걷습니다.", "Mô hình, không phải số đếm: các chấm đi theo đường ít rẽ nhất, khoảng 800 m."],
+  "A model, not a count. Colour: how little turning leads to a street from about 800 m around. Dots still walk through.": ["実測ではなくモデル。色：周囲約800 mから少ない曲がりで着ける道ほど明るい。点は通過の動き。", "실측이 아닌 모형. 색: 주변 약 800 m에서 적게 돌아 닿는 거리일수록 밝음. 점은 통과 이동.", "Mô hình, không phải số đếm. Màu: từ khoảng 800 m quanh đó cần rẽ ít thế nào để tới phố. Chấm vẫn là đi qua."],
+  "Dark: trees. Light: grass, shrubs. ESA 2021. No building outlines.": ["濃色：樹木。淡色：草地・低木。ESA 2021。建物の輪郭なし。", "진한 색: 나무. 옅은 색: 풀·관목. ESA 2021. 건물 윤곽 없음.", "Đậm: cây. Nhạt: cỏ, bụi. ESA 2021. Không có đường viền công trình."],
+  "Dark: trees. Light: grass, shrubs. Near: 300 m from 0.5 ha of green. ESA 2021, Overture Maps.": ["濃色：樹木。淡色：草地・低木。近く：0.5 haの緑地から300 m。ESA 2021、Overture Maps。", "진한 색: 나무. 옅은 색: 풀·관목. 인접: 0.5 ha 녹지에서 300 m. ESA 2021, Overture Maps.", "Đậm: cây. Nhạt: cỏ, bụi. Gần: cách mảng xanh 0,5 ha trong 300 m. ESA 2021, Overture Maps."],
+  "Building heights: {a} recorded, {b} estimated, {c} unknown and drawn flat. This 2 × 2 km. Overture Maps, {d}.": ["建物の高さ：記録{a}、推定{b}、不明{c}（平面表示）。この2 × 2 km。Overture Maps、{d}。", "건물 높이: 기록 {a}, 추정 {b}, 미상 {c}(평면). 이 2 × 2 km. Overture Maps, {d}.", "Chiều cao công trình: {a} có ghi, {b} ước tính, {c} chưa rõ và vẽ phẳng. Ô 2 × 2 km này. Overture Maps, {d}."],
+  "Reading building outlines…": ["建物の輪郭を読み込み中…", "건물 윤곽을 읽는 중…", "Đang đọc đường viền công trình…"],
+  "No building outlines came back. Terrain only.": ["建物の輪郭を取得できず、地形のみ表示。", "건물 윤곽을 받지 못해 지형만 표시.", "Không nhận được đường viền công trình. Chỉ có địa hình."],
+  "Retry": ["再試行", "다시 시도", "Thử lại"],
+  "Try again": ["もう一度", "다시 해 보기", "Thử lần nữa"],
+  "Views of {name}": ["{name}の表示", "{name} 보기", "Các góc nhìn {name}"],
+  "Ground": ["下地", "바탕", "Nền"],
+  "On top": ["重ね表示", "겹쳐 보기", "Lớp phủ"],
+  "Minutes of walking": ["歩く時間（分）", "보행 시간(분)", "Số phút đi bộ"],
+  "Hour of the day": ["時刻", "시각", "Giờ trong ngày"],
+  "Movement read as": ["移動の読み方", "이동 해석", "Cách đọc di chuyển"],
+  "Paths": ["道", "통로", "Lối đi"],
+  "Edges": ["縁", "경계", "Ranh giới"],
+  "Districts": ["地区", "지구", "Khu vực"],
+  "Nodes": ["結節点", "결절점", "Nút"],
+  "Landmarks": ["目印", "랜드마크", "Điểm mốc"],
+  "In 4 × 4 km: {p} km of paths, {e} km of edges, {d} districts, {n} nodes, {l} landmarks": ["4 × 4 km内：道{p} km、縁{e} km、地区{d}、結節点{n}、目印{l}", "4 × 4 km 안: 통로 {p} km, 경계 {e} km, 지구 {d}, 결절점 {n}, 랜드마크 {l}", "Trong 4 × 4 km: {p} km lối đi, {e} km ranh giới, {d} khu vực, {n} nút, {l} điểm mốc"],
+  "Use ctrl + scroll to zoom the map": ["Ctrlを押しながらスクロールで拡大", "Ctrl을 누른 채 스크롤해 확대", "Giữ Ctrl và cuộn để phóng to"],
+  "Use ⌘ + scroll to zoom the map": ["⌘を押しながらスクロールで拡大", "⌘를 누른 채 스크롤해 확대", "Giữ ⌘ và cuộn để phóng to"],
+  "Use two fingers to move the map": ["2本指で地図を移動", "두 손가락으로 지도 이동", "Dùng hai ngón để di chuyển bản đồ"],
+}
+
 export const embedLang = (search: string): EmbedLang => {
   const l = new URLSearchParams(search).get('lang')?.slice(0, 2).toLowerCase()
-  return l === 'th' || l === 'zh' ? l : 'en'
+  return LANGS.find((known) => known === l) ?? 'en'
 }
 
 /** The embed is read by someone who has never seen the tool, so its figures get plain names. */
@@ -84,7 +215,8 @@ export const EMBED = typeof location !== 'undefined' && /^\/embed(\.html)?\/?$/.
 export const LANG: EmbedLang = EMBED ? embedLang(location.search) : 'en'
 
 export function say(lang: EmbedLang, english: string, fill: Record<string, string | number> = {}): string {
-  const text = (lang !== 'en' && WORDS[english]?.[lang === 'th' ? 0 : 1]) || english
+  const at = LANGS.indexOf(lang as (typeof LANGS)[number])
+  const text = (at < 0 ? undefined : at < 2 ? WORDS[english]?.[at] : MORE[english]?.[at - 2]) || english
   return text.replace(/\{(\w+)\}/g, (all, k) => String(fill[k] ?? all))
 }
 
