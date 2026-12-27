@@ -4,6 +4,7 @@ import type { FormBuildings, FormGreen } from '../data/city-form'
 import type { CityWalk } from '../data/city-walk'
 import type { CitySyntax } from './space-syntax'
 import { SLIC_ROWS, findSlic, type SlicFigures } from './slic-figures'
+import { POPULATION, isBaked, median, rankIn, rankOf, spread } from './population'
 
 /** `undefined` still reading; `null` could not be read. */
 export interface CityReading {
@@ -44,18 +45,28 @@ export const MEASURES: Measure[] = [
 
 const cell = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`
 
+/** Where a reading sits, as two columns a spreadsheet can sort: "3" and "20". */
+const place = (r: { rank: number; of: number } | null) => [r ? String(r.rank) : '', r ? String(r.of) : '']
+
 export function measuresCsv(cities: Array<{ id: string; name: string; countryName?: string; center: [number, number] }>, readings: Record<string, CityReading>, today: string, slic?: { updatedAt: string; cities: SlicFigures[] } | null): string {
-  const rows = [['city', 'centre_lat', 'centre_lng', 'area', 'measure', 'value', 'unit', 'source', 'exported_on']]
+  const rows = [['city', 'centre_lat', 'centre_lng', 'area', 'measure', 'value', 'unit', 'source', 'exported_on', 'rank', 'of', 'population_median', 'population']]
   const safe = (name: string) => (/^[=+\-@\t\r]/.test(name) ? `'${name}` : name)
+  // A city that is not in the registry is ranked against it, so its own row has to say so.
+  const bakedFor = (city: { id: string }) => `the ${POPULATION.cities.length} cities of the registry, measured ${POPULATION.bakedAt} from Overture Maps ${POPULATION.releases.join(' / ')} and ${POPULATION.landCover}${isBaked(city.id) ? '' : ', plus this city, which is not in the registry'}`
   for (const city of cities) for (const m of MEASURES) {
     const r = readings[city.id] ?? {}, v = m.value(r)
-    rows.push([safe(city.name), String(city.center[1]), String(city.center[0]), /\.site\.| · site/.test(`${city.id}${city.name}`) ? 'chosen 2 x 2 km' : 'central 2 x 2 km', m.label, v == null ? '' : v.toFixed(m.digits), m.unit, v == null ? 'no data' : m.source(r), today])
+    const med = median(spread(m.id).map((s) => s.value))
+    rows.push([safe(city.name), String(city.center[1]), String(city.center[0]), /\.site\.| · site/.test(`${city.id}${city.name}`) ? 'chosen 2 x 2 km' : 'central 2 x 2 km', m.label, v == null ? '' : v.toFixed(m.digits), m.unit, v == null ? 'no data' : m.source(r), today,
+      ...place(rankOf(m.id, v, city.id)), med == null ? '' : med.toFixed(m.digits), bakedFor(city)])
   }
   if (slic) for (const city of cities) {
     const found = findSlic(slic.cities, city)
     for (const row of SLIC_ROWS) {
       const [v, level] = found ? row.of(found) : [null, 'not in SLIC']
-      rows.push([safe(city.name), String(city.center[1]), String(city.center[0]), v == null && found ? 'missing' : level, row.label, v == null ? '' : v.toFixed(row.digits), row.unit, v == null ? 'no data' : `SLIC Index, published ${slic.updatedAt.slice(0, 10)}`, today])
+      const all = slic.cities.map((f) => row.of(f)[0]).filter((n): n is number => typeof n === 'number')
+      const med = median(all)
+      rows.push([safe(city.name), String(city.center[1]), String(city.center[0]), v == null && found ? 'missing' : level, row.label, v == null ? '' : v.toFixed(row.digits), row.unit, v == null ? 'no data' : `SLIC Index, published ${slic.updatedAt.slice(0, 10)}`, today,
+        ...place(rankIn(all, v)), med == null ? '' : med.toFixed(row.digits), `the ${slic.cities.length} cities SLIC publishes`])
     }
   }
   return rows.map((row) => row.map(cell).join(',')).join('\n')

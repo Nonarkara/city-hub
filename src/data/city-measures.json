@@ -1,0 +1,617 @@
+{
+ "version": 1,
+ "bakedAt": "2026-12-27",
+ "square": "central 2 x 2 km",
+ "method": "Measured by this app’s own measurers in a browser (scripts/bake-measures.mjs), 3 cities at a time, from the sources named in each city’s releases.",
+ "releases": [
+  "2026-12-16"
+ ],
+ "landCover": "ESA WorldCover 2021, 10 m",
+ "measures": [
+  {
+   "id": "built",
+   "label": "Built on",
+   "unit": "% of area",
+   "digits": 0,
+   "from": 0
+  },
+  {
+   "id": "buildings",
+   "label": "Buildings",
+   "unit": "per km²",
+   "digits": 0,
+   "from": 0
+  },
+  {
+   "id": "footprint",
+   "label": "Typical footprint",
+   "unit": "m²",
+   "digits": 0,
+   "from": 0
+  },
+  {
+   "id": "green",
+   "label": "Green cover",
+   "unit": "% of area",
+   "digits": 1,
+   "from": 0
+  },
+  {
+   "id": "trees",
+   "label": "Tree cover",
+   "unit": "% of area",
+   "digits": 1,
+   "from": 0
+  },
+  {
+   "id": "reach",
+   "label": "Reach in 10 min on foot",
+   "unit": "% of circle",
+   "digits": 0,
+   "from": 0
+  },
+  {
+   "id": "detour",
+   "label": "Detour",
+   "unit": "× straight line",
+   "digits": 2,
+   "from": 1
+  },
+  {
+   "id": "turns",
+   "label": "Turning to nearby streets",
+   "unit": "right angles",
+   "digits": 1,
+   "from": 0
+  },
+  {
+   "id": "top10",
+   "label": "Through-movement on busiest tenth",
+   "unit": "% of distance",
+   "digits": 0,
+   "from": 0
+  }
+ ],
+ "cities": [
+  {
+   "id": "bangkok",
+   "name": "Bangkok",
+   "country": "Thailand",
+   "center": [
+    100.5018,
+    13.7563
+   ],
+   "values": {
+    "built": 37.0813,
+    "buildings": 2254.75,
+    "footprint": 76.5403,
+    "green": 6.2525,
+    "trees": 4.7675,
+    "reach": 66.1244,
+    "detour": 1.2568,
+    "turns": 4.6979,
+    "top10": 50.9764
+   },
+   "tracedPct": 28,
+   "releases": {
+    "buildings": "2026-12-16",
+    "walk": "2026-12-16",
+    "syntax": "2026-12-16"
+   },
+   "failed": []
+  },
+  {
+   "id": "chiang-mai",
+   "name": "Chiang Mai",
+   "country": "Thailand",
+   "center": [
+    98.9853,
+    18.7883
+   ],
+   "values": {
+    "built": 35.4506,
+    "buildings": 2286.25,
+    "footprint": 95.4049,
+    "green": 11.2725,
+    "trees": 11.095,
+    "reach": 65.856,
+    "detour": 1.2679,
+    "turns": 3.9665,
+    "top10": 37.2733
+   },
+   "tracedPct": 22,
+   "releases": {
+    "buildings": "2026-12-16",
+    "walk": "2026-12-16",
+    "syntax": "2026-12-16"
+   },
+   "failed": []
+  },
+  {
+   "id": "phuket",
+   "name": "Phuket",
+   "country": "Thailand",
+   "center": [
+    98.3923,
+    7.8804
+   ],
+   "values": {
+    "built": 30.7804,
+    "buildings": 1455.25,
+    "footprint": 108.2946,
+    "green": 18.5,
+    "trees": 11.5,
+    "reach": 61.4233,
+    "detour": 1.2444,
+    "turns": 3.629,
+    "top10": 45.1993
+   },
+   "tracedPct": 62,
+   "releases": {
+    "buildings": "2026-12-16",
+    "walk": "2026-12-16",
+    "syntax": "2026-12-16"
+   },
+   "failed": []
+  },
+  {
+   "id": "singapore",
+   "name": "Singapore",
+   "country": "Singapore",
+   "center": [
+    103.8519,
+    1.2899
+   ],
+   "values": {
+    "built": 33.3155,
+    "buildings": 566.5,
+    "footprint": 123.3229,
+    "green": 18.2775,
+    "trees": 15.16,
+    "reach": 57.4853,
+    "detour": 1.2982,
+    "turns": 5.0733,
+    "top10": 48.3555
+   },
+   "tracedPct": 15,
+   "releases": {
+    "buildings": "2026-12-16",
+    "walk": "2026-12-16",
+    "syntax": "2026-12-16"
+   },
+   "failed": []
+  },
+  {
+   "id": "kuching",
+   "name": "Kuching",
+   "country": "Malaysia",
+   "center": [
+    110.3454,
+    1.5598
+   ],
+   "values": {
+    "built": 17.3853,
+    "buildings": 778.5,
+    "footprint": 103.3389,
+    "green": 37.6725,
+    "trees": 28.835,
+    "reach": 36.5997,
+    "detour": 1.3825,
+    "turns": 4.6676,
+    "top10": 44.2743
+   },
+   "tracedPct": 77,
+   "releases": {
+    "buildings": "2026-12-16",
+    "walk": "2026-12-16",
+    "syntax": "2026-12-16"
+   },
+   "failed": []
+  },
+  {
+   "id": "barcelona",
+   "name": "Barcelona",
+   "country": "Spain",
+   "center": [
+    2.1734,
+    41.3851
+   ],
+   "values": {
+    "built": 52.2616,
+    "buildings": 1615,
+    "footprint": 200.3403,
+    "green": 8.475,
+    "trees": 6.87,
+    "reach": 72.6017,
+    "detour": 1.1975,
+    "turns": 4.0303,
+    "top10": 39.5422
+   },
+   "tracedPct": 0,
+   "releases": {
+    "buildings": "2026-12-16",
+    "walk": "2026-12-16",
+    "syntax": "2026-12-16"
+   },
+   "failed": []
+  },
+  {
+   "id": "canberra",
+   "name": "Canberra",
+   "country": "Australia",
+   "center": [
+    149.13,
+    -35.2809
+   ],
+   "values": {
+    "built": 18.6898,
+    "buildings": 263.25,
+    "footprint": 239.6598,
+    "green": 39.705,
+    "trees": 26.3175,
+    "reach": 47.1141,
+    "detour": 1.4502,
+    "turns": 4.5306,
+    "top10": 46.6033
+   },
+   "tracedPct": 2,
+   "releases": {
+    "buildings": "2026-12-16",
+    "walk": "2026-12-16",
+    "syntax": "2026-12-16"
+   },
+   "failed": []
+  },
+  {
+   "id": "brasilia",
+   "name": "Brasília",
+   "country": "Brazil",
+   "center": [
+    -47.8828,
+    -15.794
+   ],
+   "values": {
+    "built": 17.7931,
+    "buildings": 222.75,
+    "footprint": 70.495,
+    "green": 31.5375,
+    "trees": 7.26,
+    "reach": 59.994,
+    "detour": 1.3287,
+    "turns": 4.5236,
+    "top10": 42.9649
+   },
+   "tracedPct": 41,
+   "releases": {
+    "buildings": "2026-12-16",
+    "walk": "2026-12-16",
+    "syntax": "2026-12-16"
+   },
+   "failed": []
+  },
+  {
+   "id": "yala",
+   "name": "Yala",
+   "country": "Thailand",
+   "center": [
+    101.2847,
+    6.5359
+   ],
+   "values": {
+    "built": 26.8108,
+    "buildings": 1424,
+    "footprint": 137.2741,
+    "green": 21.8375,
+    "trees": 17.4225,
+    "reach": 57.7049,
+    "detour": 1.2856,
+    "turns": 3.1256,
+    "top10": 40.1445
+   },
+   "tracedPct": 100,
+   "releases": {
+    "buildings": "2026-12-16",
+    "walk": "2026-12-16",
+    "syntax": "2026-12-16"
+   },
+   "failed": []
+  },
+  {
+   "id": "warsaw",
+   "name": "Warsaw",
+   "country": "Poland",
+   "center": [
+    21.0122,
+    52.2297
+   ],
+   "values": {
+    "built": 31.3995,
+    "buildings": 551,
+    "footprint": 330.641,
+    "green": 14.9,
+    "trees": 13.645,
+    "reach": 66.97,
+    "detour": 1.2507,
+    "turns": 5.4294,
+    "top10": 45.9065
+   },
+   "tracedPct": 3,
+   "releases": {
+    "buildings": "2026-12-16",
+    "walk": "2026-12-16",
+    "syntax": "2026-12-16"
+   },
+   "failed": []
+  },
+  {
+   "id": "prague",
+   "name": "Prague",
+   "country": "Czech Republic",
+   "center": [
+    14.4213,
+    50.0875
+   ],
+   "values": {
+    "built": 33.5054,
+    "buildings": 706.5,
+    "footprint": 307.7022,
+    "green": 16.9925,
+    "trees": 15.0825,
+    "reach": 68.1104,
+    "detour": 1.2051,
+    "turns": 5.2004,
+    "top10": 45.8768
+   },
+   "tracedPct": 1,
+   "releases": {
+    "buildings": "2026-12-16",
+    "walk": "2026-12-16",
+    "syntax": "2026-12-16"
+   },
+   "failed": []
+  },
+  {
+   "id": "budapest",
+   "name": "Budapest",
+   "country": "Hungary",
+   "center": [
+    19.0402,
+    47.4979
+   ],
+   "values": {
+    "built": 25.2456,
+    "buildings": 471.25,
+    "footprint": 331.004,
+    "green": 21.6625,
+    "trees": 20.425,
+    "reach": 51.2063,
+    "detour": 1.1899,
+    "turns": 4.6419,
+    "top10": 40.4664
+   },
+   "tracedPct": 4,
+   "releases": {
+    "buildings": "2026-12-16",
+    "walk": "2026-12-16",
+    "syntax": "2026-12-16"
+   },
+   "failed": []
+  },
+  {
+   "id": "bucharest",
+   "name": "Bucharest",
+   "country": "Romania",
+   "center": [
+    26.1025,
+    44.4268
+   ],
+   "values": {
+    "built": 29.4522,
+    "buildings": 908.75,
+    "footprint": 190.5087,
+    "green": 18.2025,
+    "trees": 16.1,
+    "reach": 58.9699,
+    "detour": 1.2751,
+    "turns": 4.1958,
+    "top10": 37.4293
+   },
+   "tracedPct": 6,
+   "releases": {
+    "buildings": "2026-12-16",
+    "walk": "2026-12-16",
+    "syntax": "2026-12-16"
+   },
+   "failed": []
+  },
+  {
+   "id": "tallinn",
+   "name": "Tallinn",
+   "country": "Estonia",
+   "center": [
+    24.7536,
+    59.437
+   ],
+   "values": {
+    "built": 28.0728,
+    "buildings": 662.25,
+    "footprint": 240.0503,
+    "green": 21.345,
+    "trees": 18.8825,
+    "reach": 65.9323,
+    "detour": 1.2307,
+    "turns": 5.2562,
+    "top10": 46.2519
+   },
+   "tracedPct": 2,
+   "releases": {
+    "buildings": "2026-12-16",
+    "walk": "2026-12-16",
+    "syntax": "2026-12-16"
+   },
+   "failed": []
+  },
+  {
+   "id": "vilnius",
+   "name": "Vilnius",
+   "country": "Lithuania",
+   "center": [
+    25.2797,
+    54.6872
+   ],
+   "values": {
+    "built": 27.2902,
+    "buildings": 519,
+    "footprint": 323.7971,
+    "green": 21.3,
+    "trees": 17.17,
+    "reach": 67.1028,
+    "detour": 1.2115,
+    "turns": 4.6222,
+    "top10": 43.3481
+   },
+   "tracedPct": 3,
+   "releases": {
+    "buildings": "2026-12-16",
+    "walk": "2026-12-16",
+    "syntax": "2026-12-16"
+   },
+   "failed": []
+  },
+  {
+   "id": "riga",
+   "name": "Riga",
+   "country": "Latvia",
+   "center": [
+    24.1052,
+    56.9496
+   ],
+   "values": {
+    "built": 19.3137,
+    "buildings": 483.5,
+    "footprint": 193.2542,
+    "green": 16.91,
+    "trees": 13.6975,
+    "reach": 58.6773,
+    "detour": 1.2041,
+    "turns": 4.8848,
+    "top10": 46.781
+   },
+   "tracedPct": 2,
+   "releases": {
+    "buildings": "2026-12-16",
+    "walk": "2026-12-16",
+    "syntax": "2026-12-16"
+   },
+   "failed": []
+  },
+  {
+   "id": "sofia",
+   "name": "Sofia",
+   "country": "Bulgaria",
+   "center": [
+    23.3219,
+    42.6977
+   ],
+   "values": {
+    "built": 35.9293,
+    "buildings": 1426.75,
+    "footprint": 180.8669,
+    "green": 11.615,
+    "trees": 9.77,
+    "reach": 67.3213,
+    "detour": 1.2294,
+    "turns": 4.4102,
+    "top10": 40.5907
+   },
+   "tracedPct": 3,
+   "releases": {
+    "buildings": "2026-12-16",
+    "walk": "2026-12-16",
+    "syntax": "2026-12-16"
+   },
+   "failed": []
+  },
+  {
+   "id": "belgrade",
+   "name": "Belgrade",
+   "country": "Serbia",
+   "center": [
+    20.4569,
+    44.8178
+   ],
+   "values": {
+    "built": 27.3638,
+    "buildings": 884.75,
+    "footprint": 225.0135,
+    "green": 21.2625,
+    "trees": 16.0925,
+    "reach": 67.1892,
+    "detour": 1.2529,
+    "turns": 4.8024,
+    "top10": 50.9398
+   },
+   "tracedPct": 5,
+   "releases": {
+    "buildings": "2026-12-16",
+    "walk": "2026-12-16",
+    "syntax": "2026-12-16"
+   },
+   "failed": []
+  },
+  {
+   "id": "ljubljana",
+   "name": "Ljubljana",
+   "country": "Slovenia",
+   "center": [
+    14.5058,
+    46.0569
+   ],
+   "values": {
+    "built": 26.1361,
+    "buildings": 784.25,
+    "footprint": 183.4892,
+    "green": 22.205,
+    "trees": 18.52,
+    "reach": 66.0782,
+    "detour": 1.2321,
+    "turns": 4.4993,
+    "top10": 42.7036
+   },
+   "tracedPct": 3,
+   "releases": {
+    "buildings": "2026-12-16",
+    "walk": "2026-12-16",
+    "syntax": "2026-12-16"
+   },
+   "failed": []
+  },
+  {
+   "id": "kranj",
+   "name": "Kranj",
+   "country": "Slovenia",
+   "center": [
+    14.3557,
+    46.2408
+   ],
+   "values": {
+    "built": 19.8206,
+    "buildings": 813.5,
+    "footprint": 128.1073,
+    "green": 34.5725,
+    "trees": 28.615,
+    "reach": 54.6911,
+    "detour": 1.2896,
+    "turns": 4.3816,
+    "top10": 49.4786
+   },
+   "tracedPct": 7,
+   "releases": {
+    "buildings": "2026-12-16",
+    "walk": "2026-12-16",
+    "syntax": "2026-12-16"
+   },
+   "failed": []
+  }
+ ]
+}

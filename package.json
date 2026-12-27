@@ -33,7 +33,8 @@
     "test:e2e": "playwright test --config playwright.e2e.config.ts",
     "test:list": "playwright test --list",
     "check:slop": "node .non-slop/bin/non-slop.mjs scan . --baseline non-slop-baseline.json --fail-on=P1",
-    "check": "npm run check:slop"
+    "check": "npm run check:slop",
+    "bake:measures": "node scripts/bake-measures.mjs"
   },
   "dependencies": {
     "@mapbox/vector-tile": "^3.0.0",

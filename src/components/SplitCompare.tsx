@@ -35,6 +35,7 @@ import { fetchCityStops, fetchCityWalk, MAX_MINUTES, WALK_M_PER_MIN, type CitySt
 import { fetchFleet, FLEETS, follow, pace, type Track } from '../data/live-fleet'
 import { CitySearch } from './CitySearch'
 import { isSite, rootId, siteCity } from '../lib/typed-cities'
+import { ordinal, rankOf } from '../lib/population'
 import { PaneSky } from './PaneSky'
 import { SKIES, SKY_MPP, type Sky } from '../data/sky'
 import { fetchCityShade, LOW_HOUSE_M, SHADE_HOURS, type CityShade } from '../data/city-shade'
@@ -382,19 +383,22 @@ const pct = (v: number) => `${v < 10 ? v.toFixed(1) : Math.round(v)}%`
 function FormDock({ city, name, lens, form: { buildings: b, green: g, walk: w, stops: s, shade: d, syntax: x }, minutes, hour, sun, live, sunlit }: { name: React.ReactNode; sunlit: boolean; city: CityConfig; lens: FormLens; form: CityForm; minutes: number; hour: number; sun: Sun; live: Live | null }) {
   const say = <T,>(from: T | null | undefined, value: (from: T) => string) => (from === undefined ? '…' : from === null ? '—' : value(from))
   const near = b && g ? b.centres.filter(([lng, lat]) => g.near(lng, lat)).length / b.centres.length : b === null || g === null ? null : undefined
-  const rows: Array<[string, string, string]> = lens === 'figure' ? [
-    ['Built on', say(b, (v) => pct(v.builtPct)), 'of area'],
-    ['Buildings', say(b, (v) => Math.round(v.perKm2).toLocaleString('en')), 'per km²'],
-    ['Typical', say(b, (v) => (v.medianM2 === null ? '—' : `${Math.round(v.medianM2)} m²`)), 'footprint'],
-    ['Green', say(g, (v) => pct(v.greenPct)), 'of area'],
+  /** Where this reading sits among the cities of the registry, measured the same way. */
+  const place = (measure: string, v: number | null | undefined) => { const r = rankOf(measure, v, city.id); return r ? { short: `${r.rank}/${r.of}`, long: `${ordinal(r.rank)} highest of ${r.of} cities`, of: r.of } : undefined }
+  const rows: Array<[string, string, string, { short: string; long: string; of: number }?]> = lens === 'figure' ? [
+    ['Built on', say(b, (v) => pct(v.builtPct)), 'of area', b ? place('built', b.builtPct) : undefined],
+    ['Buildings', say(b, (v) => Math.round(v.perKm2).toLocaleString('en')), 'per km²', b ? place('buildings', b.perKm2) : undefined],
+    ['Typical', say(b, (v) => (v.medianM2 === null ? '—' : `${Math.round(v.medianM2)}`)), 'm² footprint', b ? place('footprint', b.medianM2) : undefined],
+    ['Green', say(g, (v) => pct(v.greenPct)), 'of area', g ? place('green', g.greenPct) : undefined],
   ] : lens === 'move' ? [
-    [`In ${minutes} min`, say(w, (v) => pct(v.reach[minutes])), 'ring'],
-    ['Detour', say(w, (v) => (v.detour === null ? '—' : `×${v.detour.toFixed(2)}`)), 'vs line'],
+    // The population's reach is read at ten minutes; another minute is another question.
+    [`In ${minutes} min`, say(w, (v) => pct(v.reach[minutes])), 'ring', minutes === 10 && w ? place('reach', w.reach[10]) : undefined],
+    ['Detour', say(w, (v) => (v.detour === null ? '—' : `×${v.detour.toFixed(2)}`)), 'vs line', w ? place('detour', w.detour) : undefined],
     ['Stops', say(s, (v) => v.count.toLocaleString('en')), 'mapped'],
     liveRow(city, live),
   ] : lens === 'syntax' ? [
-    ['Busiest 10%', say(x, (v) => pct(v.top10)), 'of walking'],
-    ['Turning', say(x, (v) => v.turns.toFixed(1)), 'right angles'],
+    ['Busiest 10%', say(x, (v) => pct(v.top10)), 'of walking', x ? place('top10', x.top10) : undefined],
+    ['Turning', say(x, (v) => v.turns.toFixed(1)), 'right angles', x ? place('turns', x.turns) : undefined],
     ['In reach', say(x, (v) => Math.round(v.near).toLocaleString('en')), 'street pieces'],
     ['Measured', say(x, (v) => v.count.toLocaleString('en')), 'street pieces'],
   ] : lens === 'shade' ? [
@@ -403,18 +407,21 @@ function FormDock({ city, name, lens, form: { buildings: b, green: g, walk: w, s
     ['Sun from', sun.altitude <= 0 ? '—' : compass(sun.azimuth), 'compass'],
     ['Heights', say(d, (v) => pct(v.known * 100)), 'known'],
   ] : [
-    ['Green', say(g, (v) => pct(v.greenPct)), 'of area'],
-    ['Trees', say(g, (v) => pct(v.treePct)), 'of area'],
+    ['Green', say(g, (v) => pct(v.greenPct)), 'of area', g ? place('green', g.greenPct) : undefined],
+    ['Trees', say(g, (v) => pct(v.treePct)), 'of area', g ? place('trees', g.treePct) : undefined],
     ['Near green', say(near, (v) => pct(v * 100)), 'buildings'],
     ['Water', say(g, (v) => pct(v.waterPct)), 'of area'],
   ]
+  // The badge after a value is a place in the population, so the band says what it is out of.
+  const ranked = rows.map(([, , , r]) => r?.of).find((of): of is number => typeof of === 'number')
   return (
     <div className="split-pane-stats" aria-label={`${city.name} measured form`}>
-      <strong className="split-pane-city">{name}<small>{sunlit ? `${atLocalHour(city.timezone, hour).toLocaleDateString('en-GB', { timeZone: city.timezone, day: 'numeric', month: 'short' })}, ${hour}:00 there` : `${isSite(city) ? 'chosen' : 'central'} 2 × 2 km`}{lens === 'move' && !sunlit && city.timezone && `, ${new Date().toLocaleTimeString('en-GB', { timeZone: city.timezone, hour: '2-digit', minute: '2-digit' })} there`}</small></strong>
-      {rows.map(([label, value, unit]) => (
+      <strong className="split-pane-city">{name}<small>{sunlit ? `${atLocalHour(city.timezone, hour).toLocaleDateString('en-GB', { timeZone: city.timezone, day: 'numeric', month: 'short' })}, ${hour}:00 there` : `${isSite(city) ? 'chosen' : 'central'} 2 × 2 km`}{lens === 'move' && !sunlit && city.timezone && `, ${new Date().toLocaleTimeString('en-GB', { timeZone: city.timezone, hour: '2-digit', minute: '2-digit' })} there`}{ranked && <span className="split-pane-stat-legend"> · rank among {ranked} cities</span>}</small></strong>
+      {rows.map(([label, value, unit, rank]) => (
         <div key={label} className="split-pane-stat">
           <span className="split-pane-stat-label">{label}</span>
-          <span className="split-pane-stat-value">{value}</span>
+          {/* The place sits beside the value, never inside it: the value is the reading alone. */}
+          <span className="split-pane-stat-reading"><span className="split-pane-stat-value">{value}</span>{rank && <i className="split-pane-stat-place" title={rank.long}><span aria-hidden>{rank.short}</span><span className="measure-full">{rank.long}</span></i>}</span>
           <span className="split-pane-stat-envelope">{unit}</span>
         </div>
       ))}

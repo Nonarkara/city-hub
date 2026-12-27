@@ -370,6 +370,11 @@ test('the measure board lists every measure and offers the table as a file', asy
   const board = page.locator('.measure-board')
   await board.getByRole('button', { name: 'MEASURE' }).click()
   await expect(board.locator('.measure')).toHaveCount(14)
+  // Rank reads every registry city by name against the same population.
+  await board.getByRole('button', { name: 'rank', exact: true }).click()
+  await expect(board.locator('.measure-rank')).toHaveCount(20)
+  await expect(board.locator('.measure-ranks')).toContainText('Barcelona')
+  await board.getByRole('button', { name: 'strips', exact: true }).click()
   await expect(board.locator('[data-measure="slic-safety"]')).toContainText('Bangkok — missing')
   await expect(board.locator('[data-measure="slic-score"]')).toContainText('not in SLIC')
   const saved = page.waitForEvent('download')
