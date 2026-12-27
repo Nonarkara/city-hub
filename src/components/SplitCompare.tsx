@@ -56,6 +56,7 @@ import {
   getBasemapDef, BASEMAP_GROUPS, isTemporalBasemap, hasMapboxToken,
 } from './MapView'
 
+const DATES = { en: 'en-GB', th: 'th-TH-u-ca-gregory', zh: 'zh-CN' }[LANG]
 const MS_DAY    = 86_400_000
 const MAX_BACK  = 30
 /** Marks a camera move as made by the app, so linked panes do not chase it. */
@@ -428,7 +429,7 @@ function FormDock({ city, name, lens, form: { buildings: b, green: g, walk: w, s
   const ranked = rows.map(([, , , r]) => r?.of).find((of): of is number => typeof of === 'number')
   return (
     <div className="split-pane-stats" aria-label={`${city.name} measured form`}>
-      <strong className="split-pane-city">{name}<small>{sunlit ? `${atLocalHour(city.timezone, hour).toLocaleDateString('en-GB', { timeZone: city.timezone, day: 'numeric', month: 'short' })}, ${hour}:00 ${t('there')}` : `${t(isSite(city) ? 'chosen' : 'central')} 2 × 2 km`}{lens === 'move' && !sunlit && city.timezone && `, ${new Date().toLocaleTimeString('en-GB', { timeZone: city.timezone, hour: '2-digit', minute: '2-digit' })} ${t('there')}`}{ranked && <span className="split-pane-stat-legend"> · {t('rank among {n} cities', { n: ranked })}</span>}</small></strong>
+      <strong className="split-pane-city">{name}<small>{sunlit ? `${atLocalHour(city.timezone, hour).toLocaleDateString(DATES, { timeZone: city.timezone, day: 'numeric', month: 'short' })}, ${hour}:00 ${t('there')}` : `${t(isSite(city) ? 'chosen' : 'central')} 2 × 2 km`}{lens === 'move' && !sunlit && city.timezone && `, ${new Date().toLocaleTimeString('en-GB', { timeZone: city.timezone, hour: '2-digit', minute: '2-digit' })} ${t('there')}`}{ranked && <span className="split-pane-stat-legend"> · {t('rank among {n} cities', { n: ranked })}</span>}</small></strong>
       {rows.map(([label, value, unit, rank]) => (
         <div key={label} className="split-pane-stat">
           <span className="split-pane-stat-label">{t(label)}</span>
@@ -441,20 +442,39 @@ function FormDock({ city, name, lens, form: { buildings: b, green: g, walk: w, s
   )
 }
 
-/** The same line in Thai or Chinese: shorter, with the same caveats. */
-function otherLine(lens: FormLens, { buildings: b, green: g, walk: w, shade: d, syntax: x }: CityForm, tilted: boolean): string {
+/** Where the 3D heights over the photo come from, in Thai or Chinese. */
+const otherHeights = (c: NonNullable<CityForm['buildings']>['coverage']) => t('Building heights: {a} recorded, {b} estimated, {c} unknown and drawn flat. This 2 × 2 km. Overture Maps, {d}.', {
+  a: (c.height + c.floors).toLocaleString('en'), b: (c.satellite + (c.estimated ?? 0)).toLocaleString('en'), c: c.unknown.toLocaleString('en'),
+  d: new Date(c.osmDate).toLocaleDateString(DATES, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }),
+})
+
+/** The same line in Thai or Chinese: every caveat the English one carries. */
+function otherLine(lens: FormLens, { buildings: b, green: g, walk: w, shade: d, syntax: x }: CityForm, tilted: boolean, city: CityConfig, live: Live | null, flow: Flow): string {
   const from = lens === 'shade' ? d : lens === 'move' ? w : lens === 'syntax' ? x : lens === 'green' ? g : b
   if (!from) return t(from === undefined ? 'Reading map data…' : 'No data came back.')
-  const heights = tilted && b ? ` ${t('Heights for {a} of {b} buildings, the rest flat.', { a: (b.count - b.coverage.unknown).toLocaleString('en'), b: b.count.toLocaleString('en') })}` : ''
-  if (lens === 'shade') return t('Unknown heights are assumed low houses of {n} m. Trees and hills left out.', { n: LOW_HOUSE_M })
-  if (lens === 'syntax') return t('A model, not a count: movement along the ways with the least turning.')
-  return t(lens === 'move' ? 'Amber: reached on foot. Grey: not reached in time. Small circles: stops.'
-    : lens === 'green' ? 'Dark: trees. Light: grass, shrubs. ESA 2021.' : 'OpenStreetMap, Overture Maps.') + heights
+  const n = (v: number) => v.toLocaleString('en')
+  if (lens === 'shade' && d) {
+    const c = d.coverage, guessed = c.satellite + (c.estimated ?? 0)
+    return [d.known < 0.5 ? t('Too few heights here to give a shade figure.') : '',
+      t('{a} of {b} buildings have a height, {c} of them estimated.', { a: n(c.total - c.unknown), b: n(c.total), c: n(guessed) }),
+      c.unknown ? t('The other {a}, grey, are assumed to be low houses of {n} m.', { a: n(c.unknown), n: LOW_HOUSE_M }) : '',
+      t('Trees, hills and buildings outside the square are left out.')].filter(Boolean).join(' ')
+  }
+  const heights = tilted && b ? ` ${t('Heights for {a} of {b} buildings ({c} estimated), the rest flat.', { a: n(b.count - b.coverage.unknown), b: n(b.count), c: n(b.coverage.estimated ?? 0) })}` : ''
+  if (lens === 'syntax') return t(flow === 'to' ? 'A model, not a count. Colour: how little turning leads to a street from about 800 m around. Dots still walk through.' : 'A model, not a count: dots walk the ways with the least turning, about 800 m.')
+  if (lens === 'move') {
+    const moving = live && !live.failed ? ` ${t({ transit: 'White or black dots: buses, trams.', bikes: 'White or black dots: bikes to hire.', taxis: 'White or black dots: free taxis.' }[FLEETS[rootId(city.id)].kind])}` : ''
+    return t('Amber: reached on foot. Grey: not reached in time. Ring: with nothing in the way. Small circles: stops.') + moving + heights
+  }
+  if (lens === 'green') return t(b === null ? 'Dark: trees. Light: grass, shrubs. ESA 2021. No building outlines.' : 'Dark: trees. Light: grass, shrubs. Near: 300 m from 0.5 ha of green. ESA 2021, Overture Maps.') + heights
+  return [b && b.tracedPct >= 1 ? t('{p}% traced by machine.', { p: Math.round(b.tracedPct) }) : '',
+    `OpenStreetMap, Overture Maps, ${b ? new Date(b.coverage.osmDate).toLocaleDateString(DATES, { month: 'short', year: 'numeric', timeZone: 'UTC' }) : ''}.`,
+    g === null ? t('No land cover data.') : ''].filter(Boolean).join(' ') + heights
 }
 
 /** One line on the map: where the drawing comes from and what it leaves out. */
 function formLine(lens: FormLens, { buildings: b, green: g, walk: w, shade: d, syntax: x }: CityForm, tilted: boolean, city: CityConfig, live: Live | null, paper: boolean, flow: Flow): string {
-  if (LANG !== 'en') return otherLine(lens, { buildings: b, green: g, walk: w, shade: d, syntax: x }, tilted)
+  if (LANG !== 'en') return otherLine(lens, { buildings: b, green: g, walk: w, shade: d, syntax: x }, tilted, city, live, flow)
   if (lens === 'shade') {
     if (!d) return d === undefined ? 'Reading building heights…' : 'No building heights came back. Nothing is drawn.'
     const c = d.coverage, n = (v: number) => v.toLocaleString('en'), guessed = c.satellite + (c.estimated ?? 0)
@@ -480,7 +500,7 @@ function formLine(lens: FormLens, { buildings: b, green: g, walk: w, shade: d, s
 
 /** The same for a ground with something on top of it: what the line above leaves unsaid. */
 function groundLine(ground: Ground | null, form: CityForm, city: CityConfig): string {
-  if (!ground || LANG !== 'en') return ''
+  if (!ground) return ''
   const whole = ground === 'shade' ? !!form.shade && form.shade.known >= 0.5 : !!form.buildings && !!form.green
   if (!whole) return ` ${formLine(ground, form, false, city, null, true, 'through')}`
   return ground === 'shade' && form.shade ? ` Heights for ${(form.shade.coverage.total - form.shade.coverage.unknown).toLocaleString('en')} of ${form.shade.coverage.total.toLocaleString('en')} buildings${form.shade.coverage.satellite + (form.shade.coverage.estimated ?? 0) ? ', some estimated' : ''}. Grey buildings: assumed ${LOW_HOUSE_M} m.` : ''
@@ -994,9 +1014,9 @@ export function CompareMapPane({
             so they keep it — otherwise a two-pane comparison would drop the
             second city's evidence entirely. */}
         {!measured && <>
-          <span>{whole ? t('In 4 × 4 km: {p} km of paths, {e} km of edges, {d} districts, {n} nodes, {l} landmarks', { p: whole.amount.paths.toFixed(0), e: whole.amount.edges.toFixed(0), d: whole.amount.districts, n: whole.amount.nodes, l: whole.amount.landmarks }) : whole === null ? t('No data came back.') : t('Reading map data…')}</span>
+          <span>{whole ? t('In 4 × 4 km: {p} km of paths, {e} km of edges, {d} districts, {n} nodes, {l} landmarks', { p: whole.amount.paths.toFixed(0), e: whole.amount.edges.toFixed(0), d: whole.amount.districts, n: whole.amount.nodes, l: whole.amount.landmarks }) : whole === null ? (LANG === 'en' ? 'Public map data unavailable — basemap unchanged' : t('No data came back.')) : LANG === 'en' ? 'Reading OpenStreetMap…' : t('Reading map data…')}</span>
           <small className="lynch-key">{CITY_ELEMENTS.map(({ id, label }) => <span key={id} data-kind={id} style={{ '--ink': LYNCH_INK[id] } as React.CSSProperties}>{t(label)}</span>)}</small>
-          {whole === null && <button type="button" onClick={() => setRetryImage((value) => value + 1)}>Retry</button>}
+          {whole === null && <button type="button" onClick={() => setRetryImage((value) => value + 1)}>{t('Retry')}</button>}
         </>}
         {measured && !(isPrimary && image) && <span>{imageError
           ? 'Public map data unavailable — basemap unchanged'
@@ -1059,8 +1079,8 @@ export function CompareMapPane({
       {(formLens || (view3d && !cityElement)) && <p className={`split-pane-heights ${formLens ? 'split-pane-heights--form' : ''} ${folds && !noteOpen ? 'split-pane-heights--folded' : ''}`}>
         {weatherNote}
         <span>{formLens ? formLine(formLens, form, view3d && ground !== 'shade', city, fleet, paper, flow) + (over ? groundLine(ground, form, city) : '')
-          : city.buildings3dUrl || outlines ? (near || outlines ? coverageLine(city, outlines) : 'Zoom in to see buildings.')
-          : outlines === undefined ? 'Reading building outlines…' : 'No building outlines came back. Terrain only.'}</span>
+          : city.buildings3dUrl || outlines ? (near || outlines ? (LANG !== 'en' && outlines ? otherHeights(outlines.coverage) : coverageLine(city, outlines)) : 'Zoom in to see buildings.')
+          : outlines === undefined ? t('Reading building outlines…') : t('No building outlines came back. Terrain only.')}</span>
         {again}
         {folds && <button type="button" aria-expanded={noteOpen} aria-label={`What this view of ${city.name} knows`} onClick={() => setNoteOpen(!noteOpen)}>{noteOpen ? 'Less' : 'More'}</button>}
       </p>}

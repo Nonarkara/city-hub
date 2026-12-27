@@ -72,32 +72,32 @@ function Embedded({ city, view }: NonNullable<ReturnType<typeof parseEmbed>>) {
 
   return (
     <div className="split-compare embed" onPointerDownCapture={halt} onTouchStartCapture={halt} onWheelCapture={halt} onKeyDownCapture={halt}>
-      <div className="embed-bar" role="toolbar" aria-label={`Views of ${city.name}`}>
-        <div role="group" aria-label="Ground">
+      <div className="embed-bar" role="toolbar" aria-label={t('Views of {name}', { name: city.name })}>
+        <div role="group" aria-label={t('Ground')}>
           {GROUNDS.filter(([g]) => g !== 'shade' || city.timezone).map(([g, label]) => (
             <button key={label} type="button" aria-label={t(label)} aria-pressed={ground === g} onClick={() => setGround(g)}>{short(label)}</button>
           ))}
         </div>
-        <div role="group" aria-label="On top">
+        <div role="group" aria-label={t('On top')}>
           {ON_TOP.map(([o, label]) => (
             <button key={o} type="button" aria-label={t(label)} aria-pressed={over === o} onClick={() => setOver(over === o ? null : o)}>{short(label)}</button>
           ))}
           <button type="button" aria-pressed={tilted} onClick={() => setTilted(!tilted)}>3D</button>
         </div>
-        {over === 'move' && <label>{minutes} {t('min')}<input type="range" aria-label="Minutes of walking" min={1} max={MAX_MINUTES} value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} /></label>}
+        {over === 'move' && <label>{minutes} {t('min')}<input type="range" aria-label={t('Minutes of walking')} min={1} max={MAX_MINUTES} value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} /></label>}
         {over === 'syntax' && (
-          <div role="group" aria-label="Movement read as">
+          <div role="group" aria-label={t('Movement read as')}>
             {(['through', 'to'] as const).map((f) => <button key={f} type="button" aria-pressed={flow === f} onClick={() => setFlow(f)}>{t(f === 'through' ? 'Through' : 'To')}</button>)}
           </div>
         )}
-        {ground === 'shade' && <label>{hour}:00<input type="range" aria-label="Hour of the day" min={7} max={18} value={hour} onChange={(e) => setHour(Number(e.target.value))} /></label>}
+        {ground === 'shade' && <label>{hour}:00<input type="range" aria-label={t('Hour of the day')} min={7} max={18} value={hour} onChange={(e) => setHour(Number(e.target.value))} /></label>}
       </div>
       <div className="split-grid embed-grid">
         <CompareMapPane
           state={{ id: 1, cityId: city.id, basemap: 'esri-imagery', date: '' }}
           cities={[city]} index={0} isPrimary canRemove={false} cooperative
           tokenAvailable={false} trafficOn={false} live={null} liveLoading={false}
-          cityElement={over === 'image' ? view.el : null}
+          cityElement={over === 'image' ? (LANG === 'en' ? view.el : 'all') : null}
           ground={ground} over={over} flow={flow} minutes={minutes} hour={hour} weather="off" view3d={tilted}
           viewFor={(to, mpp) => fromGround(home(tiltRef.current, mpp), to.center)}
           onHome={(_, mpp) => jump(city, mpp)}

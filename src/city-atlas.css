@@ -364,7 +364,7 @@
 /* The pane's own city, lens and remove controls belong to Compare. */
 .split-compare.embed .split-pane-controls,
 .split-compare.embed .split-pane-stats[aria-label$="comparison metrics"] { display: none; }
-.split-compare.embed .split-pane-heights { bottom: 24px; }
+.split-compare.embed .split-pane-heights { bottom: 24px; max-width: calc(100% - 44px); }
 .split-compare.embed .split-pane-heights--form { bottom: 0; }
 /* Open credits are never under a note: a licence asks for them to be read. */
 .split-pane:has(.maplibregl-compact-show) .city-image-caption { visibility: hidden; }
@@ -377,6 +377,7 @@
 /* Thai and Chinese: no tracked capitals. */
 .split-compare.embed:lang(th) .split-pane-stat-label, .split-compare.embed:lang(zh) .split-pane-stat-label { letter-spacing: 0; line-height: 1.5; }
 .embed-short { display: none; }
+.split-compare.embed .split-pane-map:has(~ .split-pane-heights) .maplibregl-ctrl-scale { display: none; }
 /* The line about what is drawn is read whole: nothing to open, nothing cut off. */
 .split-compare.embed .split-pane-heights--folded { display: block; }
 .split-compare.embed .split-pane-heights--folded > span:not(.weather-note) { white-space: normal; overflow: visible; }
@@ -390,7 +391,8 @@
   .embed-bar input { flex: 1; width: 0; min-width: 60px; }
   .embed-long { display: none; }
   .embed-short { display: inline; }
-  .split-compare.embed .split-pane-city small { display: none; }
+  /* The line that says what the ranks are out of stays. */
+  .split-compare.embed .split-pane-city small { margin-left: 6px; font-size: 11px; }
   .split-compare.embed .split-pane-heights { font-size: 11px; line-height: 1.35; padding: 3px 8px; }
   /* The key and one line of figures: the city is named by the page around it. */
   .split-compare.embed .city-image-caption > strong, .split-compare.embed .city-image-caption-toggle { display: none; }
