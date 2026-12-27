@@ -18,6 +18,17 @@ const WORDS: Record<string, [th: string, zh: string]> = {
   'open ground': ['ของที่โล่ง', '占空地'], 'Sun height': ['มุมแดด', '太阳高度'], 'above horizon': ['เหนือขอบฟ้า', '高于地平线'],
   'Sun from': ['แดดมาจาก', '太阳方位'], compass: ['ทิศ', '方向'], Heights: ['ความสูง', '建筑高度'], known: ['ที่ทราบ', '已知'],
   Trees: ['ต้นไม้', '树木'], 'Near green': ['ใกล้พื้นที่สีเขียว', '邻近绿地'], buildings: ['ของอาคาร', '建筑'], Water: ['แหล่งน้ำ', '水体'],
+  // Plain names for the figures, used by the embed only (see PLAIN).
+  'Top 10% of streets': ['ถนน 10% ที่พลุกพล่านสุด', '最繁忙的 10% 街道'], 'of all walking': ['รองรับการเดินทั้งหมด', '承载全部步行'],
+  'Turns to get around': ['ต้องเลี้ยวกี่ครั้ง', '出行要转几次弯'], '90° turns, average': ['เลี้ยว 90° เฉลี่ย', '个直角弯（平均）'],
+  'Within 800 m': ['ในระยะ 800 ม.', '800 米内'], 'street sections': ['ช่วงถนน', '段街道'],
+  'Streets studied': ['ถนนที่ศึกษา', '研究的街道'],
+  'Land with buildings': ['ที่ดินที่มีอาคาร', '建有房屋的土地'], 'of this square': ['ของกรอบนี้', '占方框'],
+  'Typical building': ['อาคารทั่วไป', '典型建筑'], 'm² on the ground': ['ตร.ม. บนพื้นดิน', '平方米占地'],
+  'Green land': ['พื้นที่สีเขียว', '绿地'], '{n}-min walk covers': ['เดิน {n} นาที ไปได้', '步行 {n} 分钟可达'], 'of the full circle': ['ของวงรัศมีเต็ม', '占整圆'],
+  'Walking detour': ['เดินอ้อมแค่ไหน', '步行绕路'], 'times a straight line': ['เท่าของเส้นตรง', '倍直线距离'],
+  'Transit stops': ['ป้ายขนส่ง', '公交站点'], 'on the map': ['ในแผนที่', '地图标注'], 'Near green space': ['ใกล้พื้นที่สีเขียว', '靠近绿地'],
+  '{o} of {of}': ['อันดับ {o}/{of}', '第 {o}/{of} 名'],
   central: ['ใจกลาง', '中心'], chosen: ['ที่เลือก', '所选'], there: ['เวลาท้องถิ่น', '当地时间'], 'rank among {n} cities': ['อันดับจาก {n} เมือง', '在 {n} 个城市中排名'],
   // The line under the map.
   'Reading map data…': ['กำลังอ่านข้อมูลแผนที่…', '正在读取地图数据…'],
@@ -57,8 +68,18 @@ export const embedLang = (search: string): EmbedLang => {
   return l === 'th' || l === 'zh' ? l : 'en'
 }
 
+/** The embed is read by someone who has never seen the tool, so its figures get plain names. */
+export const PLAIN: Record<string, string> = {
+  'Busiest 10%': 'Top 10% of streets', 'of walking': 'of all walking', Turning: 'Turns to get around', 'right angles': '90° turns, average',
+  'In reach': 'Within 800 m', 'street pieces': 'street sections', Measured: 'Streets studied', 'Built on': 'Land with buildings', 'of area': 'of this square',
+  Typical: 'Typical building', 'm² footprint': 'm² on the ground', Green: 'Green land', 'In {n} min': '{n}-min walk covers', ring: 'of the full circle',
+  Detour: 'Walking detour', 'vs line': 'times a straight line', Stops: 'Transit stops', mapped: 'on the map', 'Near green': 'Near green space',
+}
+
+export const EMBED = typeof location !== 'undefined' && /^\/embed(\.html)?\/?$/.test(location.pathname)
+
 /** This page's language: only the embed page has one other than English. */
-export const LANG: EmbedLang = typeof location !== 'undefined' && /^\/embed(\.html)?\/?$/.test(location.pathname) ? embedLang(location.search) : 'en'
+export const LANG: EmbedLang = EMBED ? embedLang(location.search) : 'en'
 
 export function say(lang: EmbedLang, english: string, fill: Record<string, string | number> = {}): string {
   const text = (lang !== 'en' && WORDS[english]?.[lang === 'th' ? 0 : 1]) || english
