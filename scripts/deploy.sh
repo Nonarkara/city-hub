@@ -9,6 +9,11 @@ if ! git diff --quiet HEAD || [ -n "$(git ls-files --others --exclude-standard -
   echo "Uncommitted changes. Commit first, so what is live is what is in git." >&2
   exit 1
 fi
+# Publishing while behind the shared branch replaces other people's newer work on the live site.
+if git rev-parse -q --verify '@{u}' >/dev/null; then
+  git fetch -q
+  git merge-base --is-ancestor '@{u}' HEAD || { echo "The shared branch has commits you do not. Run: git pull --rebase" >&2; exit 1; }
+fi
 npm run verify
 built=$(grep -o 'assets/index-[^"]*\.js' dist/index.html | head -1)
 for p in $PAGES_PROJECT; do

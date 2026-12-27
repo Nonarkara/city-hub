@@ -40,7 +40,7 @@ npx wrangler login
 npx wrangler pages project create my-city-hub --production-branch main
 ```
 
-`npm run deploy` refuses to run with uncommitted changes, and has no project name built in. It checks `https://<project>.pages.dev`; if Cloudflare gave you a different address, or you use your own domain, add `LIVE_URL=https://...`. It does not run the browser tests; run them yourself before a release that changes what people see.
+`npm run deploy` refuses to run with uncommitted changes or while behind the shared branch, and has no project name built in. It checks `https://<project>.pages.dev`; if Cloudflare gave you a different address, or you use your own domain, add `LIVE_URL=https://...`. It does not run the browser tests; run them yourself before a release that changes what people see.
 
 Every push and pull request on GitHub builds and runs the unit tests (`.github/workflows/ci.yml`).
 
