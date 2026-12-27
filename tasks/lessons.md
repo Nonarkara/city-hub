@@ -66,3 +66,8 @@
 - **What went wrong:** the Bangkok traffic layer used `mode=traffic`, an opaque street map with no congestion on it, so it hid the satellite and showed no traffic.
 - **Correct behaviour:** use `mode=trafficoverlay` (transparent, green/amber/red, up to zoom 15). It sends no CORS header, so it goes through the worker's `/longdo` route.
 - **How to recognise:** look at one raw tile. If it has no transparent pixels, it is a basemap, not an overlay.
+
+## 2026-12-27 · A publish from a stale checkout replaced another session's live work
+- **What went wrong:** the push was rejected as behind, the chained command carried on, and `wrangler pages deploy` replaced a newer live build (embed in Thai and Chinese) for about eight minutes.
+- **Correct behaviour:** publish only through `npm run deploy`, which now fetches and refuses while behind the shared branch. Never chain a deploy after a push with `set -e` alone.
+- **How to recognise:** more than one worktree or session on this repo, or `git push` says non-fast-forward.
