@@ -456,11 +456,11 @@ function otherLine(lens: FormLens, { buildings: b, green: g, walk: w, shade: d, 
   if (lens === 'shade' && d) {
     const c = d.coverage, guessed = c.satellite + (c.estimated ?? 0)
     return [d.known < 0.5 ? t('Too few heights here to give a shade figure.') : '',
-      t('{a} of {b} buildings have a height, {c} of them estimated.', { a: n(c.total - c.unknown), b: n(c.total), c: n(guessed) }),
+      t(guessed ? '{a} of {b} buildings have a height, {c} of them estimated.' : '{a} of {b} buildings have a height.', { a: n(c.total - c.unknown), b: n(c.total), c: n(guessed) }),
       c.unknown ? t('The other {a}, grey, are assumed to be low houses of {n} m.', { a: n(c.unknown), n: LOW_HOUSE_M }) : '',
       t('Trees, hills and buildings outside the square are left out.')].filter(Boolean).join(' ')
   }
-  const heights = tilted && b ? ` ${t('Heights for {a} of {b} buildings ({c} estimated), the rest flat.', { a: n(b.count - b.coverage.unknown), b: n(b.count), c: n(b.coverage.estimated ?? 0) })}` : ''
+  const heights = tilted && b ? ` ${t(b.coverage.estimated ? 'Heights for {a} of {b} buildings ({c} estimated), the rest flat.' : 'Heights for {a} of {b} buildings, the rest flat.', { a: n(b.count - b.coverage.unknown), b: n(b.count), c: n(b.coverage.estimated ?? 0) })}` : ''
   if (lens === 'syntax') return t(flow === 'to' ? 'A model, not a count. Colour: how little turning leads to a street from about 800 m around. Dots still walk through.' : 'A model, not a count: dots walk the ways with the least turning, about 800 m.')
   if (lens === 'move') {
     const moving = live && !live.failed ? ` ${t({ transit: 'White or black dots: buses, trams.', bikes: 'White or black dots: bikes to hire.', taxis: 'White or black dots: free taxis.' }[FLEETS[rootId(city.id)].kind])}` : ''
