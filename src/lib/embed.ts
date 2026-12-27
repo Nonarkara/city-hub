@@ -1,5 +1,6 @@
 /** /embed?at=LAT,LNG&name=…: one city's views inside someone else's page.
- *  The other parameters are the hub's own (view, over, 3d, el, min, hour, flow). */
+ *  The other parameters are the hub's own (view, over, 3d, el, min, hour, flow),
+ *  plus lang=th|zh (lib/embed-words.ts). */
 import type { CityConfig } from '../config/cities'
 import { parseShareView } from './shareable-view'
 

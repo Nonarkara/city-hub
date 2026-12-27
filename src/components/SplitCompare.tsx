@@ -17,6 +17,7 @@
 import { useEffect, useRef, useState, useCallback, useMemo, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { embedCode } from '../lib/embed'
+import { LANG, t } from '../lib/embed-words'
 import { Map as MapLibreMap, ScaleControl } from 'maplibre-gl'
 import { CITIES, groupCitiesByRegion, type CityConfig, type BasemapId } from '../config/cities'
 import { useCityStore } from '../store/cityStore'
@@ -65,7 +66,18 @@ const COARSE_LENS_MPP = 60
 const STUDY_WINDOW_M = 4000
 /** Metres per pixel that fit a study window in this map with a margin. */
 const studyScale = (map: MapLibreMap, side: number, tilted: boolean) => {
-  const { clientWidth, clientHeight } = map.getContainer()
+  const box = map.getContainer()
+  const { clientWidth, clientHeight } = box
+  // One map in someone else's page: fill what the numbers and the note leave.
+  // Tilted, it turns, so there is room for the square's diagonal.
+  const pane = box.closest('.embed') && box.parentElement
+  if (pane) {
+    const measured = side === FORM_WINDOW_M
+    const top = measured ? pane.querySelector<HTMLElement>('.split-pane-stats')?.offsetHeight ?? 0 : 0
+    const bottom = measured ? (clientWidth < 600 ? 52 : 32) : 0
+    map.setPadding({ top, bottom, left: 0, right: 0 })
+    if (measured) return Math.max((side * (tilted ? 1.45 : 1.06)) / Math.max(1, clientWidth), (side * (tilted ? 1.15 : 1.06)) / Math.max(1, clientHeight - top - bottom))
+  }
   // The measured square is the figure itself: clear of the numbers above it and
   // the line below it, or eight small maps show it with its edges covered.
   const covered = side === FORM_WINDOW_M ? 2 * 84 : 56
@@ -365,16 +377,16 @@ const inSquare = (city: CityConfig, tracks: Map<string, Track>) => {
 
 /** The fourth figure of the movement view: what the city publishes, or that it does not. */
 function liveRow(city: CityConfig, live: Live | null): [string, string, string] {
-  if (!live) return ['Live', '—', 'no open feed']
+  if (!live) return [t('Live'), '—', t('no open feed')]
   const { kind } = FLEETS[rootId(city.id)]
-  const label = { transit: 'Transit', bikes: 'Bikes', taxis: 'Free taxis' }[kind]
-  if (live.failed) return [label, '—', 'feed not working']
-  if (!live.tracks.size) return [label, '…', 'now']
+  const label = t({ transit: 'Transit', bikes: 'Bikes', taxis: 'Free taxis' }[kind])
+  if (live.failed) return [label, '—', t('feed not working')]
+  if (!live.tracks.size) return [label, '…', t('now')]
   const here = inSquare(city, live.tracks)
   // No dock in this square is not the same as no bike left in one.
-  if (kind === 'bikes') return here.length ? [label, here.reduce((sum, t) => sum + (t[t.length - 1].bikes ?? 0), 0).toLocaleString('en'), 'docked now'] : [label, '—', 'no docks here']
+  if (kind === 'bikes') return here.length ? [label, here.reduce((sum, t) => sum + (t[t.length - 1].bikes ?? 0), 0).toLocaleString('en'), t('docked now')] : [label, '—', t('no docks here')]
   const speed = kind === 'transit' ? pace(here) : null
-  return [label, here.length.toLocaleString('en'), speed === null ? 'reported now' : `${Math.round(speed)} km/h now`]
+  return [label, here.length.toLocaleString('en'), speed === null ? t('reported now') : `${Math.round(speed)} km/h ${t('now')}`]
 }
 
 const pct = (v: number) => `${v < 10 ? v.toFixed(1) : Math.round(v)}%`
@@ -384,7 +396,7 @@ function FormDock({ city, name, lens, form: { buildings: b, green: g, walk: w, s
   const say = <T,>(from: T | null | undefined, value: (from: T) => string) => (from === undefined ? '…' : from === null ? '—' : value(from))
   const near = b && g ? b.centres.filter(([lng, lat]) => g.near(lng, lat)).length / b.centres.length : b === null || g === null ? null : undefined
   /** Where this reading sits among the cities of the registry, measured the same way. */
-  const place = (measure: string, v: number | null | undefined) => { const r = rankOf(measure, v, city.id); return r ? { short: `${r.rank}/${r.of}`, long: `${ordinal(r.rank)} highest of ${r.of} cities`, of: r.of } : undefined }
+  const place = (measure: string, v: number | null | undefined) => { const r = rankOf(measure, v, city.id); return r ? { short: `${r.rank}/${r.of}`, long: LANG === 'en' ? `${ordinal(r.rank)} highest of ${r.of} cities` : `${r.rank}/${r.of}`, of: r.of } : undefined }
   const rows: Array<[string, string, string, { short: string; long: string; of: number }?]> = lens === 'figure' ? [
     ['Built on', say(b, (v) => pct(v.builtPct)), 'of area', b ? place('built', b.builtPct) : undefined],
     ['Buildings', say(b, (v) => Math.round(v.perKm2).toLocaleString('en')), 'per km²', b ? place('buildings', b.perKm2) : undefined],
@@ -392,7 +404,7 @@ function FormDock({ city, name, lens, form: { buildings: b, green: g, walk: w, s
     ['Green', say(g, (v) => pct(v.greenPct)), 'of area', g ? place('green', g.greenPct) : undefined],
   ] : lens === 'move' ? [
     // The population's reach is read at ten minutes; another minute is another question.
-    [`In ${minutes} min`, say(w, (v) => pct(v.reach[minutes])), 'ring', minutes === 10 && w ? place('reach', w.reach[10]) : undefined],
+    [t('In {n} min', { n: minutes }), say(w, (v) => pct(v.reach[minutes])), 'ring', minutes === 10 && w ? place('reach', w.reach[10]) : undefined],
     ['Detour', say(w, (v) => (v.detour === null ? '—' : `×${v.detour.toFixed(2)}`)), 'vs line', w ? place('detour', w.detour) : undefined],
     ['Stops', say(s, (v) => v.count.toLocaleString('en')), 'mapped'],
     liveRow(city, live),
@@ -402,7 +414,7 @@ function FormDock({ city, name, lens, form: { buildings: b, green: g, walk: w, s
     ['In reach', say(x, (v) => Math.round(v.near).toLocaleString('en')), 'street pieces'],
     ['Measured', say(x, (v) => v.count.toLocaleString('en')), 'street pieces'],
   ] : lens === 'shade' ? [
-    ['In shade', sun.altitude <= 0 ? 'Night' : say(d, (v) => { const at = v.day.find((x) => x.hour === hour)?.pct; return at == null ? '—' : `${v.coverage.satellite + (v.coverage.estimated ?? 0) + v.coverage.unknown ? '~' : ''}${pct(at)}` }), sun.altitude <= 0 ? 'sun is down' : d && d.known < 0.5 ? 'few heights' : 'open ground'],
+    ['In shade', sun.altitude <= 0 ? t('Night') : say(d, (v) => { const at = v.day.find((x) => x.hour === hour)?.pct; return at == null ? '—' : `${v.coverage.satellite + (v.coverage.estimated ?? 0) + v.coverage.unknown ? '~' : ''}${pct(at)}` }), sun.altitude <= 0 ? 'sun is down' : d && d.known < 0.5 ? 'few heights' : 'open ground'],
     ['Sun height', sun.altitude <= 0 ? '—' : `${Math.round(sun.altitude)}°`, 'above horizon'],
     ['Sun from', sun.altitude <= 0 ? '—' : compass(sun.azimuth), 'compass'],
     ['Heights', say(d, (v) => pct(v.known * 100)), 'known'],
@@ -416,21 +428,33 @@ function FormDock({ city, name, lens, form: { buildings: b, green: g, walk: w, s
   const ranked = rows.map(([, , , r]) => r?.of).find((of): of is number => typeof of === 'number')
   return (
     <div className="split-pane-stats" aria-label={`${city.name} measured form`}>
-      <strong className="split-pane-city">{name}<small>{sunlit ? `${atLocalHour(city.timezone, hour).toLocaleDateString('en-GB', { timeZone: city.timezone, day: 'numeric', month: 'short' })}, ${hour}:00 there` : `${isSite(city) ? 'chosen' : 'central'} 2 × 2 km`}{lens === 'move' && !sunlit && city.timezone && `, ${new Date().toLocaleTimeString('en-GB', { timeZone: city.timezone, hour: '2-digit', minute: '2-digit' })} there`}{ranked && <span className="split-pane-stat-legend"> · rank among {ranked} cities</span>}</small></strong>
+      <strong className="split-pane-city">{name}<small>{sunlit ? `${atLocalHour(city.timezone, hour).toLocaleDateString('en-GB', { timeZone: city.timezone, day: 'numeric', month: 'short' })}, ${hour}:00 ${t('there')}` : `${t(isSite(city) ? 'chosen' : 'central')} 2 × 2 km`}{lens === 'move' && !sunlit && city.timezone && `, ${new Date().toLocaleTimeString('en-GB', { timeZone: city.timezone, hour: '2-digit', minute: '2-digit' })} ${t('there')}`}{ranked && <span className="split-pane-stat-legend"> · {t('rank among {n} cities', { n: ranked })}</span>}</small></strong>
       {rows.map(([label, value, unit, rank]) => (
         <div key={label} className="split-pane-stat">
-          <span className="split-pane-stat-label">{label}</span>
+          <span className="split-pane-stat-label">{t(label)}</span>
           {/* The place sits beside the value, never inside it: the value is the reading alone. */}
           <span className="split-pane-stat-reading"><span className="split-pane-stat-value">{value}</span>{rank && <i className="split-pane-stat-place" title={rank.long}><span aria-hidden>{rank.short}</span><span className="measure-full">{rank.long}</span></i>}</span>
-          <span className="split-pane-stat-envelope">{unit}</span>
+          <span className="split-pane-stat-envelope">{t(unit)}</span>
         </div>
       ))}
     </div>
   )
 }
 
+/** The same line in Thai or Chinese: shorter, with the same caveats. */
+function otherLine(lens: FormLens, { buildings: b, green: g, walk: w, shade: d, syntax: x }: CityForm, tilted: boolean): string {
+  const from = lens === 'shade' ? d : lens === 'move' ? w : lens === 'syntax' ? x : lens === 'green' ? g : b
+  if (!from) return t(from === undefined ? 'Reading map data…' : 'No data came back.')
+  const heights = tilted && b ? ` ${t('Heights for {a} of {b} buildings, the rest flat.', { a: (b.count - b.coverage.unknown).toLocaleString('en'), b: b.count.toLocaleString('en') })}` : ''
+  if (lens === 'shade') return t('Unknown heights are assumed low houses of {n} m. Trees and hills left out.', { n: LOW_HOUSE_M })
+  if (lens === 'syntax') return t('A model, not a count: movement along the ways with the least turning.')
+  return t(lens === 'move' ? 'Amber: reached on foot. Grey: not reached in time. Small circles: stops.'
+    : lens === 'green' ? 'Dark: trees. Light: grass, shrubs. ESA 2021.' : 'OpenStreetMap, Overture Maps.') + heights
+}
+
 /** One line on the map: where the drawing comes from and what it leaves out. */
 function formLine(lens: FormLens, { buildings: b, green: g, walk: w, shade: d, syntax: x }: CityForm, tilted: boolean, city: CityConfig, live: Live | null, paper: boolean, flow: Flow): string {
+  if (LANG !== 'en') return otherLine(lens, { buildings: b, green: g, walk: w, shade: d, syntax: x }, tilted)
   if (lens === 'shade') {
     if (!d) return d === undefined ? 'Reading building heights…' : 'No building heights came back. Nothing is drawn.'
     const c = d.coverage, n = (v: number) => v.toLocaleString('en'), guessed = c.satellite + (c.estimated ?? 0)
@@ -456,7 +480,7 @@ function formLine(lens: FormLens, { buildings: b, green: g, walk: w, shade: d, s
 
 /** The same for a ground with something on top of it: what the line above leaves unsaid. */
 function groundLine(ground: Ground | null, form: CityForm, city: CityConfig): string {
-  if (!ground) return ''
+  if (!ground || LANG !== 'en') return ''
   const whole = ground === 'shade' ? !!form.shade && form.shade.known >= 0.5 : !!form.buildings && !!form.green
   if (!whole) return ` ${formLine(ground, form, false, city, null, true, 'through')}`
   return ground === 'shade' && form.shade ? ` Heights for ${(form.shade.coverage.total - form.shade.coverage.unknown).toLocaleString('en')} of ${form.shade.coverage.total.toLocaleString('en')} buildings${form.shade.coverage.satellite + (form.shade.coverage.estimated ?? 0) ? ', some estimated' : ''}. Grey buildings: assumed ${LOW_HOUSE_M} m.` : ''
@@ -594,6 +618,8 @@ export function CompareMapPane({
       maxZoom: zoomForScale(city.center[1], CLOSEST_MPP),
       renderWorldCopies: false,
       cooperativeGestures: cooperative,
+      locale: cooperative ? Object.fromEntries(Object.entries({ WindowsHelpText: 'Use ctrl + scroll to zoom the map', MacHelpText: 'Use ⌘ + scroll to zoom the map', MobileHelpText: 'Use two fingers to move the map' })
+        .map(([k, v]) => [`CooperativeGesturesHandler.${k}`, t(v)])) : undefined,
       attributionControl: { compact: true },
     })
     mapRef.current = map
@@ -968,8 +994,8 @@ export function CompareMapPane({
             so they keep it — otherwise a two-pane comparison would drop the
             second city's evidence entirely. */}
         {!measured && <>
-          <span>{whole ? `In 4 × 4 km: ${whole.amount.paths.toFixed(0)} km of paths, ${whole.amount.edges.toFixed(0)} km of edges, ${whole.amount.districts} districts, ${whole.amount.nodes} nodes, ${whole.amount.landmarks} landmarks` : whole === null ? 'Public map data unavailable — basemap unchanged' : 'Reading OpenStreetMap…'}</span>
-          <small className="lynch-key">{CITY_ELEMENTS.map(({ id, label }) => <span key={id} data-kind={id} style={{ '--ink': LYNCH_INK[id] } as React.CSSProperties}>{label}</span>)}</small>
+          <span>{whole ? t('In 4 × 4 km: {p} km of paths, {e} km of edges, {d} districts, {n} nodes, {l} landmarks', { p: whole.amount.paths.toFixed(0), e: whole.amount.edges.toFixed(0), d: whole.amount.districts, n: whole.amount.nodes, l: whole.amount.landmarks }) : whole === null ? t('No data came back.') : t('Reading map data…')}</span>
+          <small className="lynch-key">{CITY_ELEMENTS.map(({ id, label }) => <span key={id} data-kind={id} style={{ '--ink': LYNCH_INK[id] } as React.CSSProperties}>{t(label)}</span>)}</small>
           {whole === null && <button type="button" onClick={() => setRetryImage((value) => value + 1)}>Retry</button>}
         </>}
         {measured && !(isPrimary && image) && <span>{imageError
