@@ -61,7 +61,7 @@ const result = await page.evaluate(async ({ only, lanes }) => {
     await Promise.all([
       attempt('buildings', () => form.fetchFormBuildings(city)),
       attempt('green', () => form.fetchFormGreen(city)),
-      attempt('walk', () => walk.fetchCityWalk(city)),
+      attempt('walk', () => syntax.fetchCityWalk(city)),
       attempt('syntax', () => syntax.fetchCitySyntax(city)),
     ])
     const values = {}, ranges = {}

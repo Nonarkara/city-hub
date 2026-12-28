@@ -32,7 +32,7 @@ import { CITY_ELEMENTS, fetchCityImage, type CityElement, type CityImage } from 
 import { freshnessLabel } from '../lib/freshness'
 import { BUILDINGS_FROM_ZOOM, coverageLine, keepCity3D, wireBuildingPopup } from '../lib/city-3d'
 import { FORM_WINDOW_M, fetchFormBuildings, fetchFormGreen, squareAround, type FormBuildings, type FormGreen } from '../data/city-form'
-import { fetchCityStops, fetchCityWalk, MAX_MINUTES, WALK_M_PER_MIN, type CityStops, type CityWalk } from '../data/city-walk'
+import { fetchCityStops, MAX_MINUTES, WALK_M_PER_MIN, type CityStops, type CityWalk } from '../data/city-walk'
 import { fetchFleet, FLEETS, follow, pace, type Track } from '../data/live-fleet'
 import { CitySearch } from './CitySearch'
 import { isSite, rootId, siteCity } from '../lib/typed-cities'
@@ -48,7 +48,7 @@ import { keepNamesSingle } from '../lib/place-names'
 import { arrange } from '../lib/layer-order'
 import { fetchWholeImage, type WholeImage } from '../data/whole-image'
 import { startTraces } from '../lib/flow-traces'
-import { fetchCitySyntax, type CitySyntax } from '../data/city-syntax'
+import { fetchCitySyntax, fetchCityWalk, type CitySyntax } from '../data/city-syntax'
 import { CLOSEST_MPP, finestScale, fromGround, metresPerPixel, toGround, WIDEST_MPP, zoomForScale, type CameraView, type GroundView } from '../lib/linked-camera'
 import { pearson } from '../lib/stats'
 import { populationDensityPerKm2 } from '../lib/city-facts'
@@ -401,7 +401,7 @@ function FormDock({ city, name, lens, form: { buildings: b, green: g, walk: w, s
     const r = rankOf(measure, v, cityAt(city.center)?.id ?? city.id, range)
     if (!r) return undefined
     const o = placeText(r, LANG === 'en' ? ordinal : String)
-    return { short: EMBED ? t('{o} of {of}', { o, of: r.of }) : `${placeText(r)}/${r.of}`, long: LANG === 'en' ? `${r.to ? 'somewhere from ' : ''}${o} highest of ${r.of} cities` : `${placeText(r)}/${r.of}`, of: r.of }
+    return { short: EMBED ? t('{o} of {of}', { o, of: r.of }) : `${placeText(r)}/${r.of}`, long: LANG === 'en' ? `${r.to ? `between ${ordinal(r.rank)} and ${ordinal(r.to)}` : o} highest of ${r.of} cities` : `${placeText(r)}/${r.of}`, of: r.of }
   }
   const rows: Array<[string, string, string, { short: string; long: string; of: number }?, string?]> = lens === 'figure' ? [
     ['Built on', say(b, (v) => pct(v.builtPct)), 'of area', b ? place('built', b.builtPct) : undefined],
@@ -440,7 +440,7 @@ function FormDock({ city, name, lens, form: { buildings: b, green: g, walk: w, s
           <span className="split-pane-stat-label">{t(EMBED ? PLAIN[label] ?? label : label)}</span>
           {/* The place sits beside the value, never inside it: the value is the reading alone. */}
           <span className="split-pane-stat-reading"><span className="split-pane-stat-value">{value}</span>{rank && <i className="split-pane-stat-place" title={rank.long}><span aria-hidden>{rank.short}</span><span className="measure-full">{rank.long}</span></i>}</span>
-          <span className="split-pane-stat-envelope" title={range && 'Half of the starting points near the centre fall in this range'}>{range && `${range} `}{range && unit === 'vs line' && !EMBED ? '' : t(EMBED ? PLAIN[unit] ?? unit : unit)}</span>
+          <span className="split-pane-stat-envelope" title={range && t('Half of the starting points near the centre fall in this range')}>{range && `${range} `}{range && unit === 'vs line' && !EMBED ? '' : t(EMBED ? PLAIN[unit] ?? unit : unit)}</span>
         </div>
       ))}
     </div>

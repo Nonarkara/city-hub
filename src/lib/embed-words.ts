@@ -32,6 +32,7 @@ export const WORDS: Record<string, [th: string, zh: string]> = {
   '{o} of {of}': ['อันดับ {o}/{of}', '第 {o}/{of} 名'],
   '2 × 2 km': ['2 × 2 กม.', '2 × 2 公里'], N: ['เหนือ', '北'], NE: ['ตอ.เหนือ', '东北'], E: ['ตะวันออก', '东'], SE: ['ตอ.ใต้', '东南'],
   S: ['ใต้', '南'], SW: ['ตต.ใต้', '西南'], W: ['ตะวันตก', '西'], NW: ['ตต.เหนือ', '西北'],
+  'Half of the starting points near the centre fall in this range': ['ครึ่งหนึ่งของจุดเริ่มเดินใกล้ใจกลางอยู่ในช่วงนี้', '中心附近半数起点的结果在此范围内'],
   central: ['ใจกลาง', '中心'], chosen: ['ที่เลือก', '所选'], there: ['เวลาท้องถิ่น', '当地时间'], 'rank among {n} cities': ['อันดับจาก {n} เมือง', '在 {n} 个城市中排名'],
   // The line under the map.
   'Reading map data…': ['กำลังอ่านข้อมูลแผนที่…', '正在读取地图数据…'],
@@ -154,6 +155,7 @@ const MORE: Record<string, [ja: string, ko: string, vi: string]> = {
   "central": ["中心部", "중심부", "trung tâm"],
   "chosen": ["選択範囲", "선택 구역", "khu đã chọn"],
   "there": ["現地時間", "현지 시각", "giờ địa phương"],
+  "Half of the starting points near the centre fall in this range": ["中心付近の出発点の半数がこの範囲に入ります", "중심 근처 출발점의 절반이 이 범위에 듭니다", "Một nửa số điểm xuất phát gần trung tâm nằm trong khoảng này"],
   "rank among {n} cities": ["{n}都市中の順位", "{n}개 도시 중 순위", "xếp hạng trong {n} thành phố"],
   "Reading map data…": ["地図データを読み込み中…", "지도 데이터를 읽는 중…", "Đang đọc dữ liệu bản đồ…"],
   "No data came back.": ["データを取得できませんでした。", "데이터를 받지 못했습니다.", "Không nhận được dữ liệu."],

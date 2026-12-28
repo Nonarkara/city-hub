@@ -94,10 +94,10 @@ test('rank correlation is 1 when the orders agree, -1 when they are reversed, an
 test('the CSV carries where a reading sits, and leaves it blank when there is no reading', () => {
   const csv = measuresCsv([{ id: 'kranj', name: 'Kranj', countryName: 'Slovenia', center: [14.3556, 46.2389] }], { kranj: { green: { greenPct: 34.5725, treePct: 28.615 } as never, walk: null } }, '2026-12-27')
   const [header] = csv.split('\n')
-  expect(header).toContain('"rank","of","population_median","population","range_low","range_high","rank_to"')
+  expect(header).toContain('"rank_from","rank_to","of","population_median","population","range_low","range_high"')
   const green = csv.split('\n').find((line) => line.includes('"Green cover"'))!.split('","')
-  expect(green.at(-7)).toBe('3') // behind Canberra and Kuching, which are greener
-  expect(green.at(-6)).toBe('20')
-  expect(green.at(-5)).toMatch(/^\d+\.\d$/) // the population median, at the measure's own precision
+  expect(green.at(-6)).toBe('3') // behind Canberra and Kuching, which are greener
+  expect(green.at(-5)).toBe('20')
+  expect(green.at(-4)).toMatch(/^\d+\.\d$/) // the population median, at the measure's own precision
   expect(csv).toContain('"Detour","","× straight line","no data","2026-12-27","","",') // no reading, no place
 })

@@ -18,7 +18,6 @@
  */
 import type { CityConfig } from '../config/cities'
 import { cachedFetch } from '../lib/cached-fetch'
-import { persistentCachedFetch } from '../lib/persistent-cache'
 import { along, between, streetGraph, type Point, type RawStreet, type RawStreets } from '../lib/street-graph'
 import { FORM_WINDOW_M, readOverture, readStreetMap, squareAround, TILE_ZOOM } from './city-form'
 
@@ -80,6 +79,7 @@ export function walkable(p: Record<string, unknown>): boolean {
 /** The value a share `p` of the way up the sorted list. */
 function quantile(sorted: number[], p: number): number {
   const i = (sorted.length - 1) * p, k = Math.floor(i)
+  if (i === k) return sorted[k] // and never Infinity × 0
   return sorted[k] + (sorted[Math.min(k + 1, sorted.length - 1)] - sorted[k]) * (i - k)
 }
 
@@ -212,13 +212,6 @@ export function readStreets(center: [number, number], side = FORM_WINDOW_M, draw
     }
     return { x, y, extent: layers.segment?.extent ?? 4096, streets, joints }
   }, side)
-}
-
-export function fetchCityWalk(city: Pick<CityConfig, 'center'>): Promise<CityWalk> {
-  return persistentCachedFetch(`form/walk/v2/${city.center.join()}`, async () => {
-    const { tiles, release } = await readStreets(city.center, WALK_SIDE_M)
-    return measureWalk(tiles, city.center, release)
-  }, DAY)
 }
 
 /** One point per place to board, the same distance rule in every city. The point

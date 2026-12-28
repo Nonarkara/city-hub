@@ -1,10 +1,10 @@
 name: One city, one answer
 
-# Once a day: do SLIC, SCITI and Axiom still show the walking figures and centres
+# Once a week: do SLIC, SCITI and Axiom still show the walking figures and centres
 # this site publishes in /data/walk.json? A disagreement sends the "workflow failed" email.
 on:
   schedule:
-    - cron: '41 1 * * *'
+    - cron: '41 1 * * 1'
   workflow_dispatch:
 
 permissions:

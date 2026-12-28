@@ -525,7 +525,7 @@
   .split-compare .split-pane-city small { display: block; margin: 1px 0 0; font-size: 10px; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 @container (min-width: 560px) {
-  .split-compare .split-pane-stats { grid-template-columns: 168px repeat(4, minmax(0, auto)) !important; }
+  .split-compare .split-pane-stats { grid-template-columns: 148px minmax(0, auto) minmax(104px, auto) repeat(2, minmax(0, auto)) !important; }
 }
 @media (max-width: 767px) {
   .city-image-nav .city-image-mode, .city-image-nav nav button, .view-modes .city-image-mode { min-height: 34px; }

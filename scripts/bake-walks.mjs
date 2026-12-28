@@ -26,13 +26,14 @@ const { measureWalk, readStreets, WALK_SIDE_M } = await import(pathToFileURL(eng
 
 const places = JSON.parse(await readFile(path.join(root, 'src/data/places.json'), 'utf8'))
 const only = process.argv.slice(2), idsOf = (p) => [p.hub, p.slic, p.sciti].filter(Boolean)
-const before = only.length ? JSON.parse(await readFile(out, 'utf8')).places : []
+const old = only.length ? JSON.parse(await readFile(out, 'utf8')) : { places: [] }, before = old.places
 const round = (v, d) => (v === null ? null : Number(v.toFixed(d)))
 
 async function measure(p) {
   for (let go = 1; ; go++) try {
     const { tiles, release } = await readStreets([p.lng, p.lat], WALK_SIDE_M)
     const w = measureWalk(tiles, [p.lng, p.lat], release)
+    if (w.starts < 8) throw new Error(`only ${w.starts} corners to start from: choose a centre with streets around it`)
     return { ...p, release, starts: w.starts, reach: w.reach.map((v) => round(v, 1)), reachLow: w.reachLow.map((v) => round(v, 1)), reachHigh: w.reachHigh.map((v) => round(v, 1)),
       detour: round(w.detour, 3), detourRange: w.detourRange?.map((v) => round(v, 3)) ?? null }
   } catch (error) {
@@ -45,7 +46,7 @@ const results = [], failed = [], waiting = places.map((p, i) => [p, i])
 await Promise.all(Array.from({ length: 5 }, async () => {
   for (let next; (next = waiting.shift());) {
     const [p, i] = next, kept = only.length && !idsOf(p).some((id) => only.includes(id)) && before.find((b) => b.osm === p.osm && b.lat === p.lat && b.lng === p.lng)
-    try { results[i] = kept ? { ...kept, ...p } : await measure(p) } catch (error) { failed.push(error.message) }
+    try { results[i] = kept ? { ...kept, ...p, release: old.release } : await measure(p) } catch (error) { failed.push(error.message) }
   }
 }))
 const releases = [...new Set(results.filter(Boolean).map((r) => r.release))]

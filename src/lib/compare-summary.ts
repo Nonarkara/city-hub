@@ -159,9 +159,9 @@ export function buildCompareSummary(input: CompareSummaryInput): CompareSummary 
       })
       const top = clear(sp.high.city.id, true), bottom = clear(sp.low.city.id, false), from = Math.round(sp.low.value), to = Math.round(sp.high.value)
       headline = top && bottom ? `Reach in ${minutes} min on foot, share of the open circle: ${sp.text}.`
-        : top ? `Reach in ${minutes} min on foot, share of the open circle: ${sp.high.city.name} ${to}% highest. The others, from ${from}%, are too close to rank.`
-          : bottom ? `Reach in ${minutes} min on foot, share of the open circle: ${sp.low.city.name} ${from}% lowest. The others, up to ${to}%, are too close to rank.`
-            : `Reach in ${minutes} min on foot is ${from} to ${to}% of the open circle, too close to name a highest or a lowest.`
+        : top ? `Reach in ${minutes} min on foot, share of the open circle: ${sp.high.city.name} ${to}% highest, clear of all the others. The lowest reading is ${from}%, but its range overlaps another city’s.`
+          : bottom ? `Reach in ${minutes} min on foot, share of the open circle: ${sp.low.city.name} ${from}% lowest, clear of all the others. The highest reading is ${to}%, but its range overlaps another city’s.`
+            : `Reach in ${minutes} min on foot is ${from} to ${to}% of the open circle. No city is clear of all the others, so none is called highest or lowest.`
     } else if (ready.length === 1) {
       headline = `${ready[0].city.name} reaches ${Math.round(ready[0].value)}% of the open circle in ${minutes} min.`
     } else {

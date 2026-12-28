@@ -93,8 +93,8 @@ test('a city is only called highest or lowest when its range is clear of all the
     cities: [bkk, cnx, kranj], paneDataByCity: { bangkok: at(b[0], b[1], b[2]), 'chiang-mai': at(c[0], c[1], c[2]), kranj: at(k[0], k[1], k[2]) },
     liveByCity: {}, ground: null, over: 'move', cityElement: null, minutes: 10, hour: 12, shareUrl: 'x',
   }).headline
-  expect(say([46, 39, 54], [57, 53, 61], [69, 67, 71])).toContain('Kranj 69% highest. The others, from 46%, are too close to rank')
-  expect(say([30, 28, 33], [57, 53, 61], [60, 55, 63])).toContain('Bangkok 30% lowest. The others, up to 60%')
-  expect(say([46, 39, 54], [57, 53, 61], [60, 55, 63])).toContain('too close to name a highest or a lowest')
+  expect(say([46, 39, 54], [57, 53, 61], [69, 67, 71])).toContain('Kranj 69% highest, clear of all the others. The lowest reading is 46%')
+  expect(say([30, 28, 33], [57, 53, 61], [60, 55, 63])).toContain('Bangkok 30% lowest, clear of all the others. The highest reading is 60%')
+  expect(say([46, 39, 54], [57, 53, 61], [60, 55, 63])).toContain('none is called highest or lowest')
   expect(say([30, 28, 33], [57, 53, 61], [69, 67, 71])).toContain('Kranj 69% highest, Bangkok 30% lowest')
 })
