@@ -81,3 +81,8 @@
 - **What went wrong (caught in time):** the release worktree had no `.env.local`, so the build would have sent live data calls to 127.0.0.1. Tests and build were green.
 - **Correct behaviour:** link `.env.local` into the worktree before `npm run deploy`. `scripts/deploy.sh` now refuses without `VITE_PROXY_URL`.
 - **How to recognise:** publishing from any checkout other than the usual one.
+
+## 2026-12-29 · An imagined figure must carry its own label
+- **What went wrong:** "An idea, not a plan" stood only in a note that other messages replaced, so 43% stood under Kranj's name as if it were real. Also: a link end landing exactly on a corner made a street of -1e-13 m, and the walk never ended; the tidy test grid hid it, real cities showed it at once.
+- **Correct behaviour:** Put the mark on the figure itself. Clamp computed lengths at zero. Try the maths on real cities before believing a grid. Keep "failed" apart from "what to tell the reader": one variable for both left "Measuring…" on screen for ever.
+- **How to recognise:** A caveat in a different element from its number; a graph edge whose length comes from a subtraction. Browser tests timing out in `boundingBox` with the load average above 100 measure the machine, not the page: wait and run again.
