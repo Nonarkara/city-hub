@@ -1664,7 +1664,7 @@ export function SplitCompare() {
           It also sits OUTSIDE .twin-map-workspace: as a flex child of that
           row-direction container it became a full-height column beside the
           maps — 489x667px for 39px of text, costing a third of the map width. */}
-      {cityElement && !explorerCity && <div className="city-image-reading">{cityElement === 'all' ? <><strong>What do people find their way by?</strong><span>Open-map stand-ins. Districts are places, not boundaries; squares are missing.</span></> : <><strong>{CITY_ELEMENTS.find((element) => element.id === cityElement)?.question}</strong><span>{CITY_ELEMENTS.find((element) => element.id === cityElement)?.proxy}.</span></>} <a href="https://mitpress.mit.edu/9780262620017/the-image-of-the-city/" target="_blank" rel="noreferrer">Kevin Lynch, 1960</a></div>}
+      {cityElement && !explorerCity && <div className="city-image-reading">{cityElement === 'all' ? <><strong>What do people find their way by?</strong><span>Open-map stand-ins. Districts are places, not boundaries; squares are missing.</span></> : <><strong>{CITY_ELEMENTS.find((element) => element.id === cityElement)?.question}</strong><span>{CITY_ELEMENTS.find((element) => element.id === cityElement)?.proxy}.</span></>} <a href="https://mitpress.mit.edu/9780262620017/the-image-of-the-city/" target="_blank" rel="noopener noreferrer">Kevin Lynch, 1960</a></div>}
       <div className="twin-map-workspace">
       <div className={gridClass}>
         {panes.map((pane, i) => (

@@ -21,10 +21,12 @@ test('only /embed may be framed, and it differs in nothing else', () => {
 })
 
 test('the copied code opens the same city with the same layers', () => {
-  const code = embedCode({ name: 'San "José" & Co', center: [-84.08, 9.93], timezone: 'America/Costa_Rica' }, { ground: 'figure', over: 'image', is3d: true, flow: 'through', min: 10, hour: 15, el: 'nodes' })
+  const code = embedCode({ name: `San "José" 'O'Brien' & Co`, center: [-84.08, 9.93], timezone: 'America/Costa_Rica' }, { ground: 'figure', over: 'image', is3d: true, flow: 'through', min: 10, hour: 15, el: 'nodes' })
   expect(code).not.toContain('title="San "')
+  expect(code).toContain('&#39;')
+  expect(code).toContain('referrerpolicy="strict-origin-when-cross-origin"')
   const back = parseEmbed(new URL(/src="([^"]+)"/.exec(code)![1]).search)!
-  expect(back.city).toMatchObject({ name: 'San "José" & Co', center: [-84.08, 9.93], timezone: 'America/Costa_Rica' })
+  expect(back.city).toMatchObject({ name: `San "José" 'O'Brien' & Co`, center: [-84.08, 9.93], timezone: 'America/Costa_Rica' })
   expect(back.view).toMatchObject({ ground: 'figure', over: 'image', is3d: true, el: 'nodes' })
   const set = (more: object) => parseEmbed(new URL(/src="([^"]+)"/.exec(embedCode({ name: 'K', center: [14, 46], timezone: 'Europe/Ljubljana' }, { ground: null, over: null, is3d: false, flow: 'to', min: 4, hour: 9, el: null, ...more }))![1]).search)!.view
   expect(set({ over: 'move', ground: 'shade' })).toMatchObject({ min: 4, hour: 9 })

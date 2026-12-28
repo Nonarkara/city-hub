@@ -118,9 +118,9 @@ export function CityTwinWorkbench({ city, snapshot, onClose, onPlan }: {
         {tab === 'evidence' && <>
           <h3>What is known?</h3>
           <p>Current conditions refresh every ten minutes while this comparison is open. Retrieval time is separate from the model's observation period.</p>
-          <a href="https://open-meteo.com/en/docs/air-quality-api" target="_blank" rel="noreferrer">Air quality: CAMS / Open-Meteo</a>
+          <a href="https://open-meteo.com/en/docs/air-quality-api" target="_blank" rel="noopener noreferrer">Air quality: CAMS / Open-Meteo</a>
           <p>Regional atmospheric model, rather than a sensor on the selected street. {age(snapshot?.aqiFetchedAt)}.</p>
-          <a href="https://open-meteo.com/en/docs" target="_blank" rel="noreferrer">Weather: Open-Meteo</a>
+          <a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener noreferrer">Weather: Open-Meteo</a>
           <p>Numerical weather model at the city centre. {age(snapshot?.weatherFetchedAt)}.</p>
           <h3>Reference profile</h3>
           <p>Population: {population?.toLocaleString() ?? 'Not published'}{city.populationSource === 'open-meteo' ? ' (settlement, Open-Meteo)' : ''} · area: {area === null ? 'Not published' : `${area.toLocaleString()} km²`}.</p>

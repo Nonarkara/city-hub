@@ -40,6 +40,11 @@ export { OverpassUnavailableError }
  * not in response to us.
  */
 const CDN_CACHE = 'public, max-age=3600, s-maxage=86400'
+const JSON_SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
+}
 
 let upstream: OverpassClient | null = null
 
@@ -78,19 +83,19 @@ export async function handleOverpassRequest(
 ): Promise<Response> {
   const query = await readQuery(request, options)
   if (typeof query !== 'string' || query.trim().length === 0) {
-    return Response.json({ error: 'A `data` query parameter is required.' }, { status: 400 })
+    return Response.json({ error: 'A `data` query parameter is required.' }, { status: 400, headers: { ...JSON_SECURITY_HEADERS, 'Cache-Control': 'no-store' } })
   }
   if (query.length > MAX_QUERY_CHARS) {
-    return Response.json({ error: 'Query is too long.' }, { status: 400 })
+    return Response.json({ error: 'Query is too long.' }, { status: 400, headers: { ...JSON_SECURITY_HEADERS, 'Cache-Control': 'no-store' } })
   }
   try {
     const data = await overpassUpstream(options).query(query)
-    return Response.json(data, { headers: { 'Cache-Control': CDN_CACHE } })
+    return Response.json(data, { headers: { ...JSON_SECURITY_HEADERS, 'Cache-Control': CDN_CACHE } })
   } catch (err) {
     // Never fabricate an empty result set on failure. An empty FeatureCollection
     // reads as "this city has no paths, no nodes, no landmarks", which is a
     // claim. 503 reads as "the upstream is down", which is the truth.
     console.error('[overpass] upstream failed', err)
-    return Response.json({ error: CITY_IMAGE_UNAVAILABLE }, { status: 503 })
+    return Response.json({ error: CITY_IMAGE_UNAVAILABLE }, { status: 503, headers: { ...JSON_SECURITY_HEADERS, 'Cache-Control': 'no-store' } })
   }
 }

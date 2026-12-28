@@ -73,6 +73,6 @@ export function embedUrl(city: Pick<CityConfig, 'name' | 'center' | 'timezone'>,
 
 /** The line someone pastes into their own page to show this city as it is now. */
 export function embedCode(city: Parameters<typeof embedUrl>[0], view: Parameters<typeof embedUrl>[1]) {
-  const title = city.name.replace(/[&"<>]/g, (c) => `&#${c.charCodeAt(0)};`)
-  return `<iframe src="${embedUrl(city, view)}" title="${title}: Dr Non's Cityhub™" width="100%" height="520" loading="lazy"></iframe>`
+  const title = city.name.replace(/[&"'<>]/g, (c) => `&#${c.charCodeAt(0)};`)
+  return `<iframe src="${embedUrl(city, view)}" title="${title}: Dr Non's Cityhub™" width="100%" height="520" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>`
 }

@@ -12,18 +12,59 @@
 import { handleOverpassRequest } from '../../src/lib/osm/overpass-http'
 
 const MAX_BODY_CHARS = 16_000
+const MAX_RAW_BODY_BYTES = 32_768
+const ERROR_HEADERS = {
+  'Cache-Control': 'no-store',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
+}
 
-async function readFormData(request: Request): Promise<string> {
+async function readBoundedText(request: Request): Promise<string | null> {
+  const declared = Number(request.headers.get('content-length') ?? '')
+  if (Number.isFinite(declared) && declared > MAX_RAW_BODY_BYTES) return null
+  const reader = request.body?.getReader()
+  if (!reader) return ''
+  const chunks: Uint8Array[] = []
+  let total = 0
+  try {
+    while (true) {
+      const { value, done } = await reader.read()
+      if (done) break
+      total += value.byteLength
+      if (total > MAX_RAW_BODY_BYTES) {
+        await reader.cancel()
+        return null
+      }
+      chunks.push(value)
+    }
+  } finally {
+    reader.releaseLock()
+  }
+  const buf = new Uint8Array(total)
+  let offset = 0
+  for (const chunk of chunks) {
+    buf.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  return new TextDecoder('utf-8').decode(buf)
+}
+
+async function readFormData(request: Request): Promise<string | null> {
+  const raw = await readBoundedText(request)
+  if (raw === null) return null
   const type = request.headers.get('content-type') ?? ''
   if (type.includes('application/x-www-form-urlencoded')) {
-    const raw = await request.text()
     return new URLSearchParams(raw).get('data') ?? ''
   }
-  return request.text()
+  return raw
 }
 
 export async function onRequestPost(context: { request: Request; waitUntil(p: Promise<unknown>): void }): Promise<Response> {
   const body = await readFormData(context.request)
+  if (body === null) {
+    return Response.json({ error: 'Query is too long.' }, { status: 413, headers: ERROR_HEADERS })
+  }
   const query = body.length > MAX_BODY_CHARS ? body.slice(0, MAX_BODY_CHARS + 1) : body
   // One visitor's slow answer serves the next for a day (a POST is never cached by itself).
   const edge = (globalThis.caches as unknown as { default?: Cache } | undefined)?.default
