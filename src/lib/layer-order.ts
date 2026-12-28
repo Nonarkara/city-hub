@@ -14,11 +14,11 @@ export const STACK = [
   'ly-form-sheet',
   // The city around the measured square, then the square's own paper laid over it.
   'ly-around-green', 'ly-around-park', 'ly-around-water', 'ly-around-minor', 'ly-around-major', 'ly-around-rail', 'ly-around-road-names', 'ly-around-place-names', 'ly-form-window',
-  'ly-form-cover', 'ly-form-buildings', 'ly-form-shade', 'ly-form-roofs', 'ly-form-frame',
+  'ly-form-water', 'ly-form-cover', 'ly-form-buildings', 'ly-form-shade', 'ly-form-roofs', 'ly-form-frame',
   // 2. Structure on the ground: areas, then lines, main streets last.
   'lynch-districts', 'city-image-context', 'lynch-edges-casing', 'lynch-edges', 'lynch-paths-casing', 'lynch-paths',
   'city-image-casing', 'city-image-lines', 'city-image-barrier', 'city-image-detached',
-  'ly-form-rails', 'ly-form-syntax', 'ly-form-streets', 'ly-form-ring',
+  'ly-form-rails', 'ly-form-syntax', 'ly-form-streets', 'ly-form-gain', 'ly-form-ring', 'ly-form-link',
   // 3. The city standing up.
   'ly-city-3d-flat', 'ly-city-3d-outline', 'ly-city-3d',
   // 4. Points, which a tower must not hide.

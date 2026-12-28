@@ -40,6 +40,11 @@ const START_EVERY_M = 100
  *  The same tiles space syntax reads, so nothing is fetched twice. */
 export const WALK_SIDE_M = 3600
 const DAY = 86_400_000
+/** An imagined link joins the nearest street, if one is this close to where it was put. */
+export const JOINS_WITHIN_M = 60
+
+/** A street that is not there: from, to, as [lng, lat]. */
+export type Link = [[number, number], [number, number]]
 
 export interface CityWalk {
   /** Streets grouped by the minute they are reached; `t` is missing where they are not. */
@@ -61,6 +66,9 @@ export interface CityWalk {
   /** How many different corners were started from. */
   starts: number
   release: string
+  /** Only with imagined links: where they join the streets, their length in metres,
+   *  and the same walks without them. */
+  what?: { links: Link[]; metres: number[]; reach: number[]; drawn: number[]; detour: number | null }
 }
 
 const parse = (v: unknown): Array<Record<string, unknown>> => { try { return JSON.parse(String(v)) as [] } catch { return [] } }
@@ -85,9 +93,9 @@ function quantile(sorted: number[], p: number): number {
   return sorted[k] + (sorted[Math.min(k + 1, sorted.length - 1)] - sorted[k]) * (i - k)
 }
 
-export function measureWalk(tiles: RawStreets[], centre: [number, number], release: string, startsWithin = STARTS_WITHIN_M): CityWalk {
+export function measureWalk(tiles: RawStreets[], centre: [number, number], release: string, startsWithin = STARTS_WITHIN_M, imagined: Link[] = []): CityWalk {
   const half = FORM_WINDOW_M / 2
-  const { at, links, edges, rails, degrees } = streetGraph(tiles, centre, FORM_WINDOW_M, TILE_ZOOM)
+  const { at, links, edges, rails, degrees, metres } = streetGraph(tiles, centre, FORM_WINDOW_M, TILE_ZOOM)
 
   // Start on the main network: the nearest corner may be a courtyard that
   // joins nothing. Main is what most of the square itself is on: across a river
@@ -134,14 +142,23 @@ export function measureWalk(tiles: RawStreets[], centre: [number, number], relea
   }
 
   // Every street in short pieces, once; each start reads the same ones.
-  const pieces: Array<{ a: number; b: number; d: number; rest: number; mid: Point; line: Point[]; from: number; to: number }> = []
+  interface Piece { a: number; b: number; d: number; rest: number; mid: Point; line: Point[]; from: number; to: number; edge: number }
+  const pieces: Piece[] = []
   const wide = startsWithin + START_EVERY_M + farthest
-  for (const { a, b, m, line } of edges) {
+  const cut = ({ a, b, m, line }: typeof edges[number], edge: number) => {
     const count = Math.max(1, Math.ceil(m / PIECE_M))
     for (let i = 0; i < count; i++) {
       const d = ((i + 0.5) / count) * m, mid = along(line, null, d).p
-      if (Math.abs(mid.x) <= wide && Math.abs(mid.y) <= wide) pieces.push({ a, b, d, rest: m - d, mid, line, from: (i / count) * m, to: ((i + 1) / count) * m })
+      if (Math.abs(mid.x) <= wide && Math.abs(mid.y) <= wide) pieces.push({ a, b, d, rest: m - d, mid, line, from: (i / count) * m, to: ((i + 1) / count) * m, edge })
     }
+  }
+  edges.forEach((e, i) => cut(e, i))
+  /** Where imagined links join a street between its corners: they shorten the walk to its pieces too. */
+  const joins = new Map<number, Array<{ node: number; d: number }>>()
+  const farOf = (walked: Float64Array, { a, b, d, rest, edge }: Piece) => {
+    let far = Math.min(walked[a] + d, walked[b] + rest)
+    for (const j of joins.get(edge) ?? []) far = Math.min(far, walked[j.node] + Math.abs(j.d - d))
+    return far
   }
 
   const across = 2 * Math.ceil((farthest + OFF_STREET_M) / CELL_M), edge = (across / 2) * CELL_M, off = Math.ceil(OFF_STREET_M / CELL_M)
@@ -149,8 +166,8 @@ export function measureWalk(tiles: RawStreets[], centre: [number, number], relea
     const walked = walkFrom(first), here = at[first]
     const arrival = new Float64Array(across * across).fill(Infinity)
     const ratios: number[] = []
-    for (const { a, b, d, rest, mid } of pieces) {
-      const far = Math.min(walked[a] + d, walked[b] + rest), dx = mid.x - here.x, dy = mid.y - here.y, straight = Math.hypot(dx, dy)
+    for (const piece of pieces) {
+      const { mid } = piece, far = farOf(walked, piece), dx = mid.x - here.x, dy = mid.y - here.y, straight = Math.hypot(dx, dy)
       if (straight >= 300 && straight <= farthest) ratios.push(far / straight)
       if (far > farthest) continue
       const col = Math.floor((dx + edge) / CELL_M), row = Math.floor((dy + edge) / CELL_M)
@@ -167,33 +184,71 @@ export function measureWalk(tiles: RawStreets[], centre: [number, number], relea
     ratios.sort((a, b) => a - b)
     return { reach: got.map((n, t) => (ground[t] ? (n / ground[t]) * 100 : 0)), detour: ratios[Math.floor(ratios.length / 2)] }
   }
-  const all = [...starts].map(measureFrom)
-  const sorted = (of: (one: typeof all[number]) => number) => all.map(of).sort((a, b) => a - b)
-  const byMinute = Array.from({ length: MAX_MINUTES + 1 }, (_, t) => sorted((one) => one.reach[t]))
-  // A street cut off from a start is Infinity: a start with no way round it is
-  // still a start, so it stays in the list and only an endless middle is no answer.
-  const detours = sorted((one) => one.detour ?? Infinity), middle = quantile(detours, 0.5)
-  const known = Number.isFinite(middle) && Number.isFinite(quantile(detours, 0.75))
+  const measureAll = () => {
+    const all = [...starts].map(measureFrom)
+    const sorted = (of: (one: typeof all[number]) => number) => all.map(of).sort((a, b) => a - b)
+    const byMinute = Array.from({ length: MAX_MINUTES + 1 }, (_, t) => sorted((one) => one.reach[t]))
+    // A street cut off from a start is Infinity: a start with no way round it is
+    // still a start, so it stays in the list and only an endless middle is no answer.
+    const detours = sorted((one) => one.detour ?? Infinity), middle = quantile(detours, 0.5)
+    const known = Number.isFinite(middle) && Number.isFinite(quantile(detours, 0.75))
+    return {
+      reach: byMinute.map((v) => quantile(v, 0.5)), reachLow: byMinute.map((v) => quantile(v, 0.25)), reachHigh: byMinute.map((v) => quantile(v, 0.75)),
+      drawn: all[0].reach, // the centre's own corner is the first start
+      detour: known ? middle : null, detourRange: known ? [quantile(detours, 0.25), quantile(detours, 0.75)] as [number, number] : null,
+    }
+  }
+
+  // With imagined links, first the same walks without them: same starts, same
+  // pieces, so a link can only shorten a walk and never lose ground.
+  let what: CityWalk['what'], walkedBefore: Float64Array | undefined
+  if (imagined.length) {
+    const { reach, drawn, detour } = measureAll()
+    walkedBefore = walkFrom(start)
+    what = { links: [], metres: [], reach, drawn, detour }
+    // Never below zero: rounding at a corner gave -1e-13 m, and a walk round it never ended.
+    const connect = (a: number, b: number, far: number) => { const m = Math.max(0, far); links[a].push({ to: b, m }); links[b].push({ to: a, m }) }
+    /** A new corner on the nearest real street. */
+    const join = (end: [number, number], nth: number) => {
+      const p = metres(end)
+      let best = { off: JOINS_WITHIN_M, edge: -1, d: 0, p }
+      edges.forEach(({ line }, edge) => { const here = along(line, p); if (here.off < best.off) best = { ...here, edge } })
+      if (best.edge < 0) throw new Error(`no street there: ${nth}`)
+      const { a, b, m } = edges[best.edge], node = at.push(best.p) - 1, same = joins.get(best.edge) ?? []
+      links.push([])
+      connect(node, a, best.d); connect(node, b, m - best.d)
+      for (const other of same) connect(node, other.node, Math.abs(other.d - best.d))
+      joins.set(best.edge, [...same, { node, d: best.d }])
+      return node
+    }
+    for (const [nth, [from, to]] of imagined.entries()) {
+      const a = join(from, nth), b = join(to, nth), m = Math.hypot(at[a].x - at[b].x, at[a].y - at[b].y)
+      connect(a, b, m)
+      // Its own sides are not counted as ground reached: only what it leads to is.
+      what.links.push([degrees(at[a]), degrees(at[b])])
+      what.metres.push(m)
+    }
+  }
+  const figures = measureAll()
 
   // The drawing: the walk from the centre, inside the square.
   const walked = walkFrom(start)
-  const byTime = new Map<number, GeoJSON.Position[][]>()
-  for (const { a, b, d, rest, mid, line, from, to } of pieces) {
+  const byTime = new Map<string, { of: object; lines: GeoJSON.Position[][] }>()
+  const quarter = (far: number) => (far <= farthest ? Math.ceil((far / WALK_M_PER_MIN) * 4) / 4 : -1)
+  for (const one of pieces) {
+    const { mid, line, from, to } = one
     if (Math.abs(mid.x) > half || Math.abs(mid.y) > half) continue
-    const far = Math.min(walked[a] + d, walked[b] + rest)
-    const t = far <= farthest ? Math.ceil((far / WALK_M_PER_MIN) * 4) / 4 : -1
-    const piece = between(line, from, to).map(degrees), same = byTime.get(t)
-    if (same) same.push(piece); else byTime.set(t, [piece])
+    const t = quarter(farOf(walked, one)), was = walkedBefore ? quarter(Math.min(walkedBefore[one.a] + one.d, walkedBefore[one.b] + one.rest)) : t
+    // `was`: the minute it took without the link; 99 when it was out of reach.
+    const key = `${t}/${was}`, piece = between(line, from, to).map(degrees), same = byTime.get(key)
+    if (same) same.lines.push(piece); else byTime.set(key, { of: { ...(t < 0 ? {} : { t }), ...(was === t ? {} : { was: was < 0 ? 99 : was }) }, lines: [piece] })
   }
   const collect = (lines: GeoJSON.Position[][], properties: object): GeoJSON.Feature => ({ type: 'Feature', properties, geometry: { type: 'MultiLineString', coordinates: lines } })
   return {
-    streets: { type: 'FeatureCollection', features: [...byTime].map(([t, lines]) => collect(lines, t < 0 ? {} : { t })) },
+    streets: { type: 'FeatureCollection', features: [...byTime.values()].map(({ of, lines }) => collect(lines, of)) },
     rails: { type: 'FeatureCollection', features: rails.length ? [collect(rails, {})] : [] },
     start: degrees(at[start]),
-    reach: byMinute.map((v) => quantile(v, 0.5)), reachLow: byMinute.map((v) => quantile(v, 0.25)), reachHigh: byMinute.map((v) => quantile(v, 0.75)),
-    drawn: all[0].reach, // the centre's own corner is the first start
-    detour: known ? middle : null, detourRange: known ? [quantile(detours, 0.25), quantile(detours, 0.75)] : null,
-    starts: starts.size, release,
+    ...figures, starts: starts.size, release, ...(what && { what }),
   }
 }
 

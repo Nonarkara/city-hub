@@ -107,3 +107,37 @@ test('one-way for cars is not one-way for people; closed to walkers is closed', 
   expect(rules({ access_type: 'denied' })).toBe(false)
   expect(rules({ access_type: 'denied' }, { access_type: 'allowed', when: { mode: ['foot', 'bicycle'] } })).toBe(true)
 })
+
+test('an imagined link opens the far bank, and never makes any walk longer', () => {
+  // Two banks of a river 100 m wide, with one bridge far downstream.
+  const bank = (from: number, to: number) => {
+    const xs = Array.from({ length: (to - from) / 50 + 1 }, (_, i) => from + i * 50), ys = Array.from({ length: 41 }, (_, i) => i * 50 - 1000)
+    return [...xs.map((x) => ({ line: ys.map((y) => [x, y] as [number, number]) })), ...ys.map((y) => ({ line: xs.map((x) => [x, y] as [number, number]) }))]
+  }
+  const tiles = () => city([...bank(-1000, 100), ...bank(200, 1000), { line: [[100, 1000], [200, 1000]] }])
+  const at = (east: number, south: number): [number, number] => [CENTRE[0] + east / (111_320 * Math.cos((CENTRE[1] * Math.PI) / 180)), CENTRE[1] - south / 111_320]
+  const now = measureWalk(tiles(), CENTRE, 'r')
+  // Its ends are put 15 m off, half way between two corners: they join the street there.
+  const then = measureWalk(tiles(), CENTRE, 'r', STARTS_WITHIN_M, [[at(85, 20), at(215, 20)]])
+  expect(then.what!.reach).toEqual(now.reach)
+  expect(then.what!.metres[0]).toBeGreaterThan(97)
+  expect(then.what!.metres[0]).toBeLessThan(103)
+  expect(then.reach[10] - now.reach[10]).toBeGreaterThan(10)
+  for (let t = 1; t <= MAX_MINUTES; t++) {
+    for (const k of ['reach', 'reachLow', 'reachHigh', 'drawn'] as const) expect(then[k][t]).toBeGreaterThanOrEqual(now[k][t])
+    expect(then.reach[t]).toBeLessThanOrEqual(100)
+  }
+  expect(then.detour!).toBeLessThanOrEqual(now.detour!)
+  for (const { properties: p } of then.streets.features) if (p!.was !== undefined) expect(p!.was).toBeGreaterThan(p!.t)
+  expect(then.streets.features.some(({ properties: p }) => p!.was === 99)).toBe(true)
+  // A link along a street that is already there changes nothing.
+  const idle = measureWalk(tiles(), CENTRE, 'r', STARTS_WITHIN_M, [[at(-200, 0), at(-100, 0)]])
+  expect(idle.reach.map((v) => v.toFixed(6))).toEqual(now.reach.map((v) => v.toFixed(6)))
+  // Ends exactly on corners, all over the grid: rounding must not make a street shorter than nothing.
+  for (let k = -9; k < 2; k++) expect(measureWalk(tiles(), CENTRE, 'r', 0, [[at(k * 50, k * 50), at(k * 50 + 100, 50)]]).reach[10]).toBeGreaterThan(0)
+  // A path over an empty field leads nowhere: its own sides are not ground reached.
+  const cross = city([{ line: [[-900, 0], [0, 0], [900, 0]] }, { line: [[0, -900], [0, 0], [0, 900]] }]), field = measureWalk(cross, CENTRE, 'r', 0, [[at(100, 0), at(0, 100)]])
+  expect(field.reach[10] - field.what!.reach[10]).toBeLessThan(0.5)
+  // The message says which link found no street: only that one is dropped.
+  expect(() => measureWalk(tiles(), CENTRE, 'r', STARTS_WITHIN_M, [[at(0, 0), at(50, 50)], [at(0, 0), at(3000, 3000)]])).toThrow('no street there: 1')
+})

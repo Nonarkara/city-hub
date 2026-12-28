@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { readFileSync } from 'node:fs'
-import { embedCode, isEmbed, parseEmbed } from '../src/lib/embed'
+import { embedCode, embedUrl, isEmbed, parseEmbed, parseLinks } from '../src/lib/embed'
 
 test('an embed needs a real point, and sun needs the clock', () => {
   expect(parseEmbed('?name=Kranj')).toBeNull()
@@ -33,4 +33,20 @@ test('the copied code opens the same city with the same layers', () => {
   const at = { name: 'K', center: [14, 46] as [number, number], timezone: '' }
   expect(embedCode(at, { ...plain, lang: 'th' })).toContain('/embed?at=46%2C14&name=K&lang=th"')
   expect(embedCode(at, { ...plain, lang: 'en' })).toContain('/embed?at=46%2C14&name=K"')
+})
+
+test('an imagined link travels in the address, and a bad one is dropped', () => {
+  const at = { name: 'Kranj', center: [14.3555, 46.23896] as [number, number], timezone: '' }
+  const links = [[[14.35408, 46.23638], [14.35328, 46.23547]]] as Array<[[number, number], [number, number]]>
+  const url = new URL(embedUrl(at, { ground: 'figure', over: 'move', is3d: false, flow: 'to', min: 10, hour: 15, el: null, sat: false, links }))
+  const back = parseEmbed(url.search)!
+  expect(back.links).toEqual(links)
+  expect(back.sat).toBe(false)
+  expect(back.view.over).toBe('move')
+  expect(parseEmbed('?at=46,14')).toMatchObject({ links: null, sat: true })
+  expect(parseEmbed('?at=46,14&link=')!.links).toEqual([])
+  for (const bad of ['1,2,3', 'a,b,c,d', '46,14,47,14', '46,14,46,14', '46,14,46.001']) expect(parseLinks(bad)).toEqual([])
+  expect(parseLinks(Array(9).fill('46,14,46.001,14').join(';'))).toHaveLength(5)
+  // Without satellite there is always another ground.
+  expect(parseEmbed('?at=46,14&sat=0')!.view.ground).toBe('figure')
 })

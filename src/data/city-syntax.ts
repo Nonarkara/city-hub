@@ -4,7 +4,7 @@ import type { CityConfig } from '../config/cities'
 import { persistentCachedFetch } from '../lib/persistent-cache'
 import { RADIUS_M, type CitySyntax, type measureSyntax } from '../lib/space-syntax'
 import { FORM_WINDOW_M, TILE_ZOOM, queue } from './city-form'
-import { readStreets, WALK_SIDE_M, type CityWalk, type measureWalk } from './city-walk'
+import { readStreets, STARTS_WITHIN_M, WALK_SIDE_M, type CityWalk, type Link, type measureWalk } from './city-walk'
 
 export type { CitySyntax }
 /** A street at the edge has its neighbours too, or the edge would look quiet. */
@@ -28,6 +28,22 @@ export function fetchCitySyntax(city: Pick<CityConfig, 'center'>): Promise<CityS
     const args: Parameters<typeof measureSyntax> = [tiles, city.center, SIDE_M, TILE_ZOOM, release]
     return line(() => measure<CitySyntax>(new Worker(new URL('../lib/space-syntax.worker.ts', import.meta.url), { type: 'module' }), args))
   }, 86_400_000)
+}
+
+/** The streets of the last city asked about: every new link asks for the same ones. */
+let lastStreets: { key: string; read: ReturnType<typeof readStreets> } | undefined
+
+/** The same walks with streets that are not there. Kept nowhere: it is somebody's idea. */
+export async function fetchWhatIf(city: Pick<CityConfig, 'center'>, links: Link[]): Promise<CityWalk> {
+  const key = city.center.join()
+  if (lastStreets?.key !== key) {
+    const read = readStreets(city.center, WALK_SIDE_M)
+    lastStreets = { key, read }
+    read.catch(() => { if (lastStreets?.read === read) lastStreets = undefined })
+  }
+  const { tiles, release } = await lastStreets!.read
+  const args: Parameters<typeof measureWalk> = [tiles, city.center, release, STARTS_WITHIN_M, links]
+  return line(() => measure<CityWalk>(new Worker(new URL('../lib/city-walk.worker.ts', import.meta.url), { type: 'module' }), args))
 }
 
 export function fetchCityWalk(city: Pick<CityConfig, 'center'>): Promise<CityWalk> {

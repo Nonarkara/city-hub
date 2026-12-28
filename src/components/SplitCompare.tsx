@@ -16,7 +16,7 @@
  */
 import { useEffect, useRef, useState, useCallback, useMemo, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
-import { embedCode } from '../lib/embed'
+import { embedCode, embedUrl } from '../lib/embed'
 import { EMBED, LANG, PLAIN, t } from '../lib/embed-words'
 import { Map as MapLibreMap, ScaleControl } from 'maplibre-gl'
 import { CITIES, groupCitiesByRegion, type CityConfig, type BasemapId } from '../config/cities'
@@ -398,6 +398,7 @@ function FormDock({ city, name, lens, form: { buildings: b, green: g, walk: w, s
   const near = b && g ? b.centres.filter(([lng, lat]) => g.near(lng, lat)).length / b.centres.length : b === null || g === null ? null : undefined
   /** Where this reading sits among the cities of the registry, measured the same way. */
   const place = (measure: string, v: number | null | undefined, range?: [number, number] | null) => {
+    if (w?.what) return undefined // an idea has no place among real cities
     const r = rankOf(measure, v, cityAt(city.center)?.id ?? city.id, range)
     if (!r) return undefined
     const o = placeText(r, LANG === 'en' ? ordinal : String)
@@ -440,7 +441,7 @@ function FormDock({ city, name, lens, form: { buildings: b, green: g, walk: w, s
           <span className="split-pane-stat-label">{t(EMBED ? PLAIN[label] ?? label : label)}</span>
           {/* The place sits beside the value, never inside it: the value is the reading alone. */}
           <span className="split-pane-stat-reading"><span className="split-pane-stat-value">{value}</span>{rank && <i className="split-pane-stat-place" title={rank.long}><span aria-hidden>{rank.short}</span><span className="measure-full">{rank.long}</span></i>}</span>
-          <span className="split-pane-stat-envelope" title={range && t('Half of the starting points near the centre fall in this range')}>{range && `${range} `}{range && unit === 'vs line' && !EMBED ? '' : t(EMBED ? PLAIN[unit] ?? unit : unit)}</span>
+          <span className="split-pane-stat-envelope" title={range && t('Half of the starting points near the centre fall in this range')}>{range && `${range} `}{range && unit === 'vs line' && !EMBED ? '' : w?.what && (unit === 'ring' || unit === 'vs line') ? <b className="idea">{t('with the drawn path')}</b> : t(EMBED ? PLAIN[unit] ?? unit : unit)}</span>
         </div>
       ))}
     </div>
@@ -520,7 +521,7 @@ function groundLine(ground: Ground | null, form: CityForm, city: CityConfig): st
 // ─────────────────────────────────────────────────────────────────────────────
 export function CompareMapPane({
   state, onChange, onRemove, onExplore, cities, tokenAvailable, index, canRemove, trafficOn, live, liveLoading, cityElement, ground, over, flow, minutes, hour, weather, around = 'streets', isPrimary,
-  view3d, viewFor, onHome, onCity, sky, onMap, onPaneReadout, highlighted, cooperative,
+  view3d, viewFor, onHome, onCity, sky, onMap, onPaneReadout, highlighted, cooperative, walkInstead,
 }: {
   state:          PaneState
   onChange:       (next: PaneState) => void
@@ -558,6 +559,8 @@ export function CompareMapPane({
   highlighted?:   boolean
   /** Inside another page: one finger or the wheel scrolls that page, not the map. */
   cooperative?:   boolean
+  /** The walk with imagined links, shown in place of the real one. */
+  walkInstead?:   CityWalk | null
 }) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef       = useRef<MapLibreMap | null>(null)
@@ -593,7 +596,8 @@ export function CompareMapPane({
   const formLens: FormLens | null = over === 'image' ? null : over ?? ground
   const paper = ground !== null
   const study = ground || formLens ? FORM_WINDOW_M : cityElement ? STUDY_WINDOW_M : null
-  const form = useCityForm(city, ground, over, view3d && !city.buildings3dUrl)
+  const real = useCityForm(city, ground, over, view3d && !city.buildings3dUrl)
+  const form = walkInstead ? { ...real, walk: walkInstead } : real
   const fleet = useFleet(rootId(city.id), formLens === 'move')
   const when = useMemo(() => (ground === 'shade' ? atLocalHour(city.timezone, hour) : new Date()), [ground, hour, city, view3d])
   const sun = useMemo(() => sunAt(when, city.center), [when, city])
@@ -995,6 +999,7 @@ export function CompareMapPane({
         </select>
       </span>
       <button type="button" className="twin-explore pane-explore" onClick={onExplore} aria-label={`Explore ${city.name}`} title={`Open ${city.name} in full`}>↗</button>
+      {over === 'move' && !EMBED && <a className="twin-explore pane-what" target="_blank" rel="noopener" title={`Add a street or a bridge to ${city.name} and measure the walk again`} href={embedUrl(city, { ground, over, is3d: false, flow, min: minutes, hour, el: null, links: [] })}>What if?</a>}
     </span>
   )
 

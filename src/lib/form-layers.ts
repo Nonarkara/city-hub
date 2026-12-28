@@ -45,8 +45,8 @@ function drawStreets(map: MapLibreMap) {
 
 const AROUND = ['green', 'park', 'water', 'minor', 'major', 'rail', 'road-names', 'place-names'].map((k) => `ly-around-${k}`)
 
-const LAYERS = [...AROUND, 'ly-form-window', 'ly-form-sheet', 'ly-form-cover', 'ly-form-buildings', 'ly-form-shade', 'ly-form-roofs', 'ly-form-rails', 'ly-form-syntax', 'ly-form-streets', 'ly-form-ring', 'ly-form-stops', 'ly-form-start', 'ly-form-trails', 'ly-form-fleet', 'ly-form-frame']
-const SOURCES = ['form-around', 'form-window', 'form-cover', 'form-buildings', 'form-shade', 'form-rails', 'form-syntax', 'form-streets', 'form-ring', 'form-stops', 'form-start', 'form-fleet', 'form-frame']
+const LAYERS = [...AROUND, 'ly-form-window', 'ly-form-sheet', 'ly-form-water', 'ly-form-cover', 'ly-form-buildings', 'ly-form-shade', 'ly-form-roofs', 'ly-form-rails', 'ly-form-syntax', 'ly-form-streets', 'ly-form-gain', 'ly-form-ring', 'ly-form-link', 'ly-form-stops', 'ly-form-start', 'ly-form-trails', 'ly-form-fleet', 'ly-form-frame']
+const SOURCES = ['form-around', 'form-window', 'form-cover', 'form-buildings', 'form-shade', 'form-rails', 'form-syntax', 'form-streets', 'form-ring', 'form-link', 'form-stops', 'form-start', 'form-fleet', 'form-frame']
 /** Printed-map colours: one step per meaning, and the buildings recede on green. */
 const INK: Partial<Record<Cover, [number, number, number]>> = { tree: [46, 107, 62], low: [150, 184, 112], water: [176, 200, 212] }
 
@@ -144,16 +144,26 @@ function fleet(tracks: Iterable<Track>): GeoJSON.FeatureCollection {
 }
 
 /** Bring minutes and vehicles up to date without drawing the city again. */
+/** Streets an imagined link brings within the minutes shown, and only those. */
+const gained = (minutes: number) => ['all', ['has', 'was'], ['<=', ['get', 't'], minutes], ['>', ['get', 'was'], minutes]] as unknown as FilterSpecification
+const WHAT_IF = { paper: '#1b6ca8', photo: '#7cc4ee' }
+
 export function updateMove(map: MapLibreMap, walk: CityWalk | null | undefined, now: FormNow, paper: boolean) {
   if (map.getLayer('ly-form-streets')) map.setPaintProperty('ly-form-streets', 'line-color', streetInk(now.minutes, paper))
+  if (map.getLayer('ly-form-gain')) map.setFilter('ly-form-gain', gained(now.minutes))
   if (walk) (map.getSource('form-ring') as GeoJSONSource | undefined)?.setData(ring(walk.start, now.minutes))
   ;(map.getSource('form-fleet') as GeoJSONSource | undefined)?.setData(fleet(now.tracks))
+}
+
+const photo = (map: MapLibreMap, visibility: 'none' | 'visible') => {
+  for (const l of map.getStyle().layers) if (l.type === 'raster' && !l.id.startsWith('ly-')) map.setLayoutProperty(l.id, 'visibility', visibility)
 }
 
 function clear(map: MapLibreMap) {
   for (const id of LAYERS) if (map.getLayer(id)) map.removeLayer(id)
   for (const id of SOURCES) if (map.getSource(id)) map.removeSource(id)
   for (const id of PLACE_NAMES) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'visible')
+  photo(map, 'visible')
 }
 
 /** Keep the lens drawn while the caller wants it. It does not wait for the map to
@@ -164,6 +174,8 @@ export function keepForm(map: MapLibreMap, ground: Ground | null, over: Structur
   const draw = () => {
     if (!map.getStyle()) return // `style.load` calls again
     clear(map)
+    // Under paper the photo is not seen, so it is not asked for either.
+    if (paper && around !== 'photo') photo(map, 'none')
     // The names are lettered for a photo; on paper they would be smudges.
     if (paper) for (const id of PLACE_NAMES) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none')
     // With the photograph around it, only the square itself is paper.
@@ -173,6 +185,8 @@ export function keepForm(map: MapLibreMap, ground: Ground | null, over: Structur
       const b = squareAround(center, FORM_WINDOW_M)
       map.addSource('form-window', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[[b.west, b.south], [b.east, b.south], [b.east, b.north], [b.west, b.north], [b.west, b.south]]] } } })
       map.addLayer({ id: 'ly-form-window', type: 'fill', source: 'form-window', paint: { 'fill-color': '#f5f5f0', 'fill-antialias': false } })
+      // Under a structure the river is the reason for the detour, so it is shown.
+      if (over && ground === 'figure' && around === 'streets') map.addLayer({ id: 'ly-form-water', type: 'fill', source: 'form-around', 'source-layer': 'water', paint: { 'fill-color': '#c9d8dd' } })
     }
     if (ground === 'green' && green) {
       const b = squareAround(center, green.size * 10)
@@ -206,6 +220,12 @@ export function keepForm(map: MapLibreMap, ground: Ground | null, over: Structur
         map.addLayer({ id: 'ly-form-rails', type: 'line', source: 'form-rails', paint: { 'line-color': line, 'line-width': 1, 'line-opacity': 0.55, 'line-dasharray': [5, 3] } })
         map.addSource('form-streets', { type: 'geojson', data: walk.streets, attribution: `${osm} · Overture Maps ${walk.release}` })
         map.addLayer({ id: 'ly-form-streets', type: 'line', source: 'form-streets', layout: { 'line-cap': 'round' }, paint: { 'line-color': streetInk(now.current.minutes, paper), 'line-width': ['interpolate', ['exponential', 2], ['zoom'], 12, 0.7, 15, 2.4, 18, 14] } })
+        if (walk.what) {
+          const ink = WHAT_IF[paper ? 'paper' : 'photo']
+          map.addLayer({ id: 'ly-form-gain', type: 'line', source: 'form-streets', filter: gained(now.current.minutes), layout: { 'line-cap': 'round' }, paint: { 'line-color': ink, 'line-width': ['interpolate', ['exponential', 2], ['zoom'], 12, 1, 15, 3.2, 18, 16] } })
+          map.addSource('form-link', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: walk.what.links } } })
+          map.addLayer({ id: 'ly-form-link', type: 'line', source: 'form-link', paint: { 'line-color': ink, 'line-width': 6 } })
+        }
         map.addSource('form-ring', { type: 'geojson', data: ring(walk.start, now.current.minutes) })
         map.addLayer({ id: 'ly-form-ring', type: 'line', source: 'form-ring', paint: { 'line-color': line, 'line-width': 1.5, 'line-dasharray': [3, 3] } })
       }

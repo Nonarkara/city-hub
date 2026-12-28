@@ -368,6 +368,17 @@
 .split-compare.embed .split-pane-heights--form { bottom: 0; }
 /* Open credits are never under a note: a licence asks for them to be read. */
 .split-pane:has(.maplibregl-compact-show) .city-image-caption { visibility: hidden; }
+.embed-what { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 4px 8px; border-bottom: 1px solid var(--line); font: 12px/1.4 var(--font-body); color: var(--fg); }
+.embed-what p { flex: 1 1 200px; margin: 0; }
+.embed-what strong { font-size: 18px; line-height: 1; white-space: nowrap; }
+.embed-what span { display: flex; flex: none; gap: 4px; }
+.split-compare .embed-what button { min-height: 32px; padding: 0 8px; background: transparent; border: 1px solid var(--line); color: var(--fg); }
+.embed-dot { width: 12px; height: 12px; border-radius: 50%; background: #1b6ca8; border: 2px solid #f7f5ef; }
+.idea { font-weight: 400; color: #7cc4ee; }
+/* The keyboard hint, where there is likely a keyboard; the cross, once the map has its focus. */
+@media (hover: none) { .by-keys { display: none; } }
+.embed-what ~ .embed-grid .split-pane-map:has(canvas:focus-visible)::after { content: ''; position: absolute; z-index: 3; left: 50%; top: 50%; width: 25px; height: 25px; transform: translate(-50%, -50%); pointer-events: none; background: linear-gradient(#1b6ca8, #1b6ca8) center / 100% 3px no-repeat, linear-gradient(#1b6ca8, #1b6ca8) center / 3px 100% no-repeat; }
+.pane-what { width: auto; padding: 0 4px; line-height: 24px; white-space: nowrap; font: 12px var(--font-body); color: var(--amber); text-decoration: none; }
 .embed-credit { margin: 0; padding: 2px 8px; border-top: 1px solid var(--line); font: 11px/1.4 var(--font-body); color: var(--cmp-quiet); }
 .embed-credit a { color: var(--amber); }
 .embed-help { padding: 16px; font: 14px var(--font-body); color: #f7f5ef; }

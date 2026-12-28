@@ -20,6 +20,9 @@ export function streetGraph(tiles: RawStreets[], centre: [number, number], side:
   const degrees = (p: Point): [number, number] => [((cx + p.x / tileM) / n) * 360 - 180,
     (Math.atan(Math.sinh(Math.PI * (1 - (2 * (cy + p.y / tileM)) / n))) * 180) / Math.PI]
 
+  const metres = ([lng, lat]: [number, number]): Point => ({ x: (((lng + 180) / 360) * n - cx) * tileM,
+    y: (((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n - cy) * tileM })
+
   const at: Point[] = []
   const links: Array<Array<{ to: number; m: number }>> = []
   const node = (p: Point) => { links.push([]); return at.push(p) - 1 }
@@ -31,10 +34,10 @@ export function streetGraph(tiles: RawStreets[], centre: [number, number], side:
 
   for (const tile of tiles) {
     const e = tile.extent
-    const metres = (p: Point): Point => ({ x: (tile.x + p.x / e - cx) * tileM, y: (tile.y + p.y / e - cy) * tileM })
+    const inMetres = (p: Point): Point => ({ x: (tile.x + p.x / e - cx) * tileM, y: (tile.y + p.y / e - cy) * tileM })
     for (const street of tile.streets) {
       for (const line of cutLine(street.line, e)) {
-        const m = line.map(metres)
+        const m = line.map(inMetres)
         if (street.rail) {
           for (const part of cutLine(m.map((p) => ({ x: p.x + half, y: p.y + half })), side)) rails.push(part.map((p) => degrees({ x: p.x - half, y: p.y - half })))
           continue
@@ -50,7 +53,7 @@ export function streetGraph(tiles: RawStreets[], centre: [number, number], side:
         for (const key of street.joints) {
           const p = tile.joints.get(key)
           if (!p || p.x < 0 || p.y < 0 || p.x > e || p.y > e) continue
-          const here = along(m, metres(p))
+          const here = along(m, inMetres(p))
           if (here.off < 3) joint(here.d, here.p, key)
         }
         // Where the tile edge cuts a street, its two halves are sewn together.
@@ -78,7 +81,7 @@ export function streetGraph(tiles: RawStreets[], centre: [number, number], side:
       }
     }
   }
-  return { at, links, edges, rails, degrees }
+  return { at, links, edges, rails, degrees, metres }
 }
 
 export const length = (line: Point[]) => line.reduce((sum, p, i) => (i ? sum + Math.hypot(p.x - line[i - 1].x, p.y - line[i - 1].y) : 0), 0)

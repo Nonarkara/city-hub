@@ -4,6 +4,20 @@ const LANGS = ['th', 'zh', 'ja', 'ko', 'vi'] as const
 export type EmbedLang = 'en' | (typeof LANGS)[number]
 
 export const WORDS: Record<string, [th: string, zh: string]> = {
+  "with the drawn path": ["เมื่อมีทางที่วาด", "加上所画的路"],
+  "Five paths at most. Undo one first.": ["วาดได้ไม่เกินห้าทาง ย้อนกลับหนึ่งทางก่อน", "最多五条，请先撤销一条。"],
+  "By keyboard: arrows, then Enter.": ["ใช้แป้นพิมพ์: ปุ่มลูกศร แล้วกด Enter", "用键盘：方向键移动，再按 Enter。"],
+  "What if?": ["ถ้าเพิ่มทางล่ะ?", "假如？"],
+  "Press two points on the map to join them with a new path or bridge.": ["แตะสองจุดบนแผนที่ เพื่อเชื่อมด้วยทางเดินหรือสะพานใหม่", "在地图上点两处，用新的步道或桥连起来。"],
+  "Now press where it should end.": ["แตะจุดที่อยากให้ทางไปสิ้นสุด", "再点它的终点。"],
+  "Measuring…": ["กำลังวัด…", "正在测量…"],
+  "No street within 60 m of one end. Try again.": ["ปลายด้านหนึ่งไม่มีถนนในระยะ 60 ม. ลองใหม่อีกครั้ง", "有一端 60 米内没有街道，请重试。"],
+  "Keep the new path under 1 km.": ["ทางใหม่ต้องสั้นกว่า 1 กม.", "新路请短于 1 公里。"],
+  "The walk could not be measured.": ["วัดระยะเดินไม่สำเร็จ", "无法测量步行范围。"],
+  "typical {n}-min walk, with {m} m of new path. Blue: now in reach. An idea, not a plan: height, cost and land are left out.": ["ของพื้นที่ในวงกลม เมื่อเดิน {n} นาทีโดยทั่วไป หากมีทางใหม่ {m} ม. สีน้ำเงิน: ที่เดินถึงเพิ่ม เป็นแนวคิด ไม่ใช่แผน: ไม่ได้คิดความสูง ค่าก่อสร้าง และที่ดิน", "典型的 {n} 分钟步行，新增 {m} 米路。蓝色：新走得到的地方。这是设想，不是规划：未计高差、造价和土地。"],
+  "Undo": ["ย้อนกลับ", "撤销"],
+  "Copy link": ["คัดลอกลิงก์", "复制链接"],
+  "Copied": ["คัดลอกแล้ว", "已复制"],
   Satellite: ['ดาวเทียม', '卫星'], 'Figure-ground': ['รูป-พื้น', '图底'], Green: ['สีเขียว', '绿地'], Sun: ['แดด-เงา', '日照'],
   Walking: ['การเดิน', '步行'], 'City image': ['ภาพเมือง', '城市意象'], 'Space syntax': ['โครงข่ายถนน', '空间句法'],
   Through: ['ทางผ่าน', '穿行'], To: ['ปลายทาง', '到达'], min: ['นาที', '分钟'],
@@ -70,6 +84,20 @@ export const WORDS: Record<string, [th: string, zh: string]> = {
 
 /** The same keys in Japanese, Korean and Vietnamese. */
 const MORE: Record<string, [ja: string, ko: string, vi: string]> = {
+  "with the drawn path": ["描いた道がある場合", "그린 길이 있을 때", "khi có lối đã vẽ"],
+  "Five paths at most. Undo one first.": ["最大5本です。先に1本戻してください。", "최대 다섯 개입니다. 먼저 하나를 되돌리세요.", "Tối đa năm lối. Hãy hoàn tác một lối trước."],
+  "By keyboard: arrows, then Enter.": ["キーボードでは矢印キー、次にEnter。", "키보드: 화살표로 옮기고 Enter.", "Bằng bàn phím: phím mũi tên, rồi Enter."],
+  "What if?": ["もし道があれば？", "만약에?", "Nếu thêm đường?"],
+  "Press two points on the map to join them with a new path or bridge.": ["地図上の2点を押すと、新しい道や橋でつなぎます。", "지도에서 두 지점을 눌러 새 길이나 다리로 이으세요.", "Chạm hai điểm trên bản đồ để nối bằng lối đi hoặc cầu mới."],
+  "Now press where it should end.": ["次に終点を押してください。", "이제 끝 지점을 누르세요.", "Giờ chạm vào điểm cuối."],
+  "Measuring…": ["計測中…", "측정 중…", "Đang đo…"],
+  "No street within 60 m of one end. Try again.": ["片方の端から60 m以内に道がありません。もう一度お試しください。", "한쪽 끝에서 60m 안에 길이 없습니다. 다시 해 보세요.", "Một đầu không có đường nào trong 60 m. Hãy thử lại."],
+  "Keep the new path under 1 km.": ["新しい道は1 km未満にしてください。", "새 길은 1km보다 짧아야 합니다.", "Lối đi mới phải ngắn hơn 1 km."],
+  "The walk could not be measured.": ["徒歩圏を計測できませんでした。", "보행 범위를 측정하지 못했습니다.", "Không đo được quãng đi bộ."],
+  "typical {n}-min walk, with {m} m of new path. Blue: now in reach. An idea, not a plan: height, cost and land are left out.": ["典型的な徒歩{n}分、新しい道{m} mの場合。青：新たに届く場所。計画ではなく案です。高低差、費用、土地は考えていません。", "일반적인 {n}분 보행, 새 길 {m}m일 때. 파란색: 새로 닿는 곳. 계획이 아니라 구상입니다. 높이, 비용, 토지는 빠져 있습니다.", "quãng đi bộ {n} phút điển hình, với {m} m lối mới. Xanh dương: nơi mới tới được. Đây là ý tưởng, không phải quy hoạch: chưa tính độ cao, chi phí và đất đai."],
+  "Undo": ["元に戻す", "되돌리기", "Hoàn tác"],
+  "Copy link": ["リンクをコピー", "링크 복사", "Sao chép liên kết"],
+  "Copied": ["コピーしました", "복사됨", "Đã sao chép"],
   "Satellite": ["衛星", "위성", "Vệ tinh"],
   "Figure-ground": ["図と地", "도형-배경", "Hình - nền"],
   "Green": ["緑地", "녹지", "Cây xanh"],

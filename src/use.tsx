@@ -61,7 +61,7 @@ function Use() {
   const tz = place ? clock(place) : ''
   const city = place ? { name: twins > 1 ? `${place.city}, ${place.place}` : place.city, center: [place.lng, place.lat] as [number, number], timezone: tz } : own
   const shown = ground === 'shade' && !tz ? '' : ground
-  const code = city ? embedCode(city, { ground: shown || null, over: over || null, is3d, flow: 'through', min: 10, hour: 15, el: null, lang }) : ''
+  const code = city ? embedCode(city, { ground: shown || null, over: over || null, is3d, flow: 'through', min: 10, hour: 15, el: null, lang, sat: !shown }) : ''
   // The frame waits for the typing to stop: each new address loads a whole map.
   const [src, setSrc] = useState('')
   useEffect(() => {
@@ -126,6 +126,10 @@ function Use() {
 
       <section className="terms">
         <div>
+          <h2>What if there were a bridge?</h2>
+          <p>With Walking on top, press What if? and then two points on the map. The walk is measured again with the new path, and Copy link shares it. <a href="/embed?at=46.23896,14.35552&amp;name=Kranj&amp;view=figure&amp;over=move&amp;sat=0&amp;link=46.23638,14.35408,46.23547,14.35328">Try one over the Sava in Kranj</a>. It is an idea we drew, not a plan.</p>
+        </div>
+        <div>
           <h2>Use the walking figures</h2>
           {place && walks && <p>From {place.place} in {place.city}, ten minutes on foot typically reaches <strong>{Math.round(place.reach[10])}%</strong> of what you would reach with nothing in the way. Half the starting points fall between {Math.round(place.reachLow[10])} and {Math.round(place.reachHigh[10])}%.</p>}
           <p>All {walks?.places.length ?? ''} places are in <a href="/data/walk.json">one dated file</a> that any site may read. The method is written inside it. Do not rank two cities whose ranges overlap, and name the centre, not only the city.</p>
@@ -138,7 +142,7 @@ function Use() {
         </div>
         <div>
           <h2>What you may do</h2>
-          <p>Show the map on a non-commercial page. It loads satellite pictures from Esri, whose <a href="https://goto.arcgis.com/termsofuse/viewsummary">terms</a> ask for a licence for commercial use. The rest of the map keeps its makers' terms too.</p>
+          <p>Show the map on your page. Choose Satellite only for a non-commercial one: those pictures are Esri's, whose <a href="https://goto.arcgis.com/termsofuse/viewsummary">terms</a> ask for a licence for commercial use. Every other ground leaves them out. The rest of the map keeps its makers' terms too.</p>
           <p>Reuse the figures under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL licence</a>: a dataset you build from them and publish stays open. The <a href="https://github.com/Nonarkara/city-hub">code</a> is MIT. The Cityhub™ name and logo are not included.</p>
           <p>Figures change when we measure again, so keep the date. We do not promise the service is always up.</p>
         </div>
