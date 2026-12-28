@@ -14,6 +14,11 @@ if git rev-parse -q --verify '@{u}' >/dev/null; then
   git fetch -q
   git merge-base --is-ancestor '@{u}' HEAD || { echo "The shared branch has commits you do not. Run: git pull --rebase" >&2; exit 1; }
 fi
+# Without it the live site would ask the visitor's own computer for live data.
+if [ -z "$VITE_PROXY_URL" ] && ! grep -qs '^VITE_PROXY_URL=.' .env.local .env.production .env.production.local .env; then
+  echo "VITE_PROXY_URL is not set. In a worktree: ln -s ../UNL/.env.local .env.local" >&2
+  exit 1
+fi
 npm run verify
 built=$(grep -o 'assets/index-[^"]*\.js' dist/index.html | head -1)
 for p in $PAGES_PROJECT; do

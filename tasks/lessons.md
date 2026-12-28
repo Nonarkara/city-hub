@@ -71,3 +71,13 @@
 - **What went wrong:** the push was rejected as behind, the chained command carried on, and `wrangler pages deploy` replaced a newer live build (embed in Thai and Chinese) for a few minutes.
 - **Correct behaviour:** publish only through `npm run deploy`, which now fetches and refuses while behind the shared branch. Never chain a deploy after a push with `set -e` alone.
 - **How to recognise:** more than one worktree or session on this repo, or `git push` says non-fast-forward.
+
+## 2026-12-28 · One doorstep decided a city's walking figure
+- **What went wrong:** "ten minutes on foot" was measured from one corner. Moving it 100 to 300 m changed the answer by up to 30 points (Johannesburg 30 to 63, Sri Racha 6 to 37), and cities were ranked on it.
+- **Correct behaviour:** measure from up to 30 corners within 300 m, show the middle one and the range half of them fall in, and call one city higher only when the ranges do not overlap. The map still draws one walk, so say what that walk reaches.
+- **How to recognise:** a figure that depends on a chosen point. Nudge the point; if the answer jumps, it needs a range.
+
+## 2026-12-28 · A worktree without `.env.local` builds a broken live site in silence
+- **What went wrong (caught in time):** the release worktree had no `.env.local`, so the build would have sent live data calls to 127.0.0.1. Tests and build were green.
+- **Correct behaviour:** link `.env.local` into the worktree before `npm run deploy`. `scripts/deploy.sh` now refuses without `VITE_PROXY_URL`.
+- **How to recognise:** publishing from any checkout other than the usual one.
