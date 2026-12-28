@@ -46,9 +46,12 @@ await Promise.all(Array.from({ length: 12 }, async () => {
   }
 }))
 // Pages that frame our own views carry only a point, so the point has to be ours.
-for (const page of ['https://axiom.nonarkara.org/']) {
+for (const [page, point] of [
+  ['https://axiom.nonarkara.org/', /\/embed\?at=(-?[\d.]+),(-?[\d.]+)/g],
+  ['https://ascn.nonarkara.org/app.js', /^ {2}"[^"]+": \[(-?[\d.]+), (-?[\d.]+)\], \/\/ /gm], // its HUB_CENTRE list
+]) {
   try {
-    const framed = [...(await start(page)).matchAll(/\/embed\?at=(-?[\d.]+),(-?[\d.]+)/g)]
+    const framed = [...(await start(page)).matchAll(point)]
     if (!framed.length) wrong.push(`${page}: no framed view found, so nothing was checked`)
     for (const [, lat, lng] of framed) {
       if (!places.some((p) => p.lat === Number(lat) && p.lng === Number(lng))) wrong.push(`${page}: frames ${lat}, ${lng}, which is no named centre`)
