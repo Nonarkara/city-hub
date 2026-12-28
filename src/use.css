@@ -1,0 +1,41 @@
+/* /use. Three sizes: 32 title, 15 text, 13 code and credit. */
+:root { --ground: #04060b; --ink: #f7f5ef; --quiet: rgba(247, 245, 239, 0.72); --line: rgba(247, 245, 239, 0.24); --amber: #f99d1b; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 15px/1.5 'Source Sans 3', sans-serif; color-scheme: dark; }
+main { max-width: 1200px; margin: 0 auto; padding: 16px; }
+a { color: var(--amber); }
+p, h1, h2, pre, blockquote { margin: 0; }
+h1 { font: 600 32px/1.1 'Archivo Narrow', 'Arial Narrow', sans-serif; margin: 4px 0; text-wrap: balance; }
+h2 { font: 600 15px/1.5 'Source Sans 3', sans-serif; }
+header p, .terms p, footer p, .choose p { color: var(--quiet); }
+.terms strong { color: var(--ink); }
+.make { display: grid; gap: 16px; margin: 12px 0 24px; }
+.choose { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; align-content: start; min-width: 0; }
+.wide { grid-column: 1 / -1; min-width: 0; }
+label { display: grid; gap: 2px; color: var(--quiet); min-width: 0; }
+.tick { display: flex; align-items: center; gap: 8px; align-self: end; min-height: 44px; color: var(--ink); }
+/* Drawn here because Safari rounds its own. */
+select { appearance: none; padding-right: 28px; background: var(--ground) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23f7f5ef'/%3E%3C/svg%3E") no-repeat right 10px center; }
+.tick input { appearance: none; width: 20px; height: 20px; margin: 0; border: 1px solid var(--ink); }
+.tick input:checked { background: var(--amber); border-color: var(--amber); box-shadow: inset 0 0 0 3px var(--ground); }
+/* 16px: below that, an iPhone zooms the page when a field is touched. */
+select, .choose label:not(.tick) input { width: 100%; min-width: 0; height: 44px; padding-left: 8px; font: 16px 'Source Sans 3', sans-serif; color: var(--ink); background-color: var(--ground); border: 1px solid var(--line); border-radius: 0; }
+input[aria-invalid="true"] { border-color: var(--amber); }
+pre, blockquote { font: 13px/1.5 'JetBrains Mono', monospace; padding: 8px 10px; border: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
+blockquote { margin: 8px 0; }
+button { min-height: 44px; padding: 0 16px; font: 600 15px 'Source Sans 3', sans-serif; color: var(--ink); background: none; border: 1px solid var(--line); border-radius: 0; cursor: pointer; }
+.main-action button { color: var(--ground); background: var(--amber); border-color: var(--amber); }
+.main-action { display: flex; align-items: center; gap: 12px; }
+.main-action button { flex: none; max-width: 60%; }
+button:hover { border-color: var(--ink); }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+iframe { display: block; width: 100%; height: 520px; border: 1px solid var(--line); }
+.empty { display: grid; place-items: center; height: 520px; border: 1px solid var(--line); color: var(--quiet); }
+.terms { display: grid; gap: 20px; }
+.terms p + p { margin-top: 8px; }
+footer { margin-top: 24px; padding-top: 12px; border-top: 1px solid var(--line); }
+@media (min-width: 860px) {
+  .make { grid-template-columns: 340px minmax(0, 1fr); }
+  .terms { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+}

@@ -287,6 +287,8 @@ Built by **Non Arkaraprasertkul**. ทุกอย่างเกิดขึ้
 
 ## Show a city on your own page
 
+The page [hub.nonarkara.org/use](https://hub.nonarkara.org/use) writes this line for you, and has the credit line for the walking figures.
+
 ```html
 <iframe src="https://hub.nonarkara.org/embed?at=46.2389,14.3556&name=Kranj&tz=Europe/Ljubljana" title="Kranj: Dr Non's Cityhub™" width="100%" height="520" loading="lazy"></iframe>
 ```

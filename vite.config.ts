@@ -23,6 +23,8 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
+      // Two pages: the hub, and /use, which must not download the hub.
+      input: { index: 'index.html', use: 'use.html' },
       output: {
         manualChunks: {
           react: ['react', 'react-dom'],

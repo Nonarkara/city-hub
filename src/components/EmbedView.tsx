@@ -25,7 +25,7 @@ const short = (label: string) => (LANG !== 'en' || !PHONE[label] ? t(label) : <>
 export default function EmbedView() {
   const asked = useMemo(() => parseEmbed(location.search), [])
   if (!asked) return (
-    <p className="embed-help">Say where: <code>/embed?at=46.2389,14.3556&amp;name=Kranj</code> (latitude, longitude).</p>
+    <p className="embed-help">Say where: <code>/embed?at=46.2389,14.3556&amp;name=Kranj</code> (latitude, longitude). <a href="/use" target="_blank" rel="noopener">Make the line here</a>.</p>
   )
   return <Embedded {...asked} />
 }

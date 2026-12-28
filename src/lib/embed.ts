@@ -33,8 +33,9 @@ export function parseEmbed(search: string) {
 }
 
 /** The line someone pastes into their own page to show this city as it is now. */
-export function embedCode(city: Pick<CityConfig, 'name' | 'center' | 'timezone'>, view: { ground: string | null; over: string | null; is3d: boolean; flow: string; min: number; hour: number; el: string | null }) {
-  const q = new URLSearchParams({ at: `${city.center[1]},${city.center[0]}`, name: city.name, tz: city.timezone })
+export function embedCode(city: Pick<CityConfig, 'name' | 'center' | 'timezone'>, view: { ground: string | null; over: string | null; is3d: boolean; flow: string; min: number; hour: number; el: string | null; lang?: string }) {
+  const q = new URLSearchParams({ at: `${city.center[1]},${city.center[0]}`, name: city.name })
+  if (city.timezone) q.set('tz', city.timezone)
   if (view.ground) q.set('view', view.ground)
   if (view.over) q.set('over', view.over)
   // Each layer's own setting travels only with its layer.
@@ -43,6 +44,7 @@ export function embedCode(city: Pick<CityConfig, 'name' | 'center' | 'timezone'>
   if (view.over === 'image' && view.el) q.set('el', view.el)
   if (view.ground === 'shade') q.set('hour', String(view.hour))
   if (view.is3d) q.set('3d', '1')
+  if (view.lang && view.lang !== 'en') q.set('lang', view.lang)
   const title = city.name.replace(/[&"<>]/g, (c) => `&#${c.charCodeAt(0)};`)
   return `<iframe src="${SITE.url}/embed?${q}" title="${title}: Dr Non's Cityhub™" width="100%" height="520" loading="lazy"></iframe>`
 }

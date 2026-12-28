@@ -29,4 +29,8 @@ test('the copied code opens the same city with the same layers', () => {
   const set = (more: object) => parseEmbed(new URL(/src="([^"]+)"/.exec(embedCode({ name: 'K', center: [14, 46], timezone: 'Europe/Ljubljana' }, { ground: null, over: null, is3d: false, flow: 'to', min: 4, hour: 9, el: null, ...more }))![1]).search)!.view
   expect(set({ over: 'move', ground: 'shade' })).toMatchObject({ min: 4, hour: 9 })
   expect(set({ over: 'syntax' })).toMatchObject({ flow: 'to' })
+  const plain = { ground: null, over: null, is3d: false, flow: 'to', min: 4, hour: 9, el: null }
+  const at = { name: 'K', center: [14, 46] as [number, number], timezone: '' }
+  expect(embedCode(at, { ...plain, lang: 'th' })).toContain('/embed?at=46%2C14&name=K&lang=th"')
+  expect(embedCode(at, { ...plain, lang: 'en' })).toContain('/embed?at=46%2C14&name=K"')
 })

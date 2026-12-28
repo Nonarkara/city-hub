@@ -178,6 +178,7 @@ export function AboutModal() {
             target="_blank"
             rel="noreferrer"
           >linkedin.com/in/drnon <span className="ext-icon" aria-hidden>↗</span></a>
+          <a className="about-link" href="/use">Put a city on your own page</a>
         </div>
 
         <div className="about-footer-row">
