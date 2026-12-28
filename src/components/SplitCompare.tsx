@@ -469,13 +469,16 @@ function otherLine(lens: FormLens, { buildings: b, green: g, walk: w, shade: d, 
   if (lens === 'syntax') return t(flow === 'to' ? 'A model, not a count. Colour: how little turning leads to a street from about 800 m around. Dots still walk through.' : 'A model, not a count: dots walk the ways with the least turning, about 800 m.')
   if (lens === 'move') {
     const moving = live && !live.failed ? ` ${t({ transit: 'White or black dots: buses, trams.', bikes: 'White or black dots: bikes to hire.', taxis: 'White or black dots: free taxis.' }[FLEETS[rootId(city.id)].kind])}` : ''
-    return t('Amber: reached on foot. Grey: not reached in time. Ring: with nothing in the way. Small circles: stops.') + moving + heights
+    return t('Amber: reached on foot. Grey: not reached in time. Ring: with nothing in the way. Small circles: stops.') + (w ? drawnWalk(w) : '') + moving + heights
   }
   if (lens === 'green') return t(b === null ? 'Dark: trees. Light: grass, shrubs. ESA 2021. No building outlines.' : 'Dark: trees. Light: grass, shrubs. Near: 300 m from 0.5 ha of green. ESA 2021, Overture Maps.') + heights
   return [b && b.tracedPct >= 1 ? t('{p}% traced by machine.', { p: Math.round(b.tracedPct) }) : '',
     `OpenStreetMap, Overture Maps, ${b ? new Date(b.coverage.osmDate).toLocaleDateString(DATES, { month: 'short', year: 'numeric', timeZone: 'UTC' }) : ''}.`,
     g === null ? t('No land cover data.') : ''].filter(Boolean).join(' ') + heights
 }
+
+/** The figure is the typical start's; said only where the one walk on the map is not typical. */
+const drawnWalk = (w: CityWalk) => (w.drawn[10] < w.reachLow[10] || w.drawn[10] > w.reachHigh[10] ? ` ${t('The walk drawn, from the exact centre, reaches {p}% in 10 min.', { p: Math.round(w.drawn[10]) })}` : '')
 
 /** One line on the map: where the drawing comes from and what it leaves out. */
 function formLine(lens: FormLens, { buildings: b, green: g, walk: w, shade: d, syntax: x }: CityForm, tilted: boolean, city: CityConfig, live: Live | null, paper: boolean, flow: Flow): string {
@@ -493,7 +496,7 @@ function formLine(lens: FormLens, { buildings: b, green: g, walk: w, shade: d, s
     const ink = paper ? 'Black' : 'White'
     const black = live && !live.failed ? { transit: ` ${ink}: buses, trams.`, bikes: ` ${ink}: bikes to hire.`, taxis: ` ${ink}: free taxis.` }[FLEETS[rootId(city.id)].kind] : ''
     return (w === undefined ? 'Reading the street network…' : w === null ? 'No street network came back.'
-      : `Amber: reached on foot. Grey: not reached in time. Ring: with nothing in the way. Small circles: stops.${black}`) + heights
+      : `Amber: reached on foot. Grey: not reached in time. Ring: with nothing in the way. Small circles: stops.${drawnWalk(w)}${black}`) + heights
   }
   if (lens === 'green') return (g === undefined ? 'Reading the satellite land cover…' : g === null ? 'No land cover data came back.'
     : b === null ? 'Dark: trees. Light: grass, shrubs. ESA 2021. No building outlines.'

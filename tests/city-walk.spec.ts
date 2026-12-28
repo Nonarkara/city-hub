@@ -30,6 +30,7 @@ test('one bad doorstep does not decide the figure for a city', () => {
   const lane = { line: [[0, 0], [10, 125], [0, 250]] as Array<[number, number]> }
   const whole = measureWalk(city(grid(50)), CENTRE, 'r'), alone = measureWalk(city([...lines, lane]), CENTRE, 'r', 0), many = measureWalk(city([...lines, lane]), CENTRE, 'r')
   expect(alone.starts).toBe(1)
+  expect(many.drawn).toEqual(alone.reach) // the map shows this walk, so its own figure is kept
   expect(many.starts).toBeGreaterThan(20)
   expect(whole.reach[10] - alone.reach[10]).toBeGreaterThan(20)
   expect(Math.abs(whole.reach[10] - many.reach[10])).toBeLessThan(4)

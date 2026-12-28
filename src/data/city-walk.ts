@@ -52,6 +52,8 @@ export interface CityWalk {
   /** The range the middle half of the starts falls in, by minute. */
   reachLow: number[]
   reachHigh: number[]
+  /** The same share for the one walk that is drawn, from the centre itself. */
+  drawn: number[]
   /** Metres walked per metre of straight line, for the middle one of all streets
    *  300 to 960 m out, in time or not: a long way round must not leave itself out. */
   detour: number | null
@@ -189,6 +191,7 @@ export function measureWalk(tiles: RawStreets[], centre: [number, number], relea
     rails: { type: 'FeatureCollection', features: rails.length ? [collect(rails, {})] : [] },
     start: degrees(at[start]),
     reach: byMinute.map((v) => quantile(v, 0.5)), reachLow: byMinute.map((v) => quantile(v, 0.25)), reachHigh: byMinute.map((v) => quantile(v, 0.75)),
+    drawn: all[0].reach, // the centre's own corner is the first start
     detour: known ? middle : null, detourRange: known ? [quantile(detours, 0.25), quantile(detours, 0.75)] : null,
     starts: starts.size, release,
   }

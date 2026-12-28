@@ -34,7 +34,7 @@ async function measure(p) {
     const { tiles, release } = await readStreets([p.lng, p.lat], WALK_SIDE_M)
     const w = measureWalk(tiles, [p.lng, p.lat], release)
     if (w.starts < 8) throw new Error(`only ${w.starts} corners to start from: choose a centre with streets around it`)
-    return { ...p, release, starts: w.starts, reach: w.reach.map((v) => round(v, 1)), reachLow: w.reachLow.map((v) => round(v, 1)), reachHigh: w.reachHigh.map((v) => round(v, 1)),
+    return { ...p, release, starts: w.starts, reach: w.reach.map((v) => round(v, 1)), reachLow: w.reachLow.map((v) => round(v, 1)), reachHigh: w.reachHigh.map((v) => round(v, 1)), drawn: w.drawn.map((v) => round(v, 1)),
       detour: round(w.detour, 3), detourRange: w.detourRange?.map((v) => round(v, 3)) ?? null }
   } catch (error) {
     if (go === 4) throw new Error(`${idsOf(p)[0]}: ${error.message}`)
@@ -57,7 +57,7 @@ if (failed.length || releases.length !== 1) {
 const head = {
   version: 1, measuredOn: new Date().toLocaleDateString('en-CA'), release: releases[0],
   source: 'Overture Maps transportation, © OpenStreetMap contributors (ODbL)', by: 'Dr Non’s Cityhub, https://hub.nonarkara.org',
-  method: 'Walks at 80 m a minute on mapped streets from up to 30 corners within 300 m of the named centre; ground within 50 m of a street counts. reach[t]: % of the straight-line circle reached in t minutes, the middle start. reachLow, reachHigh, detourRange: where the middle half of the starts falls. detour: metres walked per straight metre to streets 300 to 960 m away. Two places whose ranges overlap should not be ranked against each other. Hills and waiting to cross are left out.',
+  method: 'Walks at 80 m a minute on mapped streets from up to 30 corners within 300 m of the named centre; ground within 50 m of a street counts. reach[t]: % of the straight-line circle reached in t minutes, the middle start. reachLow, reachHigh, detourRange: where the middle half of the starts falls. drawn: the one walk from the centre itself, for a map that shows it. detour: metres walked per straight metre to streets 300 to 960 m away. Two places whose ranges overlap should not be ranked against each other. Hills and waiting to cross are left out.',
 }
 const rows = results.map(({ release: _, ...r }) => `  ${JSON.stringify(r)}`)
 await writeFile(out, `${JSON.stringify(head, null, 1).slice(0, -2)},\n "places": [\n${rows.join(',\n')}\n ]\n}\n`)
