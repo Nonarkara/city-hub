@@ -23,9 +23,11 @@ test('/use writes a line that opens what was chosen, and fits the screen', async
   await page.getByLabel('Latitude, longitude').fill('somewhere')
   await expect(page.getByText('That is not a point yet')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Copy the line' })).toBeDisabled()
-  await page.getByLabel('Latitude, longitude').fill('41.3839, 2.1764')
+  await page.getByLabel('Latitude, longitude').fill('(41.3839 2.1764)')
   await page.getByRole('textbox', { name: 'Name' }).fill('Barcelona')
   await expect(line).toContainText('name=Barcelona')
   await expect(line).not.toContainText('shade')
+  // Thai cities are found by their own names, not only by a landmark.
+  await expect(page.getByRole('option', { name: 'Nakhon Ratchasima (Korat): Thao Suranari Monument' })).toHaveCount(1)
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
 })

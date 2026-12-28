@@ -21,16 +21,17 @@ if [ -z "$VITE_PROXY_URL" ] && ! grep -qs '^VITE_PROXY_URL=.' .env.local .env.pr
 fi
 npm run verify
 built=$(grep -o 'assets/index-[^"]*\.js' dist/index.html | head -1)
+use=$(grep -o 'assets/use-[^"]*\.js' dist/use.html | head -1) # its own page: it can change when the hub does not
 for p in $PAGES_PROJECT; do
   npx wrangler pages deploy dist --project-name="$p" --branch=main
 done
 urls=${LIVE_URL:-$(for p in $PAGES_PROJECT; do printf 'https://%s.pages.dev ' "$p"; done)}
 for url in $urls; do
   tries=0
-  until curl -fsS "$url/" | grep -q "$built"; do
+  until curl -fsS "$url/" | grep -q "$built" && curl -fsS "$url/use" | grep -q "$use"; do
     tries=$((tries + 1))
-    [ "$tries" -ge 12 ] && { echo "NOT LIVE: $url does not serve $built" >&2; exit 1; }
+    [ "$tries" -ge 12 ] && { echo "NOT LIVE: $url does not serve $built and $use" >&2; exit 1; }
     sleep 5
   done
-  echo "live: $url serves $built"
+  echo "live: $url serves $built and $use"
 done

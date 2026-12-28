@@ -1,5 +1,5 @@
 /* /use. Three sizes: 32 title, 15 text, 13 code and credit. */
-:root { --ground: #04060b; --ink: #f7f5ef; --quiet: rgba(247, 245, 239, 0.72); --line: rgba(247, 245, 239, 0.24); --amber: #f99d1b; }
+:root { --ground: #04060b; --ink: #f7f5ef; --quiet: rgba(247, 245, 239, 0.72); --line: rgba(247, 245, 239, 0.24); --edge: rgba(247, 245, 239, 0.44); --amber: #f99d1b; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--ground); color: var(--ink); font: 15px/1.5 'Source Sans 3', sans-serif; color-scheme: dark; }
 main { max-width: 1200px; margin: 0 auto; padding: 16px; }
@@ -19,23 +19,22 @@ select { appearance: none; padding-right: 28px; background: var(--ground) url("d
 .tick input { appearance: none; width: 20px; height: 20px; margin: 0; border: 1px solid var(--ink); }
 .tick input:checked { background: var(--amber); border-color: var(--amber); box-shadow: inset 0 0 0 3px var(--ground); }
 /* 16px: below that, an iPhone zooms the page when a field is touched. */
-select, .choose label:not(.tick) input { width: 100%; min-width: 0; height: 44px; padding-left: 8px; font: 16px 'Source Sans 3', sans-serif; color: var(--ink); background-color: var(--ground); border: 1px solid var(--line); border-radius: 0; }
+select, .choose label:not(.tick) input { width: 100%; min-width: 0; height: 44px; padding-left: 8px; font: 16px 'Source Sans 3', sans-serif; color: var(--ink); background-color: var(--ground); border: 1px solid var(--edge); border-radius: 0; }
 input[aria-invalid="true"] { border-color: var(--amber); }
 pre, blockquote { font: 13px/1.5 'JetBrains Mono', monospace; padding: 8px 10px; border: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
 blockquote { margin: 8px 0; }
 button { min-height: 44px; padding: 0 16px; font: 600 15px 'Source Sans 3', sans-serif; color: var(--ink); background: none; border: 1px solid var(--line); border-radius: 0; cursor: pointer; }
 .main-action button { color: var(--ground); background: var(--amber); border-color: var(--amber); }
-.main-action { display: flex; align-items: center; gap: 12px; }
-.main-action button { flex: none; max-width: 60%; }
 button:hover { border-color: var(--ink); }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
 :focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 iframe { display: block; width: 100%; height: 520px; border: 1px solid var(--line); }
-.empty { display: grid; place-items: center; height: 520px; border: 1px solid var(--line); color: var(--quiet); }
+.empty { display: grid; place-items: center; padding: 16px; border: 1px solid var(--line); color: var(--quiet); }
 .terms { display: grid; gap: 20px; }
 .terms p + p { margin-top: 8px; }
 footer { margin-top: 24px; padding-top: 12px; border-top: 1px solid var(--line); }
 @media (min-width: 860px) {
   .make { grid-template-columns: 340px minmax(0, 1fr); }
+  iframe { height: 100%; min-height: 520px; }
   .terms { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
 }

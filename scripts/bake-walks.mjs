@@ -56,7 +56,7 @@ if (failed.length || releases.length !== 1) {
 }
 const head = {
   version: 1, measuredOn: new Date().toLocaleDateString('en-CA'), release: releases[0],
-  source: 'Overture Maps transportation, © OpenStreetMap contributors (ODbL)', by: 'Dr Non’s Cityhub, https://hub.nonarkara.org',
+  source: 'Overture Maps transportation, © OpenStreetMap contributors (ODbL)', licence: 'ODbL-1.0, https://opendatacommons.org/licenses/odbl/1-0/', by: 'Dr Non’s Cityhub, https://hub.nonarkara.org',
   method: 'Walks at 80 m a minute on mapped streets from up to 30 corners within 300 m of the named centre; ground within 50 m of a street counts. reach[t]: % of the straight-line circle reached in t minutes, the middle start. reachLow, reachHigh, detourRange: where the middle half of the starts falls. drawn: the one walk from the centre itself, for a map that shows it. detour: metres walked per straight metre to streets 300 to 960 m away. Two places whose ranges overlap should not be ranked against each other. Hills and waiting to cross are left out.',
 }
 const rows = results.map(({ release: _, ...r }) => `  ${JSON.stringify(r)}`)

@@ -276,7 +276,7 @@ An in-app About panel currently prints a stricter “all rights reserved / writt
 licence” paragraph. **The public repository license is MIT** (`LICENSE` on
 `main`). Do not take the About modal as overriding that file.
 
-OpenStreetMap building extracts are **ODbL**. Upstream open-data providers keep
+OpenStreetMap building extracts and the walking figures in `public/data/walk.json` are **ODbL**. Upstream open-data providers keep
 their own terms.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
