@@ -53,12 +53,12 @@ export function CounterpartStrip({ activeCity }: CounterpartStripProps) {
     const selected = districts.find((d) => d.name_th === selectedDistrictId)
     if (!selected) return null
 
-    const avgVuln = districts.reduce((s, d) => s + d.vulnerability_score, 0) / districts.length
+    const avgReports = districts.reduce((s, d) => s + d.complaint_count, 0) / districts.length
     const peerDistricts = districts
       .filter((d) => d.name_th !== selectedDistrictId)
       .slice(0, 2)
 
-    return { selected, avgVuln, peerDistricts }
+    return { selected, avgReports, peerDistricts }
   }, [districts, selectedDistrictId, isDistrictView])
 
   if (!activeCity.tier || activeCity.tier !== 'full') {
@@ -82,13 +82,13 @@ export function CounterpartStrip({ activeCity }: CounterpartStripProps) {
       <div className="counterpart-strip counterpart-strip--district">
         <span className="counterpart-label">CITY CONTEXT</span>
         <span className="counterpart-aggregate">
-          City avg vulnerability: {cityContext.avgVuln.toFixed(0)}/100
+          City average: {cityContext.avgReports.toFixed(0)} recent reports
         </span>
         {cityContext.peerDistricts.map((d) => (
           <span key={d.name_th} className="counterpart-peer">
             <span style={{ color: RISK_COLOR[d.risk_level] }}>●</span>
             {' '}{d.name_en.replace(/([A-Z])/g, ' $1').trim()}
-            {' '}({d.vulnerability_score})
+            {' '}({d.complaint_count})
           </span>
         ))}
       </div>

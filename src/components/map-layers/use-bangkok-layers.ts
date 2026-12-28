@@ -815,26 +815,14 @@ async function addDistricts(map: MapLibre) {
   // City-wide air risk → numeric score
   const airRisk = pm25Result ? pm25ToRisk(pm25Result.pm25) : 'good'
   const airScore = ({ good: 0, moderate: 1, high: 2, critical: 3 } as Record<string, number>)[airRisk] ?? 0
-  const pm25Value = pm25Result?.pm25 ?? 0
 
-  // Compute vulnerability scores per district
-  const maxCount = Math.max(1, ...Object.values(counts))
-
-  // Inject per-khet risk_level + vulnerability score
+  // Inject per-khet risk_level
   const LEVELS = ['good', 'moderate', 'high', 'critical'] as const
   const features = (khetResult?.features ?? []).map((f) => {
     const th = ((f.properties?.name_th as string) ?? '').trim()
     const count = counts[th] ?? 0
     const civicScore = count >= 200 ? 3 : count >= 50 ? 2 : count >= 5 ? 1 : 0
     const score = Math.max(airScore, civicScore)
-
-    // Vulnerability Index: composite of multiple stressors (0-100)
-    const civicDensity = Math.min(25, (count / Math.max(maxCount, 50)) * 25)
-    const airQuality = Math.min(25, (pm25Value / 100) * 25)
-    const heatExposure = pm25Value > 50 ? 15 : pm25Value > 25 ? 8 : 3
-    const floodRisk = count >= 50 ? 15 : count >= 10 ? 8 : 3
-    const emergencyAccess = 10 // baseline; would need OSM POI count per district
-    const vulnScore = Math.round(civicDensity + airQuality + heatExposure + floodRisk + emergencyAccess)
 
     return {
       ...f,
@@ -843,8 +831,6 @@ async function addDistricts(map: MapLibre) {
         // Green needs both readings; with one missing it is grey.
         risk_level: score > 0 || (traffyResult && pm25Result) ? LEVELS[score] : 'unknown',
         complaint_count: traffyResult ? count : null,
-        vulnerability_score: vulnScore,
-        vulnerability_level: vulnScore >= 70 ? 'critical' : vulnScore >= 50 ? 'high' : vulnScore >= 30 ? 'moderate' : 'good',
         population: 0,
       },
     }
@@ -1606,8 +1592,6 @@ function wireDistrictPopup(
     const nameEn = String(props.name_en ?? '—')
     const riskLevel = String(props.risk_level ?? 'unknown') as RiskLevel | 'unknown'
     const count = props.complaint_count == null ? NaN : Number(props.complaint_count)
-    const vulnScore = Number(props.vulnerability_score ?? 0)
-    const vulnLevel = String(props.vulnerability_level ?? 'low') as RiskLevel
     const html = `
       <div class="popup-district">
         <div class="popup-district-name">${escape(nameEn)}</div>
@@ -1620,10 +1604,6 @@ function wireDistrictPopup(
           <span class="popup-label">RECENT REPORTS</span>
           <span class="popup-val">${Number.isFinite(count) ? count.toLocaleString() : 'no data'}</span>
         </div>
-        <div class="popup-row">
-          <span class="popup-label">VULNERABILITY</span>
-          <span class="popup-val" style="color: ${riskLevel !== 'unknown' ? RISK_COLOR[vulnLevel] : '#888'}">${riskLevel !== 'unknown' ? `${vulnScore}/100` : 'no data'}</span>
-        </div>
       </div>`
     popup.setLngLat(e.lngLat).setHTML(html).addTo(map)
     // Fire React callback so App.tsx can open the full DistrictPanel
@@ -1633,8 +1613,6 @@ function wireDistrictPopup(
       risk_level: riskLevel,
       complaint_count: count,
       civic_risk: civicToRisk(count),
-      vulnerability_score: vulnScore,
-      vulnerability_level: vulnLevel,
       population: getDistrictPop(nameEn) || getDistrictPop(nameTh),
     })
   })

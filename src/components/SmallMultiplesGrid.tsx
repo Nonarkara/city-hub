@@ -37,9 +37,6 @@ function DistrictMini({ district, onClick, selected }: {
       <div className="small-multiple-body">
         <span className="small-multiple-value">{district.complaint_count}</span>
       </div>
-      <div className="small-multiple-meta">
-        Vuln: {district.vulnerability_score}
-      </div>
     </button>
   )
 }

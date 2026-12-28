@@ -7,7 +7,6 @@ function makeDistrict(name_en: string, name_th: string, complaint_count: number)
     name_en,
     name_th,
     complaint_count,
-    vulnerability_score: 50,
     risk_level: 'moderate',
     population: 100_000,
     area_km2: 20,

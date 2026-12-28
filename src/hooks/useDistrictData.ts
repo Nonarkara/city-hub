@@ -18,8 +18,6 @@ export interface DistrictSummary {
   risk_level: RiskLevel | 'unknown'
   complaint_count: number
   civic_risk: RiskLevel
-  vulnerability_score: number
-  vulnerability_level: RiskLevel
   population: number     // NSO 2020 census, registered residents
 }
 
@@ -69,8 +67,6 @@ export function useDistrictData(): { districts: DistrictSummary[]; loading: bool
       // City-wide air score
       const airRisk = pm25Result ? pm25ToRisk(pm25Result.pm25) : 'good'
       const airScore = ({ good: 0, moderate: 1, high: 2, critical: 3 } as Record<string, number>)[airRisk] ?? 0
-      const pm25Value = pm25Result?.pm25 ?? 0
-      const maxCount = Math.max(1, ...Object.values(counts))
 
       // Build per-khet summaries
       const summaries: DistrictSummary[] = (khetResult?.features ?? []).map((f) => {
@@ -80,22 +76,12 @@ export function useDistrictData(): { districts: DistrictSummary[]; loading: bool
         const civicScore = count >= 200 ? 3 : count >= 50 ? 2 : count >= 5 ? 1 : 0
         const score = Math.max(airScore, civicScore)
 
-        // Vulnerability Index
-        const civicDensity = Math.min(25, (count / Math.max(maxCount, 50)) * 25)
-        const airQuality = Math.min(25, (pm25Value / 100) * 25)
-        const heatExposure = pm25Value > 50 ? 15 : pm25Value > 25 ? 8 : 3
-        const floodRisk = count >= 50 ? 15 : count >= 10 ? 8 : 3
-        const emergencyAccess = 10
-        const vulnScore = Math.round(civicDensity + airQuality + heatExposure + floodRisk + emergencyAccess)
-
         return {
           name_th,
           name_en,
           risk_level: score > 0 || pm25Result ? scoreToLevel(score) : 'unknown',
           complaint_count: count,
           civic_risk: civicToRisk(count),
-          vulnerability_score: vulnScore,
-          vulnerability_level: vulnScore >= 70 ? 'critical' : vulnScore >= 50 ? 'high' : vulnScore >= 30 ? 'moderate' : 'good',
           population: getDistrictPop(name_en) || getDistrictPop(name_th),
         }
       })

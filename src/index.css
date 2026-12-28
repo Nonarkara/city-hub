@@ -4322,54 +4322,6 @@
   margin-left: 4px;
 }
 
-.district-vuln-row {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xs);
-  padding: var(--space-sm) var(--space-md);
-  border-bottom: var(--border);
-  flex-shrink: 0;
-  background: linear-gradient(180deg, rgba(4, 6, 11, 0.2) 0%, rgba(4, 6, 11, 0.6) 100%);
-}
-.district-vuln-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-}
-.district-vuln-label {
-  font-family: var(--font-mono);
-  font-size: var(--text-micro);
-  letter-spacing: 0.18em;
-  color: var(--fg-dim);
-  text-transform: uppercase;
-}
-.district-vuln-score {
-  font-family: var(--font-mono);
-  font-size: var(--text-small);
-  font-weight: 700;
-  text-shadow: 0 0 8px currentColor;
-}
-.district-vuln-chip {
-  font-family: var(--font-mono);
-  font-size: 9px;
-  letter-spacing: 0.15em;
-  border: 1px solid;
-  padding: 2px 8px;
-  background: rgba(255,255,255,0.05);
-}
-.district-vuln-bar-bg {
-  width: 100%;
-  height: 4px;
-  background: rgba(255, 255, 255, 0.1);
-  overflow: hidden;
-  margin-top: 4px;
-}
-.district-vuln-bar-fill {
-  height: 100%;
-  transition: width 1s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
 .district-panel-scroll {
   flex: 1;
   overflow-y: auto;
@@ -9434,30 +9386,6 @@
 .district-compare-vs {
   font-size: 10px;
   color: rgba(245, 245, 240, 0.3);
-}
-
-.district-compare-radar {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  margin-bottom: 12px;
-}
-
-.radar-chart {
-  width: 120px;
-  height: 120px;
-  flex-shrink: 0;
-}
-
-.radar-legend {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.radar-legend-item {
-  font-size: 9px;
-  color: rgba(245, 245, 240, 0.5);
 }
 
 .district-compare-metrics {

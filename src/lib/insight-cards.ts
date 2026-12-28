@@ -95,7 +95,7 @@ export function computeInsightCards(ctx: InsightContext): InsightCard[] {
           type: 'outlier',
           severity: z > 3.5 ? 'critical' : 'high',
           headline: `${d.name_en} has ${mult.toFixed(1)}× normal complaint volume`,
-          detail: `${d.complaint_count} active complaints vs district average ${avg.toFixed(0)} (z=${z.toFixed(1)}). Vulnerability score: ${d.vulnerability_score}/100.`,
+          detail: `${d.complaint_count} active complaints vs district average ${avg.toFixed(0)} (z=${z.toFixed(1)}).`,
           value: d.complaint_count,
           deltaPct: avg > 0 ? ((d.complaint_count - avg) / avg) * 100 : 0,
           confidence: Math.min(0.95, z / 4),
