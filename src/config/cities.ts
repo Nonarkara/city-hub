@@ -116,7 +116,7 @@ export const CITIES: CityConfig[] = [
     name: 'Bangkok',
     nameLocal: 'กรุงเทพฯ',
     country: 'TH',
-    center: [100.5018, 13.7563],
+    center: [100.49266, 13.7515], // Wat Phra Kaew
     zoom: 12.4,
     heading: -8,                 // face SE — Rattanakosin old town on the left, Sathorn CBD on the right
     bbox: [100.30, 13.50, 100.95, 14.00],
@@ -156,7 +156,7 @@ export const CITIES: CityConfig[] = [
     name: 'Chiang Mai',
     nameLocal: 'เชียงใหม่',
     country: 'TH',
-    center: [98.9853, 18.7883],
+    center: [98.98657, 18.78695], // Wat Chedi Luang
     zoom: 11,
     bbox: [98.85, 18.65, 99.15, 18.95],
     timezone: 'Asia/Bangkok',
@@ -192,7 +192,7 @@ export const CITIES: CityConfig[] = [
     name: 'Phuket',
     nameLocal: 'ภูเก็ต',
     country: 'TH',
-    center: [98.3923, 7.8804],
+    center: [98.38914, 7.88478], // Phuket Old Town
     zoom: 11,
     bbox: [98.20, 7.65, 98.55, 8.20],
     timezone: 'Asia/Bangkok',
@@ -227,7 +227,7 @@ export const CITIES: CityConfig[] = [
     id: 'singapore',
     name: 'Singapore',
     country: 'SG',
-    center: [103.8519, 1.2899],
+    center: [103.851007, 1.28372], // Raffles Place
     zoom: 11,
     bbox: [103.60, 1.20, 104.05, 1.48],
     timezone: 'Asia/Singapore',
@@ -262,7 +262,7 @@ export const CITIES: CityConfig[] = [
     id: 'kuching',
     name: 'Kuching',
     country: 'MY',
-    center: [110.3454, 1.5598],
+    center: [110.34623, 1.56183], // Darul Hana Bridge
     zoom: 11,
     bbox: [110.15, 1.40, 110.60, 1.70],
     timezone: 'Asia/Kuching',
@@ -299,7 +299,7 @@ export const CITIES: CityConfig[] = [
     name: 'Barcelona',
     nameLocal: 'Barcelona',
     country: 'ES',
-    center: [2.1734, 41.3851],
+    center: [2.170737, 41.386089], // Plaça de Catalunya
     zoom: 12,
     bbox: [2.05, 41.32, 2.23, 41.47],
     timezone: 'Europe/Madrid',
@@ -335,7 +335,7 @@ export const CITIES: CityConfig[] = [
     id: 'canberra',
     name: 'Canberra',
     country: 'AU',
-    center: [149.1300, -35.2809],
+    center: [149.128663, -35.282021], // City Hill
     zoom: 11,
     bbox: [148.5, -35.8, 149.8, -34.8],
     timezone: 'Australia/Sydney',
@@ -371,7 +371,7 @@ export const CITIES: CityConfig[] = [
     name: 'Brasília',
     nameLocal: 'Brasília',
     country: 'BR',
-    center: [-47.8828, -15.7940], // the Rodoviária, where the two axes cross; OpenStreetMap's city point
+    center: [-47.883366, -15.793847], // Rodoviária do Plano Piloto
     zoom: 11,
     bbox: [-48.5, -16.5, -47.0, -14.5],
     timezone: 'America/Sao_Paulo',
@@ -408,7 +408,7 @@ export const CITIES: CityConfig[] = [
     name: 'Yala',
     nameLocal: 'ยะลา',
     country: 'TH',
-    center: [101.2847, 6.5359],
+    center: [101.2804, 6.54117], // Yala City Pillar
     zoom: 12,
     bbox: [100.8, 6.2, 101.7, 6.9],
     timezone: 'Asia/Bangkok',
@@ -449,7 +449,7 @@ export const CITIES: CityConfig[] = [
     name: 'Warsaw',
     nameLocal: 'Warszawa',
     country: 'PL',
-    center: [21.0122, 52.2297],
+    center: [21.005798, 52.231766], // Palace of Culture and Science
     zoom: 11,
     bbox: [20.85, 52.10, 21.27, 52.37],
     timezone: 'Europe/Warsaw',
@@ -485,7 +485,7 @@ export const CITIES: CityConfig[] = [
     name: 'Prague',
     nameLocal: 'Praha',
     country: 'CZ',
-    center: [14.4213, 50.0875],
+    center: [14.420971, 50.087445], // Old Town Square
     zoom: 11,
     bbox: [14.25, 49.94, 14.71, 50.18],
     timezone: 'Europe/Prague',
@@ -521,7 +521,7 @@ export const CITIES: CityConfig[] = [
     name: 'Budapest',
     nameLocal: 'Budapest',
     country: 'HU',
-    center: [19.0402, 47.4979],
+    center: [19.043649, 47.498979], // Chain Bridge
     zoom: 11,
     bbox: [18.92, 47.35, 19.33, 47.61],
     timezone: 'Europe/Budapest',
@@ -557,7 +557,7 @@ export const CITIES: CityConfig[] = [
     name: 'Bucharest',
     nameLocal: 'București',
     country: 'RO',
-    center: [26.1025, 44.4268],
+    center: [26.10251, 44.428006], // Piața Unirii
     zoom: 11,
     bbox: [25.97, 44.33, 26.24, 44.54],
     timezone: 'Europe/Bucharest',
@@ -593,7 +593,7 @@ export const CITIES: CityConfig[] = [
     name: 'Tallinn',
     nameLocal: 'Tallinn',
     country: 'EE',
-    center: [24.7536, 59.4370],
+    center: [24.745211, 59.437354], // Raekoja plats
     zoom: 11,
     bbox: [24.55, 59.35, 24.95, 59.50],
     timezone: 'Europe/Tallinn',
@@ -629,7 +629,7 @@ export const CITIES: CityConfig[] = [
     name: 'Vilnius',
     nameLocal: 'Vilnius',
     country: 'LT',
-    center: [25.2797, 54.6872],
+    center: [25.287795, 54.685887], // Vilnius Cathedral
     zoom: 11,
     bbox: [25.10, 54.58, 25.46, 54.78],
     timezone: 'Europe/Vilnius',
@@ -665,7 +665,7 @@ export const CITIES: CityConfig[] = [
     name: 'Riga',
     nameLocal: 'Rīga',
     country: 'LV',
-    center: [24.1052, 56.9496],
+    center: [24.106916, 56.947136], // House of the Blackheads
     zoom: 11,
     bbox: [23.95, 56.85, 24.33, 57.06],
     timezone: 'Europe/Riga',
@@ -701,7 +701,7 @@ export const CITIES: CityConfig[] = [
     name: 'Sofia',
     nameLocal: 'София',
     country: 'BG',
-    center: [23.3219, 42.6977],
+    center: [23.321389, 42.696718], // Sveta Nedelya Church
     zoom: 11,
     bbox: [23.18, 42.60, 23.46, 42.78],
     timezone: 'Europe/Sofia',
@@ -737,7 +737,7 @@ export const CITIES: CityConfig[] = [
     name: 'Belgrade',
     nameLocal: 'Београд',
     country: 'RS',
-    center: [20.4569, 44.8178],
+    center: [20.460295, 44.816222], // Republic Square
     zoom: 11,
     bbox: [20.30, 44.68, 20.61, 44.89],
     timezone: 'Europe/Belgrade',
@@ -773,7 +773,7 @@ export const CITIES: CityConfig[] = [
     name: 'Ljubljana',
     nameLocal: 'Ljubljana',
     country: 'SI',
-    center: [14.5058, 46.0569],
+    center: [14.50599, 46.051376], // Prešeren Square
     zoom: 14.2,
     heading: 28,                 // face NNE — castle hill left, Alps beyond
     bbox: [14.40, 45.98, 14.62, 46.13],
@@ -813,7 +813,7 @@ export const CITIES: CityConfig[] = [
     name: 'Kranj',
     nameLocal: 'Kranj',
     country: 'SI',
-    center: [14.3557, 46.2408],  // old town on the Sava–Kokra promontory
+    center: [14.355521, 46.23896], // Glavni trg
     zoom: 14.9,
     heading: 22,                 // face NNE — Kamnik Alps in the background
     bbox: [14.30, 46.20, 14.42, 46.30],

@@ -14,6 +14,11 @@
   ! Content-Security-Policy
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https: wss:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self' mailto:; frame-ancestors *
 
+# The published walks (scripts/bake-walks.mjs): any site may read them.
+/data/*
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=3600
+
 # Five minutes, not a year. File names carry a hash, but this rule also covers
 # a wrong answer given while a deploy is still spreading; that must not last.
 # Repeat visits stay fast through the service worker.

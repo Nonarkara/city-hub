@@ -5,7 +5,7 @@ import { fetchCityWalk } from '../data/city-walk'
 import { fetchCitySyntax } from '../data/city-syntax'
 import { MEASURES, measuresCsv, type CityReading, type Measure } from '../lib/measures'
 import { SLIC_ROWS, findSlic, type SlicFigures } from '../lib/slic-figures'
-import { POPULATION, isBaked, median, ordinal, rankCorrelationOf, rankIn, spread } from '../lib/population'
+import { POPULATION, isBaked, median, ordinal, placeText, rankCorrelationOf, rankIn, spread, type Place, type Reading } from '../lib/population'
 
 /**
  * Every measure, read three ways against the same population:
@@ -31,13 +31,13 @@ let keptX = 'built'
 let keptY = 'reach'
 
 type Mode = 'strips' | 'rank' | 'plot'
-type Row = { c: CityConfig; v: number | null | undefined; level?: string }
+type Row = { c: CityConfig; v: number | null | undefined; level?: string; range?: [number, number] | null }
 /** One city of the population. */
-interface PopRow { id: string; name: string; code: string; value: number; level?: string }
+interface PopRow extends Reading { id: string; name: string; code: string; level?: string }
 /** Measures made from building outlines, and the cities where a machine traced most of them. */
 const FROM_OUTLINES = ['built', 'buildings', 'footprint']
 const TRACED = POPULATION.cities.filter((c) => (c.tracedPct ?? 0) > 50).map((c) => c.name)
-interface RankRow extends PopRow { on: CityConfig | null; place: { rank: number; of: number } }
+interface RankRow extends PopRow { on: CityConfig | null; place: Place }
 interface Meta { id: string; label: string; unit: string; digits: number; from: number }
 
 const codeOf = (id: string, fallback: string) => CITIES.find((c) => c.id === id)?.hudClockLabel ?? fallback
@@ -46,7 +46,7 @@ const slicId = (f: SlicFigures) => `${f.name}|${f.country}`
 
 /** The registry on one measure. */
 function measurePopulation(m: Measure): PopRow[] {
-  return spread(m.id).map((r) => ({ id: r.id, name: r.name, code: codeOf(r.id, r.name), value: r.value }))
+  return spread(m.id).map((r) => ({ ...r, code: codeOf(r.id, r.name) }))
 }
 
 /** SLIC's own cities on one row, at whatever level each was published. */
@@ -59,7 +59,8 @@ function slicPopulation(row: (typeof SLIC_ROWS)[number], slic: { cities: SlicFig
 }
 
 /** Where a reading sits among the population, leaving out the reader's own entry. */
-const placeAmong = (pop: PopRow[], selfId: string | null, v: number | null | undefined) => rankIn(pop.filter((p) => p.id !== selfId).map((p) => p.value), v, false)
+const placeAmong = (pop: PopRow[], selfId: string | null, v: number | null | undefined, range?: [number, number] | null) => rankIn(pop.filter((p) => p.id !== selfId), v, false, range)
+const rangeOf = (r: Reading): [number, number] | null => (r.low !== undefined && r.high !== undefined ? [r.low, r.high] : null)
 
 export function MeasureBoard({ cities, colorFor }: { cities: CityConfig[]; colorFor: (id: string) => string }) {
   const [open, setOpen] = useState(keptOpen)
@@ -98,9 +99,9 @@ export function MeasureBoard({ cities, colorFor }: { cities: CityConfig[]; color
   const reading = cities.some((c) => MEASURES.some((m) => m.value(at(c)) === undefined))
 
   /** One measure or SLIC row, with the fixed population it is read against. */
-  const populationFor = (id: string): { pop: PopRow[]; meta: Meta; slic: boolean; valueOf: (c: CityConfig) => number | null | undefined; selfIdOf: (c: CityConfig) => string | null } | null => {
+  const populationFor = (id: string): { pop: PopRow[]; meta: Meta; slic: boolean; valueOf: (c: CityConfig) => number | null | undefined; selfIdOf: (c: CityConfig) => string | null; rangeFor?: (c: CityConfig) => [number, number] | null } | null => {
     const m = MEASURES.find((x) => x.id === id)
-    if (m) return { pop: measurePopulation(m), meta: { id: m.id, label: m.label, unit: m.unit, digits: m.digits, from: m.from ?? 0 }, slic: false, valueOf: (c) => m.value(at(c)), selfIdOf: (c) => c.id }
+    if (m) return { pop: measurePopulation(m), meta: { id: m.id, label: m.label, unit: m.unit, digits: m.digits, from: m.from ?? 0 }, slic: false, valueOf: (c) => m.value(at(c)), selfIdOf: (c) => c.id, rangeFor: (c) => m.range?.(at(c)) ?? null }
     const s = SLIC_ROWS.find((x) => x.id === id)
     if (s && slic) return { pop: slicPopulation(s, slic), meta: { id: s.id, label: s.label, unit: s.unit, digits: s.digits, from: 0 }, slic: true, valueOf: (c) => { const f = findSlic(slic.cities, c); return f ? s.of(f)[0] : null }, selfIdOf: (c) => { const f = findSlic(slic.cities, c); return f ? slicId(f) : null } }
     return null
@@ -108,12 +109,12 @@ export function MeasureBoard({ cities, colorFor }: { cities: CityConfig[]; color
 
   /** The population, with the cities on screen read live in place of their own entry, and the others added. */
   const rankRows = (p: NonNullable<ReturnType<typeof populationFor>>): RankRow[] => {
-    const rows: RankRow[] = p.pop.map((r) => ({ ...r, on: null, place: placeAmong(p.pop, r.id, r.value)! }))
+    const rows: RankRow[] = p.pop.map((r) => ({ ...r, on: null, place: placeAmong(p.pop, r.id, r.value, rangeOf(r))! }))
     for (const c of cities) {
-      const v = p.valueOf(c), selfId = p.selfIdOf(c)
+      const v = p.valueOf(c), selfId = p.selfIdOf(c), range = p.rangeFor?.(c)
       const hit = rows.find((r) => r.id === selfId)
-      if (hit) { hit.on = c; if (typeof v === 'number') { hit.value = v; hit.place = placeAmong(p.pop, selfId, v)! } continue }
-      if (typeof v === 'number') rows.push({ id: c.id, name: c.name, code: c.hudClockLabel, value: v, on: c, place: placeAmong(p.pop, null, v)! })
+      if (hit) { hit.on = c; if (typeof v === 'number') { hit.value = v; hit.place = placeAmong(p.pop, selfId, v, range)! } continue }
+      if (typeof v === 'number') rows.push({ id: c.id, name: c.name, code: c.hudClockLabel, value: v, on: c, place: placeAmong(p.pop, null, v, range)! })
     }
     return rows.sort((a, b) => b.value - a.value)
   }
@@ -148,9 +149,9 @@ export function MeasureBoard({ cities, colorFor }: { cities: CityConfig[]; color
       )}
 
       {open && mode === 'strips' && MEASURES.map((m) => (
-        <Strip key={m.id} id={m.id} label={m.label} unit={m.unit} digits={m.digits} from={m.from} colorFor={colorFor} pop={measurePopulation(m)} selfIdOf={(c) => c.id} rows={cities.map((c) => ({ c, v: m.value(at(c)) }))} />
+        <Strip key={m.id} id={m.id} label={m.label} unit={m.unit} digits={m.digits} from={m.from} colorFor={colorFor} pop={measurePopulation(m)} selfIdOf={(c) => c.id} rows={cities.map((c) => ({ c, v: m.value(at(c)), range: m.range?.(at(c)) }))} />
       ))}
-      {open && mode === 'strips' && <p className="measure-note">Each city’s central (or chosen) 2 × 2 km, not the whole city. Ticks are the {POPULATION.cities.length} cities of the registry, measured {POPULATION.bakedAt} from {sources}; the tall rule is their median. Strips start at zero, detour at 1. — means it could not be read.{extras.length ? ` ${extras.map((c) => c.name).join(' and ')} ${extras.length > 1 ? 'are' : 'is'} not in the registry: drawn, and ranked against the registry alone, so the others keep their place out of ${POPULATION.cities.length}.` : ''}</p>}
+      {open && mode === 'strips' && <p className="measure-note">Each city’s central (or chosen) 2 × 2 km, not the whole city. Ticks are the {POPULATION.cities.length} cities of the registry, measured {POPULATION.bakedAt} from {sources}; the tall rule is their median. Strips start at zero, detour at 1. Walks are the middle of many starts near the centre, with the range of the middle half; a place such as 4–9 means the ranges overlap. — means it could not be read.{extras.length ? ` ${extras.map((c) => c.name).join(' and ')} ${extras.length > 1 ? 'are' : 'is'} not in the registry: drawn, and ranked against the registry alone, so the others keep their place out of ${POPULATION.cities.length}.` : ''}</p>}
       {open && mode === 'strips' && slic && <>
         <div className="bento-head measure-slic-head"><span className="bento-k">SLIC INDEX</span><span className="bento-tag">{slic.updatedAt.slice(0, 10)}</span></div>
         {SLIC_ROWS.map((row) => (
@@ -172,6 +173,7 @@ export function MeasureBoard({ cities, colorFor }: { cities: CityConfig[]; color
         <p className="measure-note">{ranked.slic
           ? `Every city SLIC publishes for this row, highest first, at whatever level each was published. Equal readings share a place.`
           : `Every city in the registry, highest first, measured ${POPULATION.bakedAt}. The cities on your screen are coloured, and read live where a reading came back. Equal readings share a place.`}
+          {ranked.pop.some((p) => p.low !== undefined) ? ' Each walk is measured from many starts near the centre. Where the ranges of two cities overlap, neither is ranked above the other: 4–9 means a place somewhere from 4th to 9th.' : ''}
           {FROM_OUTLINES.includes(ranked.meta.id) && TRACED.length ? ` In ${TRACED.join(', ')} most building outlines were traced by machine from satellite images, so compare those loosely.` : ''}
           {rankList.some((r) => r.on && !ranked.pop.some((p) => p.id === r.id)) ? ` A city on your screen that is not in the registry is ranked against the registry alone, so it can be 1st of ${ranked.pop.length + 1}.` : ''}</p>
       </>}
@@ -203,13 +205,13 @@ function Strip({ id, label, unit, digits, from = 0, rows, pop, selfIdOf, colorFo
         {rows.map(({ c, v }) => typeof v === 'number' && <i key={c.id} className="measure-dot" style={{ left: `${x(v)}%`, background: colorFor(c.id) }} />)}
       </div>
       <div className="measure-values">
-        {rows.map(({ c, v, level }) => {
-          const place = placeAmong(pop, selfIdOf(c), v)
+        {rows.map(({ c, v, level, range }) => {
+          const place = placeAmong(pop, selfIdOf(c), v, range)
           return (
             <span key={c.id} title={c.name}>
-              <b style={{ color: colorFor(c.id) }} aria-hidden>{c.hudClockLabel}</b><span className="measure-full">{c.name}</span> {say(v, digits)}
+              <b style={{ color: colorFor(c.id) }} aria-hidden>{c.hudClockLabel}</b><span className="measure-full">{c.name}</span> {say(v, digits)}{range && ` (${range[0].toFixed(digits)}–${range[1].toFixed(digits)})`}
               {level && <em> {level}</em>}
-              {place && <em className="measure-place"><span aria-hidden> {place.rank}/{place.of}</span><span className="measure-full">, {ordinal(place.rank)} highest of {place.of}</span></em>}
+              {place && <em className="measure-place"><span aria-hidden> {placeText(place)}/{place.of}</span><span className="measure-full">, {placeText(place, ordinal)} highest of {place.of}</span></em>}
             </span>
           )
         })}
@@ -227,7 +229,7 @@ function RankList({ meta, rows, colorFor }: { meta: Meta; rows: RankRow[]; color
         const colour = r.on ? colorFor(r.on.id) : undefined
         return (
           <div key={r.id} className="measure-rank" data-on={r.on ? '' : undefined} title={`${r.name}: ${r.value.toLocaleString('en', { maximumFractionDigits: meta.digits })} ${meta.unit}${r.level ? ` (${r.level})` : ''}`}>
-            <span className="measure-rank-place">{r.place.rank}</span>
+            <span className="measure-rank-place">{placeText(r.place)}</span>
             <span className="measure-rank-name" style={colour ? { color: colour } : undefined}>{r.name}</span>
             <span className="measure-rank-bar" aria-hidden><i style={{ width: `${((r.value - lo) / (hi - lo || 1)) * 100}%`, background: colour }} /></span>
             <span className="measure-rank-value">{r.value.toLocaleString('en', { maximumFractionDigits: meta.digits })}</span>

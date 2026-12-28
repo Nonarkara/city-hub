@@ -36,7 +36,7 @@ import { fetchCityStops, fetchCityWalk, MAX_MINUTES, WALK_M_PER_MIN, type CitySt
 import { fetchFleet, FLEETS, follow, pace, type Track } from '../data/live-fleet'
 import { CitySearch } from './CitySearch'
 import { isSite, rootId, siteCity } from '../lib/typed-cities'
-import { ordinal, rankOf } from '../lib/population'
+import { cityAt, ordinal, placeText, rankOf } from '../lib/population'
 import { PaneSky } from './PaneSky'
 import { SKIES, SKY_MPP, type Sky } from '../data/sky'
 import { fetchCityShade, LOW_HOUSE_M, SHADE_HOURS, type CityShade } from '../data/city-shade'
@@ -397,16 +397,21 @@ function FormDock({ city, name, lens, form: { buildings: b, green: g, walk: w, s
   const say = <T,>(from: T | null | undefined, value: (from: T) => string) => (from === undefined ? '…' : from === null ? '—' : value(from))
   const near = b && g ? b.centres.filter(([lng, lat]) => g.near(lng, lat)).length / b.centres.length : b === null || g === null ? null : undefined
   /** Where this reading sits among the cities of the registry, measured the same way. */
-  const place = (measure: string, v: number | null | undefined) => { const r = rankOf(measure, v, city.id); return r ? { short: EMBED ? t('{o} of {of}', { o: LANG === 'en' ? ordinal(r.rank) : r.rank, of: r.of }) : `${r.rank}/${r.of}`, long: LANG === 'en' ? `${ordinal(r.rank)} highest of ${r.of} cities` : `${r.rank}/${r.of}`, of: r.of } : undefined }
-  const rows: Array<[string, string, string, { short: string; long: string; of: number }?]> = lens === 'figure' ? [
+  const place = (measure: string, v: number | null | undefined, range?: [number, number] | null) => {
+    const r = rankOf(measure, v, cityAt(city.center)?.id ?? city.id, range)
+    if (!r) return undefined
+    const o = placeText(r, LANG === 'en' ? ordinal : String)
+    return { short: EMBED ? t('{o} of {of}', { o, of: r.of }) : `${placeText(r)}/${r.of}`, long: LANG === 'en' ? `${r.to ? 'somewhere from ' : ''}${o} highest of ${r.of} cities` : `${placeText(r)}/${r.of}`, of: r.of }
+  }
+  const rows: Array<[string, string, string, { short: string; long: string; of: number }?, string?]> = lens === 'figure' ? [
     ['Built on', say(b, (v) => pct(v.builtPct)), 'of area', b ? place('built', b.builtPct) : undefined],
     ['Buildings', say(b, (v) => Math.round(v.perKm2).toLocaleString('en')), 'per km²', b ? place('buildings', b.perKm2) : undefined],
     ['Typical', say(b, (v) => (v.medianM2 === null ? '—' : `${Math.round(v.medianM2)}`)), 'm² footprint', b ? place('footprint', b.medianM2) : undefined],
     ['Green', say(g, (v) => pct(v.greenPct)), 'of area', g ? place('green', g.greenPct) : undefined],
   ] : lens === 'move' ? [
     // The population's reach is read at ten minutes; another minute is another question.
-    [t(EMBED ? '{n}-min walk covers' : 'In {n} min', { n: minutes }), say(w, (v) => pct(v.reach[minutes])), 'ring', minutes === 10 && w ? place('reach', w.reach[10]) : undefined],
-    ['Detour', say(w, (v) => (v.detour === null ? '—' : `${EMBED ? '' : '×'}${v.detour.toFixed(2)}`)), 'vs line', w ? place('detour', w.detour) : undefined],
+    [t(EMBED ? '{n}-min walk covers' : 'In {n} min', { n: minutes }), say(w, (v) => pct(v.reach[minutes])), 'ring', minutes === 10 && w ? place('reach', w.reach[10], [w.reachLow[10], w.reachHigh[10]]) : undefined, w ? `${Math.round(w.reachLow[minutes])}–${pct(w.reachHigh[minutes])}` : undefined],
+    ['Detour', say(w, (v) => (v.detour === null ? '—' : `${EMBED ? '' : '×'}${v.detour.toFixed(2)}`)), 'vs line', w ? place('detour', w.detour, w.detourRange) : undefined, w?.detourRange?.map((v) => v.toFixed(2)).join('–')],
     ['Stops', say(s, (v) => v.count.toLocaleString('en')), 'mapped'],
     liveRow(city, live),
   ] : lens === 'syntax' ? [
@@ -430,12 +435,12 @@ function FormDock({ city, name, lens, form: { buildings: b, green: g, walk: w, s
   return (
     <div className="split-pane-stats" aria-label={`${city.name} measured form`}>
       <strong className="split-pane-city">{name}<small>{sunlit ? `${atLocalHour(city.timezone, hour).toLocaleDateString(DATES, { timeZone: city.timezone, day: 'numeric', month: 'short' })}, ${hour}:00 ${t('there')}` : `${t(isSite(city) ? 'chosen' : 'central')} ${t('2 × 2 km')}`}{lens === 'move' && !sunlit && city.timezone && `, ${new Date().toLocaleTimeString('en-GB', { timeZone: city.timezone, hour: '2-digit', minute: '2-digit' })} ${t('there')}`}{ranked && <span className="split-pane-stat-legend"> · {t('rank among {n} cities', { n: ranked })}</span>}</small></strong>
-      {rows.map(([label, value, unit, rank]) => (
+      {rows.map(([label, value, unit, rank, range]) => (
         <div key={label} className="split-pane-stat">
           <span className="split-pane-stat-label">{t(EMBED ? PLAIN[label] ?? label : label)}</span>
           {/* The place sits beside the value, never inside it: the value is the reading alone. */}
           <span className="split-pane-stat-reading"><span className="split-pane-stat-value">{value}</span>{rank && <i className="split-pane-stat-place" title={rank.long}><span aria-hidden>{rank.short}</span><span className="measure-full">{rank.long}</span></i>}</span>
-          <span className="split-pane-stat-envelope">{t(EMBED ? PLAIN[unit] ?? unit : unit)}</span>
+          <span className="split-pane-stat-envelope" title={range && 'Half of the starting points near the centre fall in this range'}>{range && `${range} `}{range && unit === 'vs line' && !EMBED ? '' : t(EMBED ? PLAIN[unit] ?? unit : unit)}</span>
         </div>
       ))}
     </div>

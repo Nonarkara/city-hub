@@ -1,0 +1,26 @@
+name: One city, one answer
+
+# Once a day: do SLIC, SCITI and Axiom still show the walking figures and centres
+# this site publishes in /data/walk.json? A disagreement sends the "workflow failed" email.
+on:
+  schedule:
+    - cron: '41 1 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    # A fork checks its own site once it has set one; delete this line there.
+    if: github.repository == 'Nonarkara/city-hub'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - run: node scripts/check-walks.mjs

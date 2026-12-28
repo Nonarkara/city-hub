@@ -1,6 +1,6 @@
 {
  "version": 1,
- "bakedAt": "2026-12-27",
+ "bakedAt": "2026-12-28",
  "square": "central 2 x 2 km",
  "method": "Measured by this app’s own measurers in a browser (scripts/bake-measures.mjs), 3 cities at a time, from the sources named in each city’s releases.",
  "releases": [
@@ -78,21 +78,32 @@
    "name": "Bangkok",
    "country": "Thailand",
    "center": [
-    100.5018,
-    13.7563
+    100.49266,
+    13.7515
    ],
+   "place": "Wat Phra Kaew",
    "values": {
-    "built": 37.0813,
-    "buildings": 2254.75,
-    "footprint": 76.5403,
-    "green": 6.2525,
-    "trees": 4.7675,
-    "reach": 66.1244,
-    "detour": 1.2568,
-    "turns": 4.6979,
-    "top10": 50.9764
+    "built": 34.3171,
+    "buildings": 1863,
+    "footprint": 72.0013,
+    "green": 5.685,
+    "trees": 3.7375,
+    "reach": 45.8798,
+    "detour": 1.3623,
+    "turns": 4.8243,
+    "top10": 51.7474
    },
-   "tracedPct": 28,
+   "ranges": {
+    "reach": [
+     39.4307,
+     54.2994
+    ],
+    "detour": [
+     1.3294,
+     1.4226
+    ]
+   },
+   "tracedPct": 25,
    "releases": {
     "buildings": "2026-12-16",
     "walk": "2026-12-16",
@@ -105,21 +116,32 @@
    "name": "Chiang Mai",
    "country": "Thailand",
    "center": [
-    98.9853,
-    18.7883
+    98.98657,
+    18.78695
    ],
+   "place": "Wat Chedi Luang",
    "values": {
-    "built": 35.4506,
-    "buildings": 2286.25,
-    "footprint": 95.4049,
-    "green": 11.2725,
-    "trees": 11.095,
-    "reach": 65.856,
-    "detour": 1.2679,
-    "turns": 3.9665,
-    "top10": 37.2733
+    "built": 35.7349,
+    "buildings": 2436.5,
+    "footprint": 94.1279,
+    "green": 10.0875,
+    "trees": 9.9525,
+    "reach": 56.5088,
+    "detour": 1.3449,
+    "turns": 3.9159,
+    "top10": 36.4696
    },
-   "tracedPct": 22,
+   "ranges": {
+    "reach": [
+     52.6473,
+     60.6489
+    ],
+    "detour": [
+     1.3044,
+     1.3854
+    ]
+   },
+   "tracedPct": 21,
    "releases": {
     "buildings": "2026-12-16",
     "walk": "2026-12-16",
@@ -132,21 +154,32 @@
    "name": "Phuket",
    "country": "Thailand",
    "center": [
-    98.3923,
-    7.8804
+    98.38914,
+    7.88478
    ],
+   "place": "Phuket Old Town",
    "values": {
-    "built": 30.7804,
-    "buildings": 1455.25,
-    "footprint": 108.2946,
-    "green": 18.5,
-    "trees": 11.5,
-    "reach": 61.4233,
-    "detour": 1.2444,
-    "turns": 3.629,
-    "top10": 45.1993
+    "built": 29.9663,
+    "buildings": 1414,
+    "footprint": 107.5925,
+    "green": 24.3625,
+    "trees": 20.5425,
+    "reach": 57.7627,
+    "detour": 1.2899,
+    "turns": 3.4342,
+    "top10": 44.3615
    },
-   "tracedPct": 62,
+   "ranges": {
+    "reach": [
+     51.5924,
+     59.2357
+    ],
+    "detour": [
+     1.2762,
+     1.3526
+    ]
+   },
+   "tracedPct": 64,
    "releases": {
     "buildings": "2026-12-16",
     "walk": "2026-12-16",
@@ -159,21 +192,32 @@
    "name": "Singapore",
    "country": "Singapore",
    "center": [
-    103.8519,
-    1.2899
+    103.851007,
+    1.28372
    ],
+   "place": "Raffles Place",
    "values": {
-    "built": 33.3155,
-    "buildings": 566.5,
-    "footprint": 123.3229,
-    "green": 18.2775,
-    "trees": 15.16,
-    "reach": 57.4853,
-    "detour": 1.2982,
-    "turns": 5.0733,
-    "top10": 48.3555
+    "built": 32.9186,
+    "buildings": 609.75,
+    "footprint": 128.1352,
+    "green": 19.98,
+    "trees": 12.805,
+    "reach": 54.9761,
+    "detour": 1.2871,
+    "turns": 4.7508,
+    "top10": 47.3187
    },
-   "tracedPct": 15,
+   "ranges": {
+    "reach": [
+     46.8352,
+     59.8328
+    ],
+    "detour": [
+     1.2623,
+     1.3212
+    ]
+   },
+   "tracedPct": 13,
    "releases": {
     "buildings": "2026-12-16",
     "walk": "2026-12-16",
@@ -186,21 +230,32 @@
    "name": "Kuching",
    "country": "Malaysia",
    "center": [
-    110.3454,
-    1.5598
+    110.34623,
+    1.56183
    ],
+   "place": "Darul Hana Bridge",
    "values": {
-    "built": 17.3853,
-    "buildings": 778.5,
-    "footprint": 103.3389,
-    "green": 37.6725,
-    "trees": 28.835,
-    "reach": 36.5997,
-    "detour": 1.3825,
-    "turns": 4.6676,
-    "top10": 44.2743
+    "built": 16.5722,
+    "buildings": 751,
+    "footprint": 102.626,
+    "green": 40.575,
+    "trees": 30.5325,
+    "reach": 23.5569,
+    "detour": 1.6894,
+    "turns": 4.623,
+    "top10": 43.1762
    },
-   "tracedPct": 77,
+   "ranges": {
+    "reach": [
+     17.9688,
+     28.3639
+    ],
+    "detour": [
+     1.5552,
+     2.3788
+    ]
+   },
+   "tracedPct": 82,
    "releases": {
     "buildings": "2026-12-16",
     "walk": "2026-12-16",
@@ -213,19 +268,30 @@
    "name": "Barcelona",
    "country": "Spain",
    "center": [
-    2.1734,
-    41.3851
+    2.170737,
+    41.386089
    ],
+   "place": "Plaça de Catalunya",
    "values": {
-    "built": 52.2616,
-    "buildings": 1615,
-    "footprint": 200.3403,
-    "green": 8.475,
-    "trees": 6.87,
-    "reach": 72.6017,
-    "detour": 1.1975,
-    "turns": 4.0303,
-    "top10": 39.5422
+    "built": 56.9165,
+    "buildings": 1726.25,
+    "footprint": 219.2034,
+    "green": 6.035,
+    "trees": 5.6325,
+    "reach": 69.2277,
+    "detour": 1.2158,
+    "turns": 3.8479,
+    "top10": 37.8233
+   },
+   "ranges": {
+    "reach": [
+     67.4562,
+     70.84
+    ],
+    "detour": [
+     1.206,
+     1.2374
+    ]
    },
    "tracedPct": 0,
    "releases": {
@@ -240,21 +306,32 @@
    "name": "Canberra",
    "country": "Australia",
    "center": [
-    149.13,
-    -35.2809
+    149.128663,
+    -35.282021
    ],
+   "place": "City Hill",
    "values": {
-    "built": 18.6898,
-    "buildings": 263.25,
-    "footprint": 239.6598,
-    "green": 39.705,
-    "trees": 26.3175,
-    "reach": 47.1141,
-    "detour": 1.4502,
-    "turns": 4.5306,
-    "top10": 46.6033
+    "built": 17.6314,
+    "buildings": 204.5,
+    "footprint": 296.5664,
+    "green": 38.09,
+    "trees": 23.7325,
+    "reach": 49.6019,
+    "detour": 1.3513,
+    "turns": 4.7093,
+    "top10": 47.409
    },
-   "tracedPct": 2,
+   "ranges": {
+    "reach": [
+     46.3774,
+     55.6728
+    ],
+    "detour": [
+     1.3046,
+     1.4338
+    ]
+   },
+   "tracedPct": 3,
    "releases": {
     "buildings": "2026-12-16",
     "walk": "2026-12-16",
@@ -267,21 +344,32 @@
    "name": "Brasília",
    "country": "Brazil",
    "center": [
-    -47.8828,
-    -15.794
+    -47.883366,
+    -15.793847
    ],
+   "place": "Rodoviária do Plano Piloto",
    "values": {
-    "built": 17.7931,
-    "buildings": 222.75,
-    "footprint": 70.495,
-    "green": 31.5375,
-    "trees": 7.26,
-    "reach": 59.994,
-    "detour": 1.3287,
-    "turns": 4.5236,
-    "top10": 42.9649
+    "built": 18.2738,
+    "buildings": 230,
+    "footprint": 67.8536,
+    "green": 31.0125,
+    "trees": 7.23,
+    "reach": 56.9467,
+    "detour": 1.3431,
+    "turns": 4.5435,
+    "top10": 43.0658
    },
-   "tracedPct": 41,
+   "ranges": {
+    "reach": [
+     46.676,
+     59.2954
+    ],
+    "detour": [
+     1.3261,
+     1.4117
+    ]
+   },
+   "tracedPct": 42,
    "releases": {
     "buildings": "2026-12-16",
     "walk": "2026-12-16",
@@ -294,19 +382,30 @@
    "name": "Yala",
    "country": "Thailand",
    "center": [
-    101.2847,
-    6.5359
+    101.2804,
+    6.54117
    ],
+   "place": "Yala City Pillar",
    "values": {
-    "built": 26.8108,
-    "buildings": 1424,
-    "footprint": 137.2741,
-    "green": 21.8375,
-    "trees": 17.4225,
-    "reach": 57.7049,
-    "detour": 1.2856,
-    "turns": 3.1256,
-    "top10": 40.1445
+    "built": 23.6815,
+    "buildings": 1209.75,
+    "footprint": 128.8238,
+    "green": 25.2225,
+    "trees": 18.58,
+    "reach": 55.6728,
+    "detour": 1.2956,
+    "turns": 3.3422,
+    "top10": 38.8989
+   },
+   "ranges": {
+    "reach": [
+     47.6911,
+     58.8774
+    ],
+    "detour": [
+     1.2836,
+     1.3525
+    ]
    },
    "tracedPct": 100,
    "releases": {
@@ -321,19 +420,30 @@
    "name": "Warsaw",
    "country": "Poland",
    "center": [
-    21.0122,
-    52.2297
+    21.005798,
+    52.231766
    ],
+   "place": "Palace of Culture and Science",
    "values": {
-    "built": 31.3995,
-    "buildings": 551,
-    "footprint": 330.641,
-    "green": 14.9,
-    "trees": 13.645,
-    "reach": 66.97,
-    "detour": 1.2507,
-    "turns": 5.4294,
-    "top10": 45.9065
+    "built": 29.5863,
+    "buildings": 499.25,
+    "footprint": 342.1144,
+    "green": 15.005,
+    "trees": 13.96,
+    "reach": 59.9522,
+    "detour": 1.3125,
+    "turns": 5.3775,
+    "top10": 44.7266
+   },
+   "ranges": {
+    "reach": [
+     56.9666,
+     62.4204
+    ],
+    "detour": [
+     1.2945,
+     1.3391
+    ]
    },
    "tracedPct": 3,
    "releases": {
@@ -348,19 +458,30 @@
    "name": "Prague",
    "country": "Czech Republic",
    "center": [
-    14.4213,
-    50.0875
+    14.420971,
+    50.087445
    ],
+   "place": "Old Town Square",
    "values": {
-    "built": 33.5054,
-    "buildings": 706.5,
-    "footprint": 307.7022,
-    "green": 16.9925,
-    "trees": 15.0825,
-    "reach": 68.1104,
-    "detour": 1.2051,
-    "turns": 5.2004,
-    "top10": 45.8768
+    "built": 33.5314,
+    "buildings": 705.75,
+    "footprint": 306.4551,
+    "green": 17.09,
+    "trees": 15.34,
+    "reach": 62.301,
+    "detour": 1.2252,
+    "turns": 5.2026,
+    "top10": 45.8694
+   },
+   "ranges": {
+    "reach": [
+     60.3901,
+     68.133
+    ],
+    "detour": [
+     1.2156,
+     1.2484
+    ]
    },
    "tracedPct": 1,
    "releases": {
@@ -375,21 +496,32 @@
    "name": "Budapest",
    "country": "Hungary",
    "center": [
-    19.0402,
-    47.4979
+    19.043649,
+    47.498979
    ],
+   "place": "Chain Bridge",
    "values": {
-    "built": 25.2456,
-    "buildings": 471.25,
-    "footprint": 331.004,
-    "green": 21.6625,
-    "trees": 20.425,
-    "reach": 51.2063,
-    "detour": 1.1899,
-    "turns": 4.6419,
-    "top10": 40.4664
+    "built": 29.1955,
+    "buildings": 492.25,
+    "footprint": 401.8762,
+    "green": 16.4725,
+    "trees": 15.39,
+    "reach": 40.3264,
+    "detour": 1.3612,
+    "turns": 4.4685,
+    "top10": 39.7524
    },
-   "tracedPct": 4,
+   "ranges": {
+    "reach": [
+     36.4898,
+     44.6557
+    ],
+    "detour": [
+     1.3196,
+     1.4689
+    ]
+   },
+   "tracedPct": 3,
    "releases": {
     "buildings": "2026-12-16",
     "walk": "2026-12-16",
@@ -402,21 +534,32 @@
    "name": "Bucharest",
    "country": "Romania",
    "center": [
-    26.1025,
-    44.4268
+    26.10251,
+    44.428006
    ],
+   "place": "Piața Unirii",
    "values": {
-    "built": 29.4522,
-    "buildings": 908.75,
-    "footprint": 190.5087,
-    "green": 18.2025,
-    "trees": 16.1,
-    "reach": 58.9699,
-    "detour": 1.2751,
-    "turns": 4.1958,
-    "top10": 37.4293
+    "built": 29.9462,
+    "buildings": 876,
+    "footprint": 204.5043,
+    "green": 18.49,
+    "trees": 16.475,
+    "reach": 58.8973,
+    "detour": 1.2998,
+    "turns": 4.1899,
+    "top10": 37.6162
    },
-   "tracedPct": 6,
+   "ranges": {
+    "reach": [
+     56.5088,
+     61.9825
+    ],
+    "detour": [
+     1.2659,
+     1.3105
+    ]
+   },
+   "tracedPct": 5,
    "releases": {
     "buildings": "2026-12-16",
     "walk": "2026-12-16",
@@ -429,19 +572,30 @@
    "name": "Tallinn",
    "country": "Estonia",
    "center": [
-    24.7536,
-    59.437
+    24.745211,
+    59.437354
    ],
+   "place": "Raekoja plats",
    "values": {
-    "built": 28.0728,
-    "buildings": 662.25,
-    "footprint": 240.0503,
-    "green": 21.345,
-    "trees": 18.8825,
-    "reach": 65.9323,
-    "detour": 1.2307,
-    "turns": 5.2562,
-    "top10": 46.2519
+    "built": 28.337,
+    "buildings": 749.75,
+    "footprint": 207.6828,
+    "green": 25.0525,
+    "trees": 22.46,
+    "reach": 62.2611,
+    "detour": 1.277,
+    "turns": 5.3303,
+    "top10": 45.8497
+   },
+   "ranges": {
+    "reach": [
+     57.4045,
+     64.8885
+    ],
+    "detour": [
+     1.2422,
+     1.318
+    ]
    },
    "tracedPct": 2,
    "releases": {
@@ -456,21 +610,32 @@
    "name": "Vilnius",
    "country": "Lithuania",
    "center": [
-    25.2797,
-    54.6872
+    25.287795,
+    54.685887
    ],
+   "place": "Vilnius Cathedral",
    "values": {
-    "built": 27.2902,
-    "buildings": 519,
-    "footprint": 323.7971,
-    "green": 21.3,
-    "trees": 17.17,
-    "reach": 67.1028,
-    "detour": 1.2115,
-    "turns": 4.6222,
-    "top10": 43.3481
+    "built": 25.3764,
+    "buildings": 501,
+    "footprint": 314.7618,
+    "green": 29.4175,
+    "trees": 26.5025,
+    "reach": 60.9475,
+    "detour": 1.2753,
+    "turns": 4.9133,
+    "top10": 44.7168
    },
-   "tracedPct": 3,
+   "ranges": {
+    "reach": [
+     55.4339,
+     65.3264
+    ],
+    "detour": [
+     1.2452,
+     1.3128
+    ]
+   },
+   "tracedPct": 2,
    "releases": {
     "buildings": "2026-12-16",
     "walk": "2026-12-16",
@@ -483,19 +648,30 @@
    "name": "Riga",
    "country": "Latvia",
    "center": [
-    24.1052,
-    56.9496
+    24.106916,
+    56.947136
    ],
+   "place": "House of the Blackheads",
    "values": {
-    "built": 19.3137,
-    "buildings": 483.5,
-    "footprint": 193.2542,
-    "green": 16.91,
-    "trees": 13.6975,
-    "reach": 58.6773,
-    "detour": 1.2041,
-    "turns": 4.8848,
-    "top10": 46.781
+    "built": 18.8073,
+    "buildings": 472.25,
+    "footprint": 181.823,
+    "green": 15.4675,
+    "trees": 12.46,
+    "reach": 49.0844,
+    "detour": 1.2622,
+    "turns": 4.9302,
+    "top10": 46.3891
+   },
+   "ranges": {
+    "reach": [
+     43.2922,
+     55.7524
+    ],
+    "detour": [
+     1.2363,
+     1.2755
+    ]
    },
    "tracedPct": 2,
    "releases": {
@@ -510,19 +686,30 @@
    "name": "Sofia",
    "country": "Bulgaria",
    "center": [
-    23.3219,
-    42.6977
+    23.321389,
+    42.696718
    ],
+   "place": "Sveta Nedelya Church",
    "values": {
-    "built": 35.9293,
-    "buildings": 1426.75,
-    "footprint": 180.8669,
-    "green": 11.615,
-    "trees": 9.77,
-    "reach": 67.3213,
-    "detour": 1.2294,
-    "turns": 4.4102,
-    "top10": 40.5907
+    "built": 36.0324,
+    "buildings": 1410.5,
+    "footprint": 186.1698,
+    "green": 11.1775,
+    "trees": 9.49,
+    "reach": 65.8041,
+    "detour": 1.2515,
+    "turns": 4.3948,
+    "top10": 39.9831
+   },
+   "ranges": {
+    "reach": [
+     62.3209,
+     67.496
+    ],
+    "detour": [
+     1.2219,
+     1.2709
+    ]
    },
    "tracedPct": 3,
    "releases": {
@@ -537,19 +724,30 @@
    "name": "Belgrade",
    "country": "Serbia",
    "center": [
-    20.4569,
-    44.8178
+    20.460295,
+    44.816222
    ],
+   "place": "Republic Square",
    "values": {
-    "built": 27.3638,
-    "buildings": 884.75,
-    "footprint": 225.0135,
-    "green": 21.2625,
-    "trees": 16.0925,
-    "reach": 67.1892,
-    "detour": 1.2529,
-    "turns": 4.8024,
-    "top10": 50.9398
+    "built": 32.2082,
+    "buildings": 1017,
+    "footprint": 228.2558,
+    "green": 16.01,
+    "trees": 14.04,
+    "reach": 66.8193,
+    "detour": 1.2386,
+    "turns": 4.7126,
+    "top10": 49.0104
+   },
+   "ranges": {
+    "reach": [
+     64.7094,
+     67.9936
+    ],
+    "detour": [
+     1.231,
+     1.2654
+    ]
    },
    "tracedPct": 5,
    "releases": {
@@ -564,19 +762,30 @@
    "name": "Ljubljana",
    "country": "Slovenia",
    "center": [
-    14.5058,
-    46.0569
+    14.50599,
+    46.051376
    ],
+   "place": "Prešeren Square",
    "values": {
-    "built": 26.1361,
-    "buildings": 784.25,
-    "footprint": 183.4892,
-    "green": 22.205,
-    "trees": 18.52,
-    "reach": 66.0782,
-    "detour": 1.2321,
-    "turns": 4.4993,
-    "top10": 42.7036
+    "built": 25.1419,
+    "buildings": 736.75,
+    "footprint": 194.6904,
+    "green": 29.0075,
+    "trees": 25.6725,
+    "reach": 65.1274,
+    "detour": 1.2462,
+    "turns": 4.5938,
+    "top10": 40.8595
+   },
+   "ranges": {
+    "reach": [
+     58.6186,
+     67.4363
+    ],
+    "detour": [
+     1.2297,
+     1.2852
+    ]
    },
    "tracedPct": 3,
    "releases": {
@@ -591,19 +800,30 @@
    "name": "Kranj",
    "country": "Slovenia",
    "center": [
-    14.3557,
-    46.2408
+    14.355521,
+    46.23896
    ],
+   "place": "Glavni trg",
    "values": {
-    "built": 19.8206,
-    "buildings": 813.5,
-    "footprint": 128.1073,
-    "green": 34.5725,
-    "trees": 28.615,
-    "reach": 54.6911,
-    "detour": 1.2896,
-    "turns": 4.3816,
-    "top10": 49.4786
+    "built": 19.8429,
+    "buildings": 775,
+    "footprint": 127.263,
+    "green": 34.5675,
+    "trees": 27.6175,
+    "reach": 40.008,
+    "detour": 1.4302,
+    "turns": 4.3456,
+    "top10": 50.0126
+   },
+   "ranges": {
+    "reach": [
+     35.3503,
+     46.0838
+    ],
+    "detour": [
+     1.3767,
+     1.5308
+    ]
    },
    "tracedPct": 7,
    "releases": {

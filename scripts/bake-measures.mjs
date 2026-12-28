@@ -41,6 +41,7 @@ const result = await page.evaluate(async ({ only, lanes }) => {
   const walk = await import('/src/data/city-walk.ts')
   const syntax = await import('/src/data/city-syntax.ts')
   const { MEASURES } = await import('/src/lib/measures.ts')
+  const { default: PLACES } = await import('/src/data/places.json')
 
   const cities = only ? CITIES.filter((c) => only.includes(c.id)) : CITIES
   const reading = (c) => ({ buildings: undefined, green: undefined, walk: undefined, syntax: undefined })
@@ -63,17 +64,21 @@ const result = await page.evaluate(async ({ only, lanes }) => {
       attempt('walk', () => walk.fetchCityWalk(city)),
       attempt('syntax', () => syntax.fetchCitySyntax(city)),
     ])
-    const values = {}
+    const values = {}, ranges = {}
     for (const m of MEASURES) {
       const v = m.value(r)
       values[m.id] = typeof v === 'number' && Number.isFinite(v) ? Number(v.toFixed(4)) : null
+      const range = m.range?.(r)
+      if (range) ranges[m.id] = range.map((n) => Number(n.toFixed(4)))
     }
     return {
       id: city.id,
       name: city.name,
       country: city.countryName ?? city.country,
       center: city.center,
+      place: PLACES.find((p) => p.hub === city.id)?.place,
       values,
+      ranges,
       /** Share of building outlines a machine traced from satellite images. */
       tracedPct: r.buildings ? Math.round(r.buildings.tracedPct) : null,
       releases: {

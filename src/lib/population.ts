@@ -16,7 +16,11 @@ export interface BakedCity {
   name: string
   country: string
   center: [number, number]
+  /** The named OpenStreetMap place the square is centred on. */
+  place?: string
   values: Record<string, number | null>
+  /** For a measure taken from many starts: where the middle half of them falls. */
+  ranges?: Record<string, [number, number] | null>
   /** Share of building outlines a machine traced from satellite images. */
   tracedPct: number | null
   releases: { buildings: string | null; walk: string | null; syntax: string | null }
@@ -35,16 +39,19 @@ export interface Population {
 
 export const POPULATION = baked as unknown as Population
 
-const cache = new Map<string, Array<{ id: string; name: string; value: number }>>()
+/** One reading; `low` and `high` where it is the middle of many. */
+export interface Reading { value: number; low?: number; high?: number }
+
+const cache = new Map<string, Array<Reading & { id: string; name: string }>>()
 
 /** Every reading of one measure, highest first. A city that could not be read is not in it. */
-export function spread(measureId: string): Array<{ id: string; name: string; value: number }> {
+export function spread(measureId: string): Array<Reading & { id: string; name: string }> {
   const hit = cache.get(measureId)
   if (hit) return hit
-  const rows = POPULATION.cities
-    .map((c) => ({ id: c.id, name: c.name, value: c.values[measureId] }))
-    .filter((r): r is { id: string; name: string; value: number } => typeof r.value === 'number' && Number.isFinite(r.value))
-    .sort((a, b) => b.value - a.value)
+  const rows = POPULATION.cities.flatMap((c) => {
+    const value = c.values[measureId], range = c.ranges?.[measureId]
+    return typeof value === 'number' && Number.isFinite(value) ? [{ id: c.id, name: c.name, value, ...(range && { low: range[0], high: range[1] }) }] : []
+  }).sort((a, b) => b.value - a.value)
   cache.set(measureId, rows)
   return rows
 }
@@ -56,12 +63,20 @@ export function median(values: number[]): number | null {
   return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2
 }
 
+/** A place among the others. `to` is there when it cannot be told more finely. */
+export interface Place { rank: number; to?: number; of: number }
+
 /** Where a reading sits among the others: 1 is the highest. Equal readings share
- *  a place. `selfIncluded` says whether `values` already holds this reading —
+ *  a place. A reading with a range is only above the ones whose whole range is
+ *  lower, so it gets a first and a last place it could hold, never a false one.
+ *  `selfIncluded` says whether `values` already holds this reading —
  *  the board's fields do, a bare population does not. */
-export function rankIn(values: number[], value: number | null | undefined, selfIncluded = true): { rank: number; of: number } | null {
+export function rankIn(values: Array<number | Reading>, value: number | null | undefined, selfIncluded = true, range?: [number, number] | null): Place | null {
   if (typeof value !== 'number' || !Number.isFinite(value)) return null
-  return { rank: values.filter((v) => v > value).length + 1, of: values.length + (selfIncluded ? 0 : 1) }
+  const all = values.map((v): Reading => (typeof v === 'number' ? { value: v } : v)), of = all.length + (selfIncluded ? 0 : 1)
+  if (!range) return { rank: all.filter((v) => v.value > value).length + 1, of }
+  const rank = all.filter((v) => (v.low ?? v.value) > range[1]).length + 1, to = of - all.filter((v) => (v.high ?? v.value) < range[0]).length
+  return to > rank ? { rank, to, of } : { rank, of }
 }
 
 /**
@@ -70,9 +85,12 @@ export function rankIn(values: number[], value: number | null | undefined, selfI
  * than against a copy of itself, and a typed city or chosen site is the
  * twenty-first.
  */
-export function rankOf(measureId: string, value: number | null | undefined, selfId?: string): { rank: number; of: number } | null {
-  return rankIn(spread(measureId).filter((r) => r.id !== selfId).map((r) => r.value), value, false)
+export function rankOf(measureId: string, value: number | null | undefined, selfId?: string, range?: [number, number] | null): Place | null {
+  return rankIn(spread(measureId).filter((r) => r.id !== selfId), value, false, range)
 }
+
+/** "4", or "4–9" where the ranges overlap; `each` may turn a place into words. */
+export const placeText = (p: Place, each: (n: number) => string = String) => (p.to ? `${each(p.rank)}–${each(p.to)}` : each(p.rank))
 
 /** Rank correlation between two measures across the population: how well the
  *  order of cities on one agrees with their order on the other. Ties are
@@ -115,3 +133,6 @@ export const isBaked = (id: string) => POPULATION.cities.some((c) => c.id === id
 
 /** 1st, 2nd, 3rd, 4th … 21st. */
 export const ordinal = (n: number) => `${n}${(['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? 'th')}`
+
+/** The registry city a square is centred on, if it is one: an embed carries only a point. */
+export const cityAt = ([lng, lat]: [number, number]) => POPULATION.cities.find((c) => Math.abs(c.center[0] - lng) < 1e-4 && Math.abs(c.center[1] - lat) < 1e-4)

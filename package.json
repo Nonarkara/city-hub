@@ -38,6 +38,8 @@
     "check:slop": "node .non-slop/bin/non-slop.mjs scan . --baseline non-slop-baseline.json --fail-on=P1",
     "check": "npm run check:slop",
     "bake:measures": "node scripts/bake-measures.mjs",
+    "bake:walks": "node scripts/bake-walks.mjs",
+    "check:walks": "node scripts/check-walks.mjs",
     "verify": "npm run build && npm test && npm run check",
     "test:e2e:fast": "sh scripts/e2e-shards.sh",
     "deploy": "sh scripts/deploy.sh",

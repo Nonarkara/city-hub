@@ -472,7 +472,7 @@
 .measure-pick option, .measure-pick optgroup { background: var(--bg); color: var(--fg); }
 /* Every city in order on one measure: place, code, bar, value. */
 .measure-ranks { display: flex; flex-direction: column; gap: 2px; }
-.measure-rank { position: relative; display: grid; grid-template-columns: 18px 78px 1fr 42px; align-items: center; gap: 6px; color: var(--cmp-quiet); font: 10px/1.3 var(--font-mono); font-variant-numeric: tabular-nums; }
+.measure-rank { position: relative; display: grid; grid-template-columns: 32px 78px 1fr 42px; align-items: center; gap: 6px; color: var(--cmp-quiet); font: 10px/1.3 var(--font-mono); font-variant-numeric: tabular-nums; }
 .measure-rank[data-on] { color: var(--fg); }
 .measure-rank-place { text-align: right; }
 .measure-rank-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

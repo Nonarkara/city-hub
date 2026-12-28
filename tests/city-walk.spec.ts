@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { boardingPlaces, MAX_MINUTES, measureWalk, walkable } from '../src/data/city-walk'
+import { boardingPlaces, MAX_MINUTES, measureWalk, STARTS_WITHIN_M, walkable } from '../src/data/city-walk'
 import { cutLine } from '../src/lib/street-graph'
 import { CENTRE, city, E, grid, N, X, Y } from './street-fixture'
 
@@ -22,6 +22,30 @@ test('nothing is reached faster than the straight line, and the share never pass
   }
   expect(Math.max(...walk.reach)).toBeLessThanOrEqual(100)
   expect(walk.reach).toHaveLength(MAX_MINUTES + 1)
+})
+
+test('one bad doorstep does not decide the figure for a city', () => {
+  // A plain grid, but the centre itself hangs on a 250 m lane with no way out but its far end.
+  const lines = grid(50).map(({ line }) => ({ line: line.filter(([x, y]) => Math.hypot(x, y) > 60) })).filter(({ line }) => line.length > 1)
+  const lane = { line: [[0, 0], [10, 125], [0, 250]] as Array<[number, number]> }
+  const whole = measureWalk(city(grid(50)), CENTRE, 'r'), alone = measureWalk(city([...lines, lane]), CENTRE, 'r', 0), many = measureWalk(city([...lines, lane]), CENTRE, 'r')
+  expect(alone.starts).toBe(1)
+  expect(many.starts).toBeGreaterThan(20)
+  expect(whole.reach[10] - alone.reach[10]).toBeGreaterThan(20)
+  expect(Math.abs(whole.reach[10] - many.reach[10])).toBeLessThan(4)
+  for (let t = 1; t <= MAX_MINUTES; t++) expect(many.reachLow[t] <= many.reach[t] && many.reach[t] <= many.reachHigh[t]).toBe(true)
+  expect(many.detourRange![0] <= many.detour! && many.detour! <= many.detourRange![1]).toBe(true)
+  expect(STARTS_WITHIN_M).toBe(300) // said on the page, in About and in walk.json
+})
+
+test('a larger network across a river does not take the start away', () => {
+  const block = (from: number, to: number) => { // streets every 100 m, joined where they cross
+    const xs = Array.from({ length: (to - from) / 100 + 1 }, (_, i) => from + i * 100), ys = Array.from({ length: 21 }, (_, i) => i * 100 - 1000)
+    return [...xs.map((x) => ({ line: ys.map((y) => [x, y] as [number, number]) })), ...ys.map((y) => ({ line: xs.map((x) => [x, y] as [number, number]) }))]
+  }
+  const here = block(-500, 500), across = block(700, 2600)
+  const both = measureWalk(city([...here, ...across]), CENTRE, 'r'), alone = measureWalk(city(here), CENTRE, 'r')
+  expect(both.reach).toEqual(alone.reach)
 })
 
 test('streets that cross without a joint do not connect: a bridge is not a corner', () => {
@@ -62,7 +86,7 @@ test('a street stays whole when its cut lands a hair off the tile edge', () => {
 
 test('a long way round counts in the detour, even past the last minute', () => {
   // Straight up to 960 m west; the east side is only reached over a 1.2 km loop.
-  const walk = measureWalk(city([{ line: [[0, 0], [-400, 0]] }, { line: [[0, 0], [0, -600], [310, -600], [310, 0], [310, 900], [350, 900], [350, -590]] }]), CENTRE, 'r')
+  const walk = measureWalk(city([{ line: [[0, 0], [-400, 0]] }, { line: [[0, 0], [0, -600], [310, -600], [310, 0], [310, 900], [350, 900], [350, -590]] }]), CENTRE, 'r', 0)
   expect(walk.detour!).toBeGreaterThan(2)
 })
 
