@@ -519,13 +519,13 @@
   .walk-ruler span:not(:nth-child(5n)) { font-size: 0; }
 }
 @container (min-width: 460px) {
-  .split-compare .split-pane-stats { grid-template-columns: 148px repeat(4, minmax(0, auto)) !important; justify-content: space-between; align-items: center; }
+  .split-compare .split-pane-stats { grid-template-columns: 132px minmax(0, 1.1fr) minmax(0, 1.25fr) repeat(2, minmax(0, 0.8fr)) !important; align-items: center; }
   .split-compare .split-pane-city { grid-column: auto; font-size: 14px; line-height: 1.15; }
   .split-pane-city .split-pane-stat-legend { display: none; }
   .split-compare .split-pane-city small { display: block; margin: 1px 0 0; font-size: 10px; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 @container (min-width: 560px) {
-  .split-compare .split-pane-stats { grid-template-columns: 148px minmax(0, auto) minmax(104px, auto) repeat(2, minmax(0, auto)) !important; }
+  .split-compare .split-pane-stats { grid-template-columns: 148px minmax(0, 1fr) minmax(0, 1.2fr) repeat(2, minmax(0, 0.9fr)) !important; }
 }
 @media (max-width: 767px) {
   .city-image-nav .city-image-mode, .city-image-nav nav button, .view-modes .city-image-mode { min-height: 34px; }
