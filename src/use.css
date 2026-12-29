@@ -33,6 +33,15 @@ iframe { display: block; width: 100%; height: 520px; border: 1px solid var(--lin
 .terms { display: grid; gap: 20px; }
 .terms p + p { margin-top: 8px; }
 footer { margin-top: 24px; padding-top: 12px; border-top: 1px solid var(--line); }
+@media (max-width: 859px) {
+  main { padding: 12px; }
+  h1 { font-size: 26px; }
+  .make { gap: 10px; margin: 8px 0 20px; }
+  .choose { gap: 6px 10px; }
+  .choose pre { max-height: 54px; overflow: auto; font-size: 12px; line-height: 1.35; }
+  .choose > p.wide { font-size: 13px; line-height: 1.35; }
+  iframe { height: 380px; }
+}
 @media (min-width: 860px) {
   .make { grid-template-columns: 340px minmax(0, 1fr); }
   iframe { height: 100%; min-height: 520px; }

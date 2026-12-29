@@ -180,11 +180,14 @@ export function keepForm(map: MapLibreMap, ground: Ground | null, over: Structur
     if (paper) for (const id of PLACE_NAMES) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none')
     // With the photograph around it, only the square itself is paper.
     if (!paper || around !== 'photo') map.addLayer({ id: 'ly-form-sheet', type: 'background', paint: paper ? { 'background-color': '#f5f5f0' } : { 'background-color': '#04060b', 'background-opacity': 0.62 } })
+    const hasSquare = (ground === 'green' && !!green) || (ground === 'shade' && !!shade) || (ground === 'figure' && !!buildings) || (over === 'move' && !!walk) || (over === 'syntax' && !!syntax)
     if (paper && around !== 'blank') {
       if (around === 'streets') drawStreets(map)
-      const b = squareAround(center, FORM_WINDOW_M)
-      map.addSource('form-window', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[[b.west, b.south], [b.east, b.south], [b.east, b.north], [b.west, b.north], [b.west, b.south]]] } } })
-      map.addLayer({ id: 'ly-form-window', type: 'fill', source: 'form-window', paint: { 'fill-color': '#f5f5f0', 'fill-antialias': false } })
+      if (hasSquare) {
+        const b = squareAround(center, FORM_WINDOW_M)
+        map.addSource('form-window', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[[b.west, b.south], [b.east, b.south], [b.east, b.north], [b.west, b.north], [b.west, b.south]]] } } })
+        map.addLayer({ id: 'ly-form-window', type: 'fill', source: 'form-window', paint: { 'fill-color': '#f5f5f0', 'fill-antialias': false } })
+      }
       // Under a structure the river is the reason for the detour, so it is shown.
       if (over && ground === 'figure' && around === 'streets') map.addLayer({ id: 'ly-form-water', type: 'fill', source: 'form-around', 'source-layer': 'water', paint: { 'fill-color': '#c9d8dd' } })
     }

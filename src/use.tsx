@@ -15,7 +15,7 @@ interface Walks { measuredOn: string; places: Place[] }
 const OWN = 'own'
 const GROUNDS: Array<[Ground | '', string, string]> = [['', 'Satellite', 'The city from above'], ['figure', 'Figure-ground', 'Buildings against open space'], ['green', 'Green', 'Trees, grass and shrubs'], ['shade', 'Sun', 'Shadows through the day']]
 const ON_TOP: Array<[Structure | '', string, string]> = [['', 'Nothing', ''], ['move', 'Walking', 'how far ten minutes on foot really gets you'], ['image', 'City image', 'the paths, edges, districts, nodes and landmarks people remember'], ['syntax', 'Space syntax', 'the streets most routes would use, from a model']]
-const LANGUAGES: Array<[EmbedLang, string]> = [['en', 'English'], ['th', 'ไทย'], ['zh', '中文'], ['ja', '日本語'], ['ko', '한국어'], ['vi', 'Tiếng Việt']]
+const LANGUAGES: Array<[EmbedLang, string]> = [['en', 'English'], ['th', '\u0E44\u0E17\u0E22'], ['zh', '\u4E2D\u6587'], ['ja', '\u65E5\u672C\u8A9E'], ['ko', '한국어'], ['vi', 'Tiếng Việt']]
 const BORROWERS = [['SLIC Index', 'https://slic.nonarkara.org'], ['Smart City Thailand Index', 'https://sciti.nonarkara.org'], ['ASEAN Smart Cities Network', 'https://ascn.nonarkara.org'], ['Axiom', 'https://axiom.nonarkara.org']]
 
 const label = (p: Place) => `${p.city}: ${p.place}`
@@ -112,7 +112,7 @@ function Use() {
           <p className="wide">{GROUNDS.find(([g]) => g === shown)![2]}{over && `; on top, ${ON_TOP.find(([o]) => o === over)![2]}`}.</p>
           <label>Language
             <select value={lang} onChange={(e) => setLang(e.target.value as EmbedLang)}>
-              {LANGUAGES.map(([l, n]) => <option key={l} value={l} lang={l}>{n}</option>)}
+              {LANGUAGES.map(([l, n]) => <option key={l} value={l} lang={l === 'zh' ? 'zh-Hans' : l}>{n}</option>)}
             </select>
           </label>
           <label className="tick"><input type="checkbox" checked={is3d} onChange={(e) => setIs3d(e.target.checked)} /> Open in 3D</label>
