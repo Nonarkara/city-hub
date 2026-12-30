@@ -173,7 +173,7 @@ export function measureBuildings(tiles: RawTile[], centre: [number, number], rel
       const area = cut.reduce((sum, ring) => sum + signedArea(ring), 0) * m2
       const full = rings.reduce((sum, ring) => sum + signedArea(clipRing(ring, own)), 0) * m2
       fillRings(cut.map((ring) => ring.map((p) => ({ x: (tile.x + p.x / e - left) * cells, y: (tile.y + p.y / e - top) * cells }))), (from, to) => filled.fill(1, from, to))
-      footprints.push({ type: 'Feature', geometry, properties: {} })
+      footprints.push({ type: 'Feature', geometry, properties: height.h === undefined ? {} : { h: height.h, src: height.src ?? null, by: height.by } })
       solids.push({ id, feature: { type: 'Feature', geometry, properties: { ...height, name: props['@name'] } } })
       const c = cut[0].reduce((s, p) => ({ x: s.x + p.x / cut[0].length, y: s.y + p.y / cut[0].length }), { x: 0, y: 0 })
       const seen = whole.get(id)
@@ -290,7 +290,7 @@ export async function readStreetMap<T>(center: [number, number], each: (layers: 
 }
 
 export function fetchFormBuildings(city: Pick<CityConfig, 'center'>): Promise<FormBuildings> {
-  return persistentCachedFetch(`form/buildings/v1/${city.center.join()}`, async () => {
+  return persistentCachedFetch(`form/buildings/v2/${city.center.join()}`, async () => {
     const { tiles, release } = await readOverture('buildings', city.center, (layers, x, y): RawTile => {
       const shapes: RawShape[] = []
       for (const [name, part] of [['building', false], ['building_part', true]] as const) {

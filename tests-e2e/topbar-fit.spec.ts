@@ -36,3 +36,15 @@ test('secondary text is never the browser default black', async ({ page }) => {
   const dim = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--fg-dim').trim())
   expect(dim).not.toBe('')
 })
+
+// 30 Dec 2026: three download buttons pushed More off the compare header.
+for (const width of [1280, 1440]) test(`every header control is on screen while comparing at ${width} px`, async ({ page, isMobile }) => {
+  test.skip(isMobile, 'the desktop header')
+  await page.setViewportSize({ width, height: 800 })
+  await page.goto('/?city=bangkok&lens=esri-imagery', { waitUntil: 'domcontentloaded' })
+  await expect(page.locator('.maplibregl-ctrl-scale').first()).toBeAttached()
+  if (!await page.locator('.split-compare').count()) await page.getByRole('button', { name: 'Compare', exact: true }).first().click()
+  await expect(page.getByRole('button', { name: 'Export ▾' })).toBeVisible()
+  const off = await page.locator('header.topbar').evaluate((h) => [...h.querySelectorAll('button')].filter((b) => b.offsetParent && b.getBoundingClientRect().right > innerWidth + 1).map((b) => b.textContent))
+  expect(off).toEqual([])
+})

@@ -61,6 +61,7 @@ export interface PaneReadoutData {
   stops?: CityStops | null
   shade?: CityShade | null
   syntax?: CitySyntax | null
+  needs?: import('../data/city-needs').CityNeeds | null
   fleetSummary?: [string, string, string] | null
   image?: CityImage | null
   whole?: WholeImage | null

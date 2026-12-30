@@ -6,6 +6,7 @@
  */
 import type { CanvasSource, DataDrivenPropertyValueSpecification, FilterSpecification, GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl'
 import { FORM_WINDOW_M, squareAround, type Cover, type FormBuildings, type FormGreen } from '../data/city-form'
+import { HEIGHT_FILL } from './height-bands'
 import { WALK_M_PER_MIN, type CityStops, type CityWalk } from '../data/city-walk'
 import type { Track } from '../data/live-fleet'
 import { castShade, type CityShade } from '../data/city-shade'
@@ -209,7 +210,7 @@ export function keepForm(map: MapLibreMap, ground: Ground | null, over: Structur
     }
     if (buildings && paper && ground !== 'shade') {
       map.addSource('form-buildings', { type: 'geojson', data: buildings.footprints, tolerance: 0, attribution: '© OpenStreetMap contributors · Overture Maps' })
-      map.addLayer({ id: 'ly-form-buildings', type: 'fill', source: 'form-buildings', paint: ground === 'figure' ? (over ? { 'fill-color': '#e4e2d9', 'fill-antialias': false } : { 'fill-color': '#04060b' }) : { 'fill-color': '#6e6c66', 'fill-opacity': 0.55, 'fill-antialias': false } /* soft edges would draw a line where two tiles meet */ })
+      map.addLayer({ id: 'ly-form-buildings', type: 'fill', source: 'form-buildings', paint: ground === 'figure' ? (over ? { 'fill-color': '#e4e2d9', 'fill-antialias': false } : { 'fill-color': HEIGHT_FILL as never, 'fill-antialias': false }) : { 'fill-color': '#6e6c66', 'fill-opacity': 0.55, 'fill-antialias': false } /* soft edges would draw a line where two tiles meet */ })
     }
     if (over === 'syntax' && syntax) {
       map.addSource('form-syntax', { type: 'geojson', data: syntax.streets, attribution: `© OpenStreetMap contributors · Overture Maps ${syntax.release}` })

@@ -17,7 +17,7 @@
 import { useEffect, useRef, useState, useCallback, useMemo, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { embedCode, embedUrl } from '../lib/embed'
-import { EMBED, LANG, PLAIN, t } from '../lib/embed-words'
+import { EMBED, LANG, PLAIN, say, t, type EmbedLang } from '../lib/embed-words'
 import { Map as MapLibreMap, ScaleControl } from 'maplibre-gl'
 import { CITIES, groupCitiesByRegion, type CityConfig, type BasemapId } from '../config/cities'
 import { useCityStore } from '../store/cityStore'
@@ -33,6 +33,12 @@ import { freshnessLabel } from '../lib/freshness'
 import { BUILDINGS_FROM_ZOOM, coverageLine, keepCity3D, wireBuildingPopup } from '../lib/city-3d'
 import { FORM_WINDOW_M, fetchFormBuildings, fetchFormGreen, squareAround, type FormBuildings, type FormGreen } from '../data/city-form'
 import { fetchCityStops, MAX_MINUTES, WALK_M_PER_MIN, type CityStops, type CityWalk } from '../data/city-walk'
+import { fetchCityNeeds, NEED_LABEL, reachedWithin, type CityNeeds } from '../data/city-needs'
+import { copy } from '../lib/compare-copy'
+import { cookedGeoJSON, downloadBlob, readCityCooked } from '../lib/cooked-export'
+import { HEIGHT_BANDS, heightBandCounts } from '../lib/height-bands'
+import { methodNote, NOTE_LANGS, type NoteLang } from '../lib/method-notes'
+import { panePng, type PngLegendItem } from '../lib/pane-png'
 import { fetchFleet, FLEETS, follow, pace, type Track } from '../data/live-fleet'
 import { CitySearch } from './CitySearch'
 import { isSite, rootId, siteCity } from '../lib/typed-cities'
@@ -316,7 +322,7 @@ const feedEnvelope = (fetchedAt: number | null | undefined, ttlMs: number): stri
 /** The one entry in a map's city menu that is not a city. */
 const TYPE = '__type'
 
-interface CityForm { buildings?: FormBuildings | null; green?: FormGreen | null; walk?: CityWalk | null; stops?: CityStops | null; shade?: CityShade | null; syntax?: CitySyntax | null }
+interface CityForm { buildings?: FormBuildings | null; green?: FormGreen | null; walk?: CityWalk | null; stops?: CityStops | null; shade?: CityShade | null; syntax?: CitySyntax | null; needs?: CityNeeds | null | false }
 
 function useCityForm(city: CityConfig, ground: Ground | null, over: Structure | null, solids: boolean): CityForm & { retry: () => void } {
   const [form, setForm] = useState<{ key: string } & CityForm>({ key: '' })
@@ -326,12 +332,13 @@ function useCityForm(city: CityConfig, ground: Ground | null, over: Structure | 
     let live = true
     const keep = (part: CityForm) => { if (live) setForm((f) => ({ ...(f.key === key ? f : { key }), ...part })) }
     // What failed before is being asked for again: say so, not that it failed.
-    setForm((f) => ({ ...f, buildings: f.buildings ?? undefined, green: f.green ?? undefined, walk: f.walk ?? undefined, stops: f.stops ?? undefined, shade: f.shade ?? undefined, syntax: f.syntax ?? undefined }))
+    setForm((f) => ({ ...f, buildings: f.buildings ?? undefined, green: f.green ?? undefined, walk: f.walk ?? undefined, stops: f.stops ?? undefined, shade: f.shade ?? undefined, syntax: f.syntax ?? undefined, needs: f.needs ?? undefined }))
     // The streets a walk is made of are quick: they get the line to themselves
     // first. Space syntax reads far more, so its ground does not wait for it.
     const streets = over === 'move' ? fetchCityWalk(city).then((walk) => keep({ walk }), () => keep({ walk: null })) : Promise.resolve()
     if (over === 'syntax') fetchCitySyntax(city).then((syntax) => keep({ syntax }), () => keep({ syntax: null }))
     if (over === 'move') fetchCityStops(city).then((stops) => keep({ stops }), () => keep({ stops: null }))
+    if (over === 'move') streets.then(() => fetchCityWalk(city).catch(() => null)).then((walk) => fetchCityNeeds(city, walk)).then((needs) => keep({ needs }), () => keep({ needs: null }))
     if (ground === 'shade') streets.then(() => fetchCityShade(city)).then((shade) => keep({ shade }), () => keep({ shade: null }))
     else if (ground || solids) streets.then(() => fetchFormBuildings(city)).then((buildings) => keep({ buildings }), () => keep({ buildings: null }))
     if (ground === 'figure' || ground === 'green') fetchFormGreen(city).then((green) => keep({ green }), () => keep({ green: null }))
@@ -455,35 +462,57 @@ const otherHeights = (c: NonNullable<CityForm['buildings']>['coverage']) => t('B
 })
 
 /** The same line in Thai or Chinese: every caveat the English one carries. */
-function otherLine(lens: FormLens, { buildings: b, green: g, walk: w, shade: d, syntax: x }: CityForm, tilted: boolean, city: CityConfig, live: Live | null, flow: Flow): string {
+function needsLine(needs: CityNeeds | null | false | undefined, walk: CityWalk | null | undefined, lang: EmbedLang, brief = false): string {
+  if (needs === false) return ''
+  if (needs === undefined) return copy(lang, 'Reading daily needs…')
+  if (needs === null) return copy(lang, 'Daily needs could not be read.')
+  const five = reachedWithin(needs.readings, 5), ten = reachedWithin(needs.readings, 10)
+  const list = needs.readings.filter((r) => !brief || r.mapped === 0 || (walk != null && r.minutes === null)).map((r) => {
+    const name = copy(lang, NEED_LABEL[r.id])
+    if (r.mapped === 0) return `${name} ${copy(lang, 'none mapped')}`
+    if (walk == null || r.minutes === null) return walk == null ? `${name} —` : `${name} ${copy(lang, 'not reached in 12 min')}`
+    return `${name} ${r.minutes < 10 ? r.minutes.toFixed(1) : Math.round(r.minutes)} ${copy(lang, 'min')}`
+  }).join(' · ')
+  return `${copy(lang, 'Daily needs')} ${copy(lang, '5 min')} ${copy(lang, '{n} of {k}', five)} · ${copy(lang, '10 min')} ${copy(lang, '{n} of {k}', ten)}. ${list}`
+}
+
+function heightLine(b: FormBuildings, lang: EmbedLang): string {
+  const counts = heightBandCounts(b.footprints.features)
+  return HEIGHT_BANDS.map((band) => `${copy(lang, band.label)} ${counts[band.id].toLocaleString('en')}`).join(' · ')
+}
+
+function otherLine(lens: FormLens, { buildings: b, green: g, walk: w, shade: d, syntax: x, needs }: CityForm, tilted: boolean, city: CityConfig, live: Live | null, flow: Flow, lang: EmbedLang = LANG, brief = false): string {
   const from = lens === 'shade' ? d : lens === 'move' ? w : lens === 'syntax' ? x : lens === 'green' ? g : b
-  if (!from) return t(from === undefined ? 'Reading map data…' : 'No data came back.')
+  const tx = (english: string, fill?: Record<string, string | number>) => say(lang, english, fill)
+  if (!from) return tx(from === undefined ? 'Reading map data…' : 'No data came back.')
   const n = (v: number) => v.toLocaleString('en')
   if (lens === 'shade' && d) {
     const c = d.coverage, guessed = c.satellite + (c.estimated ?? 0)
-    return [d.known < 0.5 ? t('Too few heights here to give a shade figure.') : '',
-      t(guessed ? '{a} of {b} buildings have a height, {c} of them estimated.' : '{a} of {b} buildings have a height.', { a: n(c.total - c.unknown), b: n(c.total), c: n(guessed) }),
-      c.unknown ? t('The other {a}, grey, are assumed to be low houses of {n} m.', { a: n(c.unknown), n: LOW_HOUSE_M }) : '',
-      t('Trees, hills and buildings outside the square are left out.')].filter(Boolean).join(' ')
+    return [d.known < 0.5 ? tx('Too few heights here to give a shade figure.') : '',
+      tx(guessed ? '{a} of {b} buildings have a height, {c} of them estimated.' : '{a} of {b} buildings have a height.', { a: n(c.total - c.unknown), b: n(c.total), c: n(guessed) }),
+      c.unknown ? tx('The other {a}, grey, are assumed to be low houses of {n} m.', { a: n(c.unknown), n: LOW_HOUSE_M }) : '',
+      tx('Trees, hills and buildings outside the square are left out.')].filter(Boolean).join(' ')
   }
-  const heights = tilted && b ? ` ${t(b.coverage.estimated ? 'Heights for {a} of {b} buildings ({c} estimated), the rest flat.' : 'Heights for {a} of {b} buildings, the rest flat.', { a: n(b.count - b.coverage.unknown), b: n(b.count), c: n(b.coverage.estimated ?? 0) })}` : ''
-  if (lens === 'syntax') return t(flow === 'to' ? 'A model, not a count. Colour: how little turning leads to a street from about 800 m around. Dots still walk through.' : 'A model, not a count: dots walk the ways with the least turning, about 800 m.')
+  const heights = tilted && b ? ` ${tx(b.coverage.estimated ? 'Heights for {a} of {b} buildings ({c} estimated), the rest flat.' : 'Heights for {a} of {b} buildings, the rest flat.', { a: n(b.count - b.coverage.unknown), b: n(b.count), c: n(b.coverage.estimated ?? 0) })}` : ''
+  if (lens === 'syntax') return tx(flow === 'to' ? 'A model, not a count. Colour: how little turning leads to a street from about 800 m around. Dots still walk through.' : 'A model, not a count: dots walk the ways with the least turning, about 800 m.')
   if (lens === 'move') {
-    const moving = live && !live.failed ? ` ${t({ transit: 'White or black dots: buses, trams.', bikes: 'White or black dots: bikes to hire.', taxis: 'White or black dots: free taxis.' }[FLEETS[rootId(city.id)].kind])}` : ''
-    return t('Amber: reached on foot. Grey: not reached in time. Ring: with nothing in the way. Small circles: stops.') + (w ? drawnWalk(w) : '') + moving + heights
+    const moving = live && !live.failed ? ` ${tx({ transit: 'White or black dots: buses, trams.', bikes: 'White or black dots: bikes to hire.', taxis: 'White or black dots: free taxis.' }[FLEETS[rootId(city.id)].kind])}` : ''
+    return `${tx('Amber: reached on foot. Grey: not reached in time. Ring: with nothing in the way. Small circles: stops.')}${w ? drawnWalk(w, lang) : ''}${moving} ${needsLine(needs, w, lang, brief)}${heights}`
   }
-  if (lens === 'green') return t(b === null ? 'Dark: trees. Light: grass, shrubs. ESA 2021. No building outlines.' : 'Dark: trees. Light: grass, shrubs. Near: 300 m from 0.5 ha of green. ESA 2021, Overture Maps.') + heights
-  return [b && b.tracedPct >= 1 ? t('{p}% traced by machine.', { p: Math.round(b.tracedPct) }) : '',
+  if (lens === 'green') return tx(b === null ? 'Dark: trees. Light: grass, shrubs. ESA 2021. No building outlines.' : 'Dark: trees. Light: grass, shrubs. Near: 300 m from 0.5 ha of green. ESA 2021, Overture Maps.') + heights
+  return [b && b.tracedPct >= 1 ? tx('{p}% traced by machine.', { p: Math.round(b.tracedPct) }) : '',
     `OpenStreetMap, Overture Maps, ${b ? new Date(b.coverage.osmDate).toLocaleDateString(DATES, { month: 'short', year: 'numeric', timeZone: 'UTC' }) : ''}.`,
-    g === null ? t('No land cover data.') : ''].filter(Boolean).join(' ') + heights
+    b ? heightLine(b, lang) : '',
+    g === null ? tx('No land cover data.') : ''].filter(Boolean).join(' ') + heights
 }
 
 /** The figure is the typical start's; said only where the one walk on the map is not typical. */
-const drawnWalk = (w: CityWalk) => (w.drawn[10] < w.reachLow[10] || w.drawn[10] > w.reachHigh[10] ? ` ${t('The walk drawn, from the exact centre, reaches {p}% in 10 min.', { p: Math.round(w.drawn[10]) })}` : '')
+const drawnWalk = (w: CityWalk, lang: EmbedLang) => (w.drawn[10] < w.reachLow[10] || w.drawn[10] > w.reachHigh[10] ? ` ${say(lang, 'The walk drawn, from the exact centre, reaches {p}% in 10 min.', { p: Math.round(w.drawn[10]) })}` : '')
 
 /** One line on the map: where the drawing comes from and what it leaves out. */
-function formLine(lens: FormLens, { buildings: b, green: g, walk: w, shade: d, syntax: x }: CityForm, tilted: boolean, city: CityConfig, live: Live | null, paper: boolean, flow: Flow): string {
-  if (LANG !== 'en') return otherLine(lens, { buildings: b, green: g, walk: w, shade: d, syntax: x }, tilted, city, live, flow)
+function formLine(lens: FormLens, form: CityForm, tilted: boolean, city: CityConfig, live: Live | null, paper: boolean, flow: Flow, lang: EmbedLang = LANG, brief = false): string {
+  const { buildings: b, green: g, walk: w, shade: d, syntax: x, needs } = form
+  if (lang !== 'en') return otherLine(lens, form, tilted, city, live, flow, lang, brief)
   if (lens === 'shade') {
     if (!d) return d === undefined ? 'Reading building heights…' : 'No building heights came back. Nothing is drawn.'
     const c = d.coverage, n = (v: number) => v.toLocaleString('en'), guessed = c.satellite + (c.estimated ?? 0)
@@ -497,22 +526,22 @@ function formLine(lens: FormLens, { buildings: b, green: g, walk: w, shade: d, s
     const ink = paper ? 'Black' : 'White'
     const black = live && !live.failed ? { transit: ` ${ink}: buses, trams.`, bikes: ` ${ink}: bikes to hire.`, taxis: ` ${ink}: free taxis.` }[FLEETS[rootId(city.id)].kind] : ''
     return (w === undefined ? 'Reading the street network…' : w === null ? 'No street network came back.'
-      : `Amber: reached on foot. Grey: not reached in time. Ring: with nothing in the way. Small circles: stops.${drawnWalk(w)}${black}`) + heights
+      : `Amber: reached on foot. Grey: not reached in time. Ring: with nothing in the way. Small circles: stops.${drawnWalk(w, lang)}${black} ${needsLine(needs, w, lang, brief)}`) + heights
   }
   if (lens === 'green') return (g === undefined ? 'Reading the satellite land cover…' : g === null ? 'No land cover data came back.'
     : b === null ? 'Dark: trees. Light: grass, shrubs. ESA 2021. No building outlines.'
       : 'Dark: trees. Light: grass, shrubs. Near: 300 m from 0.5 ha of green. ESA 2021, Overture Maps.') + heights
   return (b === undefined ? 'Reading building outlines…' : b === null ? 'No building outlines came back. Nothing is drawn.'
-    : `${b.tracedPct >= 1 ? `${Math.round(b.tracedPct)}% traced by machine. ` : ''}OpenStreetMap, Overture Maps, ${new Date(b.coverage.osmDate).toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' })}.${heights}`)
+    : `${b.tracedPct >= 1 ? `${Math.round(b.tracedPct)}% traced by machine. ` : ''}OpenStreetMap, Overture Maps, ${new Date(b.coverage.osmDate).toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' })}. ${heightLine(b, lang)}.${heights}`)
     + (g === null ? ' No land cover data.' : '')
 }
 
 /** The same for a ground with something on top of it: what the line above leaves unsaid. */
-function groundLine(ground: Ground | null, form: CityForm, city: CityConfig): string {
+function groundLine(ground: Ground | null, form: CityForm, city: CityConfig, lang: EmbedLang = LANG): string {
   if (!ground) return ''
   const whole = ground === 'shade' ? !!form.shade && form.shade.known >= 0.5 : !!form.buildings && !!form.green
-  if (!whole) return ` ${formLine(ground, form, false, city, null, true, 'through')}`
-  if (LANG !== 'en') return ground === 'shade' && form.shade ? ` ${otherLine('shade', form, false, city, null, 'through')}` : ''
+  if (!whole) return ` ${formLine(ground, form, false, city, null, true, 'through', lang)}`
+  if (lang !== 'en') return ground === 'shade' && form.shade ? ` ${otherLine('shade', form, false, city, null, 'through', lang)}` : ''
   return ground === 'shade' && form.shade ? ` Heights for ${(form.shade.coverage.total - form.shade.coverage.unknown).toLocaleString('en')} of ${form.shade.coverage.total.toLocaleString('en')} buildings${form.shade.coverage.satellite + (form.shade.coverage.estimated ?? 0) ? ', some estimated' : ''}. Grey buildings: assumed ${LOW_HOUSE_M} m.` : ''
 }
 
@@ -521,7 +550,7 @@ function groundLine(ground: Ground | null, form: CityForm, city: CityConfig): st
 // ─────────────────────────────────────────────────────────────────────────────
 export function CompareMapPane({
   state, onChange, onRemove, onExplore, cities, tokenAvailable, index, canRemove, trafficOn, live, liveLoading, cityElement, ground, over, flow, minutes, hour, weather, around = 'streets', isPrimary,
-  view3d, viewFor, onHome, onCity, sky, onMap, onPaneReadout, highlighted, cooperative, walkInstead,
+  view3d, viewFor, onHome, onCity, sky, onMap, onPaneReadout, highlighted, cooperative, walkInstead, noteLang,
 }: {
   state:          PaneState
   onChange:       (next: PaneState) => void
@@ -561,7 +590,9 @@ export function CompareMapPane({
   cooperative?:   boolean
   /** The walk with imagined links, shown in place of the real one. */
   walkInstead?:   CityWalk | null
+  noteLang?:      NoteLang
 }) {
+  const lineLang: EmbedLang = noteLang ?? LANG
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef       = useRef<MapLibreMap | null>(null)
   const curBasemap   = useRef(state.basemap)
@@ -597,7 +628,7 @@ export function CompareMapPane({
   const paper = ground !== null
   const study = ground || formLens ? FORM_WINDOW_M : cityElement ? STUDY_WINDOW_M : null
   const real = useCityForm(city, ground, over, view3d && !city.buildings3dUrl)
-  const form = walkInstead ? { ...real, walk: walkInstead } : real
+  const form = walkInstead ? { ...real, walk: walkInstead, needs: false as const } : real
   const fleet = useFleet(rootId(city.id), formLens === 'move')
   const when = useMemo(() => (ground === 'shade' ? atLocalHour(city.timezone, hour) : new Date()), [ground, hour, city, view3d])
   const sun = useMemo(() => sunAt(when, city.center), [when, city])
@@ -620,11 +651,12 @@ export function CompareMapPane({
       stops: form.stops,
       shade: form.shade,
       syntax: form.syntax,
+      needs: form.needs || undefined,
       fleetSummary,
       image,
       whole,
     })
-  }, [city.id, form.buildings, form.green, form.walk, form.stops, form.shade, form.syntax, fleetSummary, image, whole, onPaneReadout])
+  }, [city.id, form.buildings, form.green, form.walk, form.stops, form.shade, form.syntax, form.needs, fleetSummary, image, whole, onPaneReadout])
   // The square stays whole when the pane changes size or tilts, unless the
   // reader has moved the map: then it is theirs.
   refit.current = () => {
@@ -662,6 +694,7 @@ export function CompareMapPane({
       locale: cooperative ? Object.fromEntries(Object.entries({ WindowsHelpText: 'Use ctrl + scroll to zoom the map', MacHelpText: 'Use ⌘ + scroll to zoom the map', MobileHelpText: 'Use two fingers to move the map' })
         .map(([k, v]) => [`CooperativeGesturesHandler.${k}`, t(v)])) : undefined,
       attributionControl: { compact: true },
+      canvasContextAttributes: { preserveDrawingBuffer: true },
     })
     mapRef.current = map
     keepNamesSingle(map)
@@ -983,7 +1016,7 @@ export function CompareMapPane({
     : !live?.weather ? (liveLoading || !live ? 'Reading the weather… ' : 'No weather reading came back. ')
       : `Now: ${falling ? WEATHER_NAME[falling] : 'nothing falling'}, ${Math.round(live.weather.temp)} °C. Open-Meteo. `}</span>
   const again = Object.values(form).some((part) => part === null) && <button type="button" onClick={form.retry}>{t('Try again')}</button>
-  const beneath = groundLine(ground, form, city)
+  const beneath = groundLine(ground, form, city, lineLang)
   /** The city's name is its menu: the header says which city, and changes it. */
   const docked = !!formLens || !cityElement
   const name = (
@@ -1100,7 +1133,7 @@ export function CompareMapPane({
 
       {(formLens || (view3d && !cityElement)) && <p className={`split-pane-heights ${formLens ? 'split-pane-heights--form' : ''} ${folds && !noteOpen ? 'split-pane-heights--folded' : ''}`}>
         {weatherNote}
-        <span>{formLens ? formLine(formLens, form, view3d && ground !== 'shade', city, fleet, paper, flow) + (over ? groundLine(ground, form, city) : '')
+        <span lang={lineLang === 'zh' ? 'zh-Hans' : lineLang}>{formLens === 'figure' && form.buildings && !over ? <span className="height-key">{HEIGHT_BANDS.map((b) => <i key={b.id} style={{ background: b.ink }} title={copy(lineLang, b.label)} />)}</span> : null}{formLens ? formLine(formLens, form, view3d && ground !== 'shade', city, fleet, paper, flow, lineLang, typeof matchMedia === 'function' && matchMedia('(max-width: 600px)').matches) + (over ? groundLine(ground, form, city, lineLang) : '')
           : city.buildings3dUrl || outlines ? (near || outlines ? (LANG !== 'en' && outlines ? otherHeights(outlines.coverage) : coverageLine(city, outlines)) : 'Zoom in to see buildings.')
           : outlines === undefined ? t('Reading building outlines…') : t('No building outlines came back. Terrain only.')}</span>
         {again}
@@ -1221,6 +1254,9 @@ export function SplitCompare() {
   const [syncLens, setSyncLens] = useState(true)
   // Map-first: the notes rail is open on wide screens, tucked away on phones.
   const [notesOpen, setNotesOpen] = useState(() => window.innerWidth >= 768 && !matchMedia('(max-width: 1100px) and (orientation: landscape)').matches)
+  const [noteLang, setNoteLang] = useState<NoteLang>(LANG === 'th' || LANG === 'zh' ? LANG : 'en')
+  const [methodOpen, setMethodOpen] = useState(false)
+  const [taking, setTaking] = useState<'geojson' | 'png' | null>(null)
   const [liveByCity, setLiveByCity] = useState<Record<string, CompareSnapshot>>({})
   const [liveLoading, setLiveLoading] = useState(false)
   const [xMetric, setXMetric] = useState<CompareMetricId>('green')
@@ -1256,6 +1292,7 @@ export function SplitCompare() {
         cur.stops === data.stops &&
         cur.shade === data.shade &&
         cur.syntax === data.syntax &&
+        cur.needs === data.needs &&
         cur.fleetSummary?.[0] === data.fleetSummary?.[0] &&
         cur.fleetSummary?.[1] === data.fleetSummary?.[1] &&
         cur.fleetSummary?.[2] === data.fleetSummary?.[2] &&
@@ -1587,6 +1624,79 @@ export function SplitCompare() {
     return () => { cancelled = true }
   }, [primaryCity.id, measured])
 
+  const takeButtons = (<>
+        <button
+          type="button"
+          className={`split-count-btn ${methodOpen ? 'split-count-btn--active' : ''}`}
+          aria-pressed={methodOpen}
+          aria-expanded={methodOpen}
+          title={copy(noteLang, 'What this lens measures')}
+          onClick={() => setMethodOpen((v) => !v)}
+        >Method</button>
+
+        <button
+          type="button"
+          className="split-count-btn"
+          disabled={!!taking}
+          title={copy(noteLang, 'Take GeoJSON')}
+          aria-label="GeoJSON"
+          onClick={() => {
+            setTaking('geojson')
+            void Promise.all(selectedCities.map(readCityCooked)).then((rows) => {
+              const geo = cookedGeoJSON(rows, new Date().toLocaleDateString('en-CA'))
+              downloadBlob(new Blob([JSON.stringify(geo)], { type: 'application/geo+json' }), `cityhub-${selectedCities.map((c) => c.id).join('-')}.geojson`)
+            }).finally(() => setTaking(null))
+          }}
+        >{taking === 'geojson' ? '…' : <><span className="nav-long">GeoJSON</span><span className="nav-short">JSON</span></>}</button>
+
+        <button
+          type="button"
+          className="split-count-btn"
+          disabled={!!taking}
+          title={copy(noteLang, 'Take PNG')}
+          onClick={() => {
+            setTaking('png')
+            void (async () => {
+              for (const pane of panes) {
+                const map = maps.current.get(pane.id)
+                const city = cities.find((c) => c.id === pane.cityId)
+                if (!map || !city) continue
+                const data = paneDataByCity[city.id] ?? {}
+                const legend: PngLegendItem[] = formLens === 'figure' && data.buildings
+                  ? HEIGHT_BANDS.map((b) => ({ ink: b.ink, label: `${copy(noteLang, b.label)} ${heightBandCounts(data.buildings!.footprints.features)[b.id]}` }))
+                  : formLens === 'move'
+                    ? [{ ink: '#945200', label: copy(noteLang, '5 min') }, { ink: '#cc7700', label: copy(noteLang, '10 min') }, { ink: '#d6d4cc', label: copy(noteLang, 'not reached in 12 min') }]
+                    : []
+                const credit = formLens ? formLine(formLens, data, false, city, null, !!ground, flow, noteLang) : `© OpenStreetMap · ${city.name}`
+                const blob = await panePng(map, { title: `${city.name} · ${methodNote(formLens ?? (cityElement ? 'image' : 'sat'), noteLang).lens}`, legend, credit, paper: !!ground })
+                downloadBlob(blob, `cityhub-${city.id}.png`)
+                await new Promise((ok) => setTimeout(ok, 400))
+              }
+            })().finally(() => setTaking(null))
+          }}
+        >{taking === 'png' ? '…' : 'PNG'}</button>
+  </>)
+  const shareButtons = (<>
+        <button
+          type="button"
+          className="split-count-btn split-embed-btn"
+          onClick={() => {
+            const code = selectedCities.map((c) => embedCode(c, { ground, over, is3d: view3d, flow, min: minutes, hour, el: cityElement })).join('\n')
+            const said = (word: string) => { setEmbedCopied(word); setTimeout(() => setEmbedCopied(null), 2000) }
+            Promise.resolve(navigator.clipboard.writeText(code)).then(() => said(`${selectedCities.length} COPIED`), () => said('COPY FAILED'))
+          }}
+          title="Copy the lines that show these cities, with these layers, on your own page"
+        >{embedCopied ?? 'EMBED'}</button>
+
+        <button
+          type="button"
+          className={`split-count-btn split-share-btn ${shareCopied ? 'split-count-btn--active' : ''}`}
+          onClick={shareCompare}
+          aria-label="Share this comparison view"
+          title="Copy a link to this exact comparison"
+        >{shareCopied ? 'COPIED' : 'SHARE'}</button>
+  </>)
+
   const inBar = (bar: React.ReactElement) => (wide && slot ? (explorerCityId ? null : createPortal(bar, slot)) : bar)
 
   return (
@@ -1627,11 +1737,12 @@ export function SplitCompare() {
           <button type="button" className="city-image-mode" aria-label="Walk" onClick={() => { setMinutes(1); setWalking(true) }} title="Set off from every centre at once"><span aria-hidden="true">▶</span> Walk</button>
           <div className="walk-ruler">
             {Array.from({ length: MAX_MINUTES }, (_, i) => i + 1).map((m) => (
-              <span key={m} aria-hidden="true" data-on={m <= minutes} style={m <= minutes ? { background: walkInk(m, !!ground), color: ground && m < 9 ? '#fff' : '#04060b' } : undefined}>{m}</span>
+              <span key={m} aria-hidden="true" data-on={m <= minutes} data-mark={m === 5 || m === 10 ? m : undefined} style={m <= minutes ? { background: walkInk(m, !!ground), color: ground && m < 9 ? '#fff' : '#04060b' } : undefined}>{m}</span>
             ))}
             <input type="range" min={1} max={MAX_MINUTES} value={minutes} aria-label="Minutes on foot" aria-valuetext={`${minutes} minutes, ${minutes * WALK_M_PER_MIN} metres`} onChange={(e) => { setWalking(false); setMinutes(Number(e.target.value)) }} />
           </div>
           <output>min<span className="nav-long">, {minutes * WALK_M_PER_MIN} m</span></output>
+          <span className="walk-stop" title={copy(noteLang, 'The walk stops at 12 minutes: 15 minutes is 1,200 m, and this 2 × 2 km square only holds 1,000 m from the centre to the edge.')}>12 min · 15 n/a</span>
         </div>}
         {over === 'syntax' && <div className="flow-pick" role="group" aria-label="Movement along each street, or to it">
           <button type="button" className="city-image-mode" aria-pressed={flow === 'through'} title="Choice: how many ways between other streets pass along this one" onClick={() => setFlow('through')}>Through</button>
@@ -1655,6 +1766,17 @@ export function SplitCompare() {
           </select>
         </label>}
       </div>
+      {methodOpen && (() => {
+        const note = methodNote(formLens ?? (cityElement ? 'image' : 'sat'), noteLang)
+        return (
+          <div className="method-note" lang={noteLang === 'zh' ? 'zh-Hans' : noteLang}>
+            <div className="method-note-langs" role="group" aria-label="Method note language">
+              {NOTE_LANGS.map((l) => <button key={l.id} type="button" className="city-image-mode" aria-pressed={noteLang === l.id} onClick={() => setNoteLang(l.id)}>{l.label}</button>)}
+            </div>
+            <p><strong>{note.lens}.</strong> {copy(noteLang, 'Measured')}: {note.measured} {copy(noteLang, 'Scale')}: {note.scale} {copy(noteLang, 'Cannot say')}: {note.cannot}</p>
+          </div>
+        )
+      })()}
       {measured && <CityFormPanel city={primaryCity} image={formImage} error={formError} />}
       {/* Provenance, not chrome. This line says what the overlay is and how far
           to trust it ("OSM proxies; coverage varies"), so it must not depend on
@@ -1698,6 +1820,7 @@ export function SplitCompare() {
             onMap={onMap}
             onPaneReadout={onPaneReadout}
             highlighted={highlightedCityId === pane.cityId}
+            noteLang={noteLang}
           />
         ))}
       </div>
@@ -1795,6 +1918,8 @@ export function SplitCompare() {
           >▦ TRAFFIC</button>
         )}
 
+        {!(wide && slot) && takeButtons}
+
         <button
           type="button"
           className={`split-count-btn split-notes-btn ${notesOpen ? 'split-count-btn--active' : ''}`}
@@ -1803,24 +1928,16 @@ export function SplitCompare() {
           title="Show or hide comparison diagrams (N)"
         >DIAGRAMS</button>
 
-        <button
-          type="button"
-          className="split-count-btn split-embed-btn"
-          onClick={() => {
-            const code = selectedCities.map((c) => embedCode(c, { ground, over, is3d: view3d, flow, min: minutes, hour, el: cityElement })).join('\n')
-            const said = (word: string) => { setEmbedCopied(word); setTimeout(() => setEmbedCopied(null), 2000) }
-            Promise.resolve(navigator.clipboard.writeText(code)).then(() => said(`${selectedCities.length} COPIED`), () => said('COPY FAILED'))
-          }}
-          title="Copy the lines that show these cities, with these layers, on your own page"
-        >{embedCopied ?? 'EMBED'}</button>
-
-        <button
-          type="button"
-          className={`split-count-btn split-share-btn ${shareCopied ? 'split-count-btn--active' : ''}`}
-          onClick={shareCompare}
-          aria-label="Share this comparison view"
-          title="Copy a link to this exact comparison"
-        >{shareCopied ? 'COPIED' : 'SHARE'}</button>
+        {wide && slot ? <>
+          <button type="button" className="split-count-btn" popoverTarget="split-take" onClick={(e) => {
+            const menu = document.getElementById('split-take')!
+            menu.style.left = `${e.currentTarget.getBoundingClientRect().left}px`
+          }}>Export ▾</button>
+          <div id="split-take" popover="auto" className="split-take">
+            {takeButtons}
+            {shareButtons}
+          </div>
+        </> : shareButtons}
 
         <button
           className="split-toolbar-btn split-toolbar-btn--exit"
