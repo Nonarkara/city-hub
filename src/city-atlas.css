@@ -558,3 +558,6 @@
 .walk-ruler input::-moz-range-thumb { height: 32px; }
 @media (min-width: 961px) { .city-image-nav select.around-pick { width: 96px; } }
 @media (max-width: 600px) { .city-image-nav select.around-pick { width: 60px; } }
+/* Framed in someone's page: a wheel or swipe over the map must carry on to that page.
+   The app's own `overscroll-behavior: none` otherwise traps the reader in the frame. */
+html:has(.embed), html:has(.embed) body { overscroll-behavior: auto; }
