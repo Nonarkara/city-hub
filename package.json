@@ -40,6 +40,7 @@
     "check": "npm run check:slop",
     "bake:measures": "node scripts/bake-measures.mjs",
     "bake:places": "node scripts/bake-places.mjs",
+    "bake:terrain": "node scripts/bake-terrain.mjs",
     "bake:walks": "node scripts/bake-walks.mjs",
     "check:walks": "node scripts/check-walks.mjs",
     "verify": "npm run build && npm test && npm run check",

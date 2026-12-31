@@ -468,6 +468,14 @@
 .split-toolbar--top button:focus-visible { outline: 1px solid var(--amber); outline-offset: -2px; }
 /* Export menu: a native popover, so the top bar never clips it. */
 .split-take:popover-open { display: grid; position: fixed; top: 44px; margin: 0; padding: 4px; min-width: 160px; border: 1px solid var(--line); border-radius: 0; background: #101010; }
+.cad-panel { position: fixed; z-index: 100; left: 12px; bottom: 64px; width: min(320px, calc(100% - 24px)); padding: 10px 12px; border: 1px solid var(--line); background: #101010; color: var(--fg); font: 13px/1.45 var(--font-body); }
+.cad-panel[lang="th"] { font-family: var(--font-thai); line-height: 1.5; }
+.cad-panel ul { margin: 6px 0; padding-left: 1.1em; }
+.cad-panel fieldset { border: 0; margin: 6px 0; padding: 0; }
+.cad-panel label { display: block; margin: 2px 0; }
+.cad-actions { display: flex; gap: 8px; margin-top: 8px; }
+.cad-actions button { min-height: 36px; padding: 0 10px; border: 1px solid var(--line); background: none; color: var(--fg); }
+.cad-live { min-height: 1.2em; color: var(--cmp-quiet); }
 .split-toolbar--top .split-take button { text-align: left; white-space: nowrap; }
 .split-toolbar--top .split-take .nav-long { display: inline; }
 .split-toolbar--top .split-take .nav-short { display: none; }

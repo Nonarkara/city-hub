@@ -37,6 +37,10 @@ import { fetchCityStops, MAX_MINUTES, WALK_M_PER_MIN, type CityStops, type CityW
 import { fetchCityNeeds, NEED_LABEL, reachedWithin, type CityNeeds } from '../data/city-needs'
 import { copy } from '../lib/compare-copy'
 import { cookedGeoJSON, downloadBlob, readCityCooked } from '../lib/cooked-export'
+import { buildPlaceDxfAsync, cadZipName, packCadZip, type VerticalMode } from '../lib/cad-export'
+import { fetchPlaceTerrain, type PlaceTerrain } from '../lib/terrain-load'
+import { keepContours } from '../lib/contour-layers'
+import { TERRAIN_LABEL } from '../lib/terrain-contours'
 import { HEIGHT_BANDS, heightBandCounts } from '../lib/height-bands'
 import { methodNote, NOTE_LANGS, type NoteLang } from '../lib/method-notes'
 import { panePng, type PngLegendItem } from '../lib/pane-png'
@@ -562,7 +566,7 @@ function groundLine(ground: Ground | null, form: CityForm, city: CityConfig, lan
 // ─────────────────────────────────────────────────────────────────────────────
 export function CompareMapPane({
   state, onChange, onRemove, onExplore, cities, tokenAvailable, index, canRemove, trafficOn, live, liveLoading, cityElement, ground, over, flow, minutes, hour, weather, around = 'streets', isPrimary,
-  view3d, viewFor, onHome, onCity, sky, onMap, onPaneReadout, highlighted, cooperative, walkInstead, noteLang, widest = 0,
+  view3d, viewFor, onHome, onCity, sky, onMap, onPaneReadout, highlighted, cooperative, walkInstead, noteLang, widest = 0, contours = false, onTerrain,
 }: {
   state:          PaneState
   onChange:       (next: PaneState) => void
@@ -605,6 +609,9 @@ export function CompareMapPane({
   noteLang?:      NoteLang
   /** Metres across the widest square among linked maps: one scale has to hold it. */
   widest?:        number
+  /** Contour overlay. Off unless Compare asks; embeds stay unchanged. */
+  contours?:      boolean
+  onTerrain?:     (cityId: string, terrain: PlaceTerrain | null | undefined) => void
 }) {
   const lineLang: EmbedLang = noteLang ?? LANG
   const containerRef = useRef<HTMLDivElement>(null)
@@ -658,6 +665,7 @@ export function CompareMapPane({
   const outlines = ground === 'shade' ? form.shade : ground || !city.buildings3dUrl ? form.buildings : undefined
   // A long note takes one line of the map until it is asked for.
   const [noteOpen, setNoteOpen] = useState(false)
+  const [terrain, setTerrain] = useState<PlaceTerrain | null | undefined>(undefined)
   const [typing, setTyping] = useState(false)
   const folds = formLens && ground === 'shade' ? !!form.shade : !formLens && (!!city.buildings3dUrl || !!outlines)
   const fleetSummary = useMemo(() => (formLens === 'move' ? liveRow(city, fleet) : null), [city, fleet, formLens])
@@ -973,6 +981,20 @@ export function CompareMapPane({
   }, [ground, over, city, form.buildings, form.green, form.walk, form.stops, form.shade, form.syntax, view3d, around])
 
   useEffect(() => {
+    if (!contours || !ground) { setTerrain(undefined); onTerrain?.(city.id, undefined); return }
+    let live = true
+    setTerrain(undefined)
+    fetchPlaceTerrain(city).then((t) => { if (live) { setTerrain(t); onTerrain?.(city.id, t) } }, () => { if (live) { setTerrain(null); onTerrain?.(city.id, null) } })
+    return () => { live = false }
+  }, [contours, ground, city, onTerrain])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !contours || !ground) return
+    return keepContours(map, terrain?.contours ?? null, paper)
+  }, [contours, ground, terrain, paper])
+
+  useEffect(() => {
     if (mapRef.current && over === 'syntax') updateFlow(mapRef.current, flow, paper)
   }, [flow, over, paper])
 
@@ -1156,7 +1178,7 @@ export function CompareMapPane({
         {weatherNote}
         <span lang={lineLang === 'zh' ? 'zh-Hans' : lineLang}>{formLens === 'figure' && form.buildings && !over ? <span className="height-key">{HEIGHT_BANDS.map((b) => <i key={b.id} style={{ background: b.ink }} title={copy(lineLang, b.label)} />)}</span> : null}{formLens ? formLine(formLens, form, view3d && ground !== 'shade', city, fleet, paper, flow, lineLang, typeof matchMedia === 'function' && matchMedia('(max-width: 600px)').matches) + (over ? groundLine(ground, form, city, lineLang) : '')
           : city.buildings3dUrl || outlines ? (near || outlines ? (LANG !== 'en' && outlines ? otherHeights(outlines.coverage, city) : coverageLine(city, outlines)) : 'Zoom in to see buildings.')
-          : outlines === undefined ? t('Reading building outlines…') : t('No building outlines came back. Terrain only.')}</span>
+          : outlines === undefined ? t('Reading building outlines…') : t('No building outlines came back. Terrain only.')}{contours && ground ? ` ${terrain === undefined ? copy(lineLang, 'Reading terrain…') : terrain === null ? copy(lineLang, 'Terrain data missing') : terrain.contours.empty === 'flat' ? `${copy(lineLang, 'No contour lines at this interval')} · ${terrain.contours.interval} m · ${copy(lineLang, TERRAIN_LABEL)}` : `${terrain.contours.interval} m · ${copy(lineLang, TERRAIN_LABEL)}${terrain.contours.partial ? ` · ${Math.round(terrain.contours.coverage * 100)}%` : ''}${terrain.contours.min != null && terrain.contours.max != null ? ` · ${Math.round(terrain.contours.min)}–${Math.round(terrain.contours.max)} m` : ''}`}` : ''}</span>
         {again}
         {folds && <button type="button" aria-expanded={noteOpen} aria-label={`What this view of ${city.name} knows`} onClick={() => setNoteOpen(!noteOpen)}>{noteOpen ? 'Less' : 'More'}</button>}
       </p>}
@@ -1244,6 +1266,8 @@ export function SplitCompare() {
   const setGround = useUIStore((s) => s.setCompareGround)
   const over      = useUIStore((s) => s.compareOver)
   const setOver   = useUIStore((s) => s.setCompareOver)
+  const contours  = useUIStore((s) => s.compareContours)
+  const setContours = useUIStore((s) => s.setCompareContours)
   const sky       = useUIStore((s) => s.compareSky)
   const setSky    = useUIStore((s) => s.setCompareSky)
   const flow      = useUIStore((s) => s.compareFlow)
@@ -1278,7 +1302,18 @@ export function SplitCompare() {
   const [notesOpen, setNotesOpen] = useState(() => window.innerWidth >= 768 && !matchMedia('(max-width: 1100px) and (orientation: landscape)').matches)
   const [noteLang, setNoteLang] = useState<NoteLang>(LANG === 'th' || LANG === 'zh' ? LANG : 'en')
   const [methodOpen, setMethodOpen] = useState(false)
-  const [taking, setTaking] = useState<'geojson' | 'png' | null>(null)
+  const [taking, setTaking] = useState<'geojson' | 'png' | 'cad' | null>(null)
+  const [cadOpen, setCadOpen] = useState(false)
+  const [cadMode, setCadMode] = useState<VerticalMode>('terrain')
+  const [cadNote, setCadNote] = useState('')
+  const [cadError, setCadError] = useState('')
+  const [cadBusy, setCadBusy] = useState(false)
+  const [terrainByCity, setTerrainByCity] = useState<Record<string, PlaceTerrain | null | undefined>>({})
+  const cadExportRef = useRef<HTMLButtonElement>(null)
+  const cadPanelRef = useRef<HTMLDivElement>(null)
+  const onTerrain = useCallback((cityId: string, terrain: PlaceTerrain | null | undefined) => {
+    setTerrainByCity((prev) => (prev[cityId] === terrain ? prev : { ...prev, [cityId]: terrain }))
+  }, [])
   const [liveByCity, setLiveByCity] = useState<Record<string, CompareSnapshot>>({})
   const [liveLoading, setLiveLoading] = useState(false)
   const [xMetric, setXMetric] = useState<CompareMetricId>('green')
@@ -1614,7 +1649,7 @@ export function SplitCompare() {
   // Esc → close
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setSplitOpen(false)
+      if (e.key === 'Escape' && !document.querySelector('.cad-panel')) setSplitOpen(false)
       const target = e.target as HTMLElement | null
       const typing = !!target && /INPUT|SELECT|TEXTAREA/.test(target.tagName)
       if ((e.key === 'n' || e.key === 'N') && !e.metaKey && !e.ctrlKey && !e.altKey && !typing) setNotesOpen((v) => !v)
@@ -1651,7 +1686,7 @@ export function SplitCompare() {
     return () => { cancelled = true }
   }, [primaryCity.id, measured])
 
-  const takeButtons = (<>
+  const methodButton = (
         <button
           type="button"
           className={`split-count-btn ${methodOpen ? 'split-count-btn--active' : ''}`}
@@ -1660,6 +1695,21 @@ export function SplitCompare() {
           title={copy(noteLang, 'What this lens measures')}
           onClick={() => setMethodOpen((v) => !v)}
         >Method</button>
+  )
+  const downloadButtons = (<>
+        <button
+          type="button"
+          className="split-count-btn"
+          disabled={!!taking}
+          title={copy(noteLang, 'CAD (DXF)')}
+          ref={cadExportRef}
+          onClick={() => {
+            document.getElementById('split-take')?.hidePopover()
+            document.getElementById('split-take-phone')?.hidePopover()
+            setCadOpen(true); setCadError(''); setCadNote('')
+            void Promise.all(selectedCities.map((city) => fetchPlaceTerrain(city).then((t) => onTerrain(city.id, t), () => onTerrain(city.id, null))))
+          }}
+        >{copy(noteLang, 'CAD (DXF)')}</button>
 
         <button
           type="button"
@@ -1694,7 +1744,9 @@ export function SplitCompare() {
                   : formLens === 'move'
                     ? [{ ink: '#945200', label: copy(noteLang, '5 min') }, { ink: '#cc7700', label: copy(noteLang, '10 min') }, { ink: '#d6d4cc', label: copy(noteLang, 'not reached in 12 min') }]
                     : []
-                const credit = formLens ? formLine(formLens, data, false, city, null, !!ground, flow, noteLang) : `© OpenStreetMap · ${city.name}`
+                const terrain = terrainByCity[city.id]
+                if (contours && terrain?.contours) legend.push({ ink: '#5b4a32', label: `${copy(noteLang, 'Contours')} ${terrain.contours.interval} m` })
+                const credit = `${formLens ? formLine(formLens, data, false, city, null, !!ground, flow, noteLang) : `© OpenStreetMap · ${city.name}`}${contours && terrain ? ` · ${terrain.packed.attribution} · ${copy(noteLang, TERRAIN_LABEL)}` : ''}`
                 const blob = await panePng(map, { title: `${city.name} · ${methodNote(formLens ?? (cityElement ? 'image' : 'sat'), noteLang).lens}`, legend, credit, paper: !!ground })
                 downloadBlob(blob, `cityhub-${city.id}.png`)
                 await new Promise((ok) => setTimeout(ok, 400))
@@ -1703,6 +1755,7 @@ export function SplitCompare() {
           }}
         >{taking === 'png' ? '…' : 'PNG'}</button>
   </>)
+  const takeButtons = <>{methodButton}{downloadButtons}</>
   const shareButtons = (<>
         <button
           type="button"
@@ -1784,6 +1837,7 @@ export function SplitCompare() {
             if (!linked) follow(panes[0].id)
           }}><span className="nav-word">Same </span>scale</button>
           <button type="button" className="city-image-mode" aria-pressed={view3d} title="Terrain, and the buildings whose height someone recorded" onClick={toggle3d}>3D</button>
+          {ground && <button type="button" className="city-image-mode" aria-pressed={contours} title={copy(noteLang, TERRAIN_LABEL)} onClick={() => setContours(!contours)}>{copy(noteLang, 'Contours')}</button>}
         </div>
         {view3d && !ground && <label className="weather-pick">
           <select title="Weather over the 3D view, beta" value={weather} aria-label="Weather over the 3D view" onChange={(e) => setWeather(e.target.value as WeatherChoice)}>
@@ -1801,6 +1855,7 @@ export function SplitCompare() {
               {NOTE_LANGS.map((l) => <button key={l.id} type="button" className="city-image-mode" aria-pressed={noteLang === l.id} onClick={() => setNoteLang(l.id)}>{l.label}</button>)}
             </div>
             <p><strong>{note.lens}.</strong> {copy(noteLang, 'Measured')}: {note.measured} {copy(noteLang, 'Scale')}: {note.scale} {copy(noteLang, 'Cannot say')}: {note.cannot}</p>
+            {contours && (() => { const t = methodNote('terrain', noteLang); return <p lang={noteLang === 'zh' ? 'zh-Hans' : noteLang}><strong>{t.lens}.</strong> {copy(noteLang, 'Measured')}: {t.measured} {copy(noteLang, 'Scale')}: {t.scale} {copy(noteLang, 'Cannot say')}: {t.cannot}</p> })()}
           </div>
         )
       })()}
@@ -1849,6 +1904,8 @@ export function SplitCompare() {
             onPaneReadout={onPaneReadout}
             highlighted={highlightedCityId === pane.cityId}
             noteLang={noteLang}
+            contours={contours && !!ground}
+            onTerrain={onTerrain}
           />
         ))}
       </div>
@@ -1946,7 +2003,13 @@ export function SplitCompare() {
           >▦ TRAFFIC</button>
         )}
 
-        {!(wide && slot) && takeButtons}
+        {!(wide && slot) && <>
+          {methodButton}
+          <button type="button" className="split-count-btn" popoverTarget="split-take-phone" aria-label={copy(noteLang, 'Export')}>{copy(noteLang, 'Export')} ▾</button>
+          <div id="split-take-phone" popover="auto" className="split-take">
+            {downloadButtons}
+          </div>
+        </>}
 
         <button
           type="button"
@@ -1960,7 +2023,7 @@ export function SplitCompare() {
           <button type="button" className="split-count-btn" popoverTarget="split-take" onClick={(e) => {
             const menu = document.getElementById('split-take')!
             menu.style.left = `${e.currentTarget.getBoundingClientRect().left}px`
-          }}>Export ▾</button>
+          }}>{copy(noteLang, 'Export')} ▾</button>
           <div id="split-take" popover="auto" className="split-take">
             {takeButtons}
             {shareButtons}
@@ -1974,6 +2037,99 @@ export function SplitCompare() {
           title="Exit split (Esc)"
         ><span className="nav-long">✕ </span>EXIT</button>
       </div>)}
+      {cadOpen && <CadPanel
+        panelRef={cadPanelRef}
+        cities={selectedCities}
+        lang={noteLang}
+        mode={cadMode}
+        setMode={setCadMode}
+        terrainByCity={terrainByCity}
+        note={cadNote}
+        error={cadError}
+        busy={cadBusy}
+        imagining={Object.values(paneDataByCity).some((d) => !!d.walk && 'what' in d.walk && !!(d.walk as { what?: unknown }).what)}
+        onClose={() => { setCadOpen(false); cadExportRef.current?.focus() }}
+        onDownload={async (allowPartial) => {
+          setCadBusy(true); setCadError(''); setTaking('cad')
+          try {
+            const exportedOn = new Date().toLocaleDateString('en-CA')
+            const files: Array<{ name: string; text: string }> = []
+            const places = []
+            const missing: string[] = []
+            for (const city of selectedCities) {
+              const cooked = await readCityCooked(city)
+              let terrain: PlaceTerrain | null = null
+              try { terrain = await fetchPlaceTerrain(city) } catch { terrain = null }
+              const complete = !!terrain?.complete
+              const mode: VerticalMode = cadMode === 'terrain' && complete ? 'terrain' : 'flat'
+              if (cadMode === 'terrain' && !complete) missing.push(`${city.name}: ${copy(noteLang, 'Terrain does not cover the whole square, so only a flat base is available and the file has no contour lines.')}`)
+              const built = await buildPlaceDxfAsync(cooked, { mode, terrain, exportedOn, includeContours: complete })
+              const any = cooked.buildings || cooked.walk || cooked.stops
+              if (!any) missing.push(`${city.name}: no mapped layers`)
+              else {
+                files.push({ name: built.meta.dxf, text: built.dxf })
+                places.push(built.meta)
+              }
+            }
+            if (!files.length) { setCadError(copy(noteLang, 'Could not build the CAD file.')); return }
+            if (missing.length && !allowPartial) { setCadNote(missing.join(' ')); return }
+            const blob = packCadZip({ files, metadata: { places, app_version: '0.9.4', export_date: exportedOn }, zipName: cadZipName(selectedCities.map((c) => c.id)) })
+            downloadBlob(blob, cadZipName(selectedCities.map((c) => c.id)))
+            setCadOpen(false)
+            cadExportRef.current?.focus()
+          } catch {
+            setCadError(copy(noteLang, 'Could not build the CAD file.'))
+          } finally {
+            setCadBusy(false); setTaking(null)
+          }
+        }}
+      />}
+    </div>
+  )
+}
+
+function CadPanel({ panelRef, cities, lang, mode, setMode, terrainByCity, note, error, busy, imagining, onClose, onDownload }: {
+  panelRef: { current: HTMLDivElement | null }
+  cities: CityConfig[]
+  lang: NoteLang
+  mode: VerticalMode
+  setMode: (m: VerticalMode) => void
+  terrainByCity: Record<string, PlaceTerrain | null | undefined>
+  note: string
+  error: string
+  busy: boolean
+  imagining: boolean
+  onClose: () => void
+  onDownload: (allowPartial: boolean) => void
+}) {
+  useEffect(() => {
+    const root = panelRef.current
+    const first = root?.querySelector<HTMLElement>('button, input, select')
+    first?.focus()
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose() } }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [panelRef, onClose])
+  const terrainReady = cities.every((c) => terrainByCity[c.id]?.complete)
+  const terrainFailed = cities.some((c) => terrainByCity[c.id] === null)
+  return (
+    <div className="cad-panel" role="dialog" aria-modal="true" aria-labelledby="cad-panel-title" ref={panelRef} lang={lang === 'zh' ? 'zh-Hans' : lang}>
+      <strong id="cad-panel-title">{copy(lang, 'CAD (DXF)')}</strong>
+      <ul>{cities.map((c) => <li key={c.id}>{c.name} · {sideOf(c)} m</li>)}</ul>
+      <fieldset>
+        <legend>{copy(lang, 'On terrain')} / {copy(lang, 'Flat base')}</legend>
+        <label><input type="radio" name="cad-mode" checked={mode === 'terrain'} disabled={!terrainReady && cities.some((c) => terrainByCity[c.id] !== undefined)} onChange={() => setMode('terrain')} /> {copy(lang, 'On terrain')}</label>
+        <label><input type="radio" name="cad-mode" checked={mode === 'flat'} onChange={() => setMode('flat')} /> {copy(lang, 'Flat base')}</label>
+      </fieldset>
+      {!terrainReady && <p>{terrainFailed ? copy(lang, 'Terrain data missing') : copy(lang, 'Terrain does not cover the whole square, so only a flat base is available and the file has no contour lines.')}</p>}
+      {imagining && <p>{copy(lang, 'CAD file contains mapped data only.')}</p>}
+      <p className="cad-live" aria-live="polite">{busy ? copy(lang, 'Reading terrain…') : error || note}</p>
+      <div className="cad-actions">
+        {note && !error ? <button type="button" onClick={() => onDownload(true)} disabled={busy}>{copy(lang, 'Download remaining layers')}</button>
+          : <button type="button" onClick={() => onDownload(false)} disabled={busy}>{copy(lang, 'Download')}</button>}
+        {error && <button type="button" onClick={() => onDownload(false)} disabled={busy}>{copy(lang, 'Retry')}</button>}
+        <button type="button" onClick={onClose}>{copy(lang, 'Cancel')}</button>
+      </div>
     </div>
   )
 }

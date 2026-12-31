@@ -46,7 +46,7 @@ function drawStreets(map: MapLibreMap) {
 
 const AROUND = ['green', 'park', 'water', 'minor', 'major', 'rail', 'road-names', 'place-names'].map((k) => `ly-around-${k}`)
 
-const LAYERS = [...AROUND, 'ly-form-window', 'ly-form-sheet', 'ly-form-water', 'ly-form-cover', 'ly-form-buildings', 'ly-form-shade', 'ly-form-roofs', 'ly-form-rails', 'ly-form-syntax', 'ly-form-streets', 'ly-form-gain', 'ly-form-ring', 'ly-form-link', 'ly-form-stops', 'ly-form-start', 'ly-form-trails', 'ly-form-fleet', 'ly-form-frame']
+const LAYERS = [...AROUND, 'ly-form-window', 'ly-form-sheet', 'ly-form-water', 'ly-form-cover', 'ly-form-buildings', 'ly-form-shade', 'ly-form-roofs', 'ly-form-rails', 'ly-form-syntax', 'ly-form-streets', 'ly-form-gain', 'ly-form-ring', 'ly-form-link', 'ly-form-stops', 'ly-form-start', 'ly-form-trails', 'ly-form-fleet', 'ly-form-frame', 'ly-form-contours', 'ly-form-contours-index', 'ly-form-contour-labels']
 const SOURCES = ['form-around', 'form-window', 'form-cover', 'form-buildings', 'form-shade', 'form-rails', 'form-syntax', 'form-streets', 'form-ring', 'form-link', 'form-stops', 'form-start', 'form-fleet', 'form-frame']
 /** Printed-map colours: one step per meaning, and the buildings recede on green. */
 const INK: Partial<Record<Cover, [number, number, number]>> = { tree: [46, 107, 62], low: [150, 184, 112], water: [176, 200, 212] }

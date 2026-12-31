@@ -41,6 +41,7 @@ export interface ParsedShareView {
   is3d: boolean
   sky: Sky | null
   cities: string[]
+  contours: boolean
 }
 
 export interface SerializedShareView {
@@ -60,6 +61,7 @@ export interface SerializedShareView {
   compare3d: boolean
   compareSky?: Sky | null
   comparePaneCities: string[]
+  compareContours?: boolean
 }
 
 export function defaultSecondCityId(primaryCityId: string): string {
@@ -131,6 +133,7 @@ export function parseShareView(
     weather: ['live', ...WEATHERS].includes(p.get('wx') ?? '') ? (p.get('wx') as WeatherChoice) : 'off',
     is3d: p.get('3d') === '1',
     cities,
+    contours: p.get('contours') === '1',
   }
 }
 
@@ -155,6 +158,7 @@ export function serializeShareView(state: SerializedShareView): string {
       p.set('min', String(Math.max(1, Math.min(12, Math.round(state.compareMinutes)))))
     }
     if (state.compare3d) p.set('3d', '1')
+    if (state.compareContours) p.set('contours', '1')
     if (state.compareSky) p.set('sky', state.compareSky)
     if (state.compare3d && state.compareWeather !== 'off') p.set('wx', state.compareWeather)
 

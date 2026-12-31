@@ -21,6 +21,8 @@ City Hub is a replicable **civic intelligence and planning tool**. Bangkok is th
 
 It exists so a resident, journalist, or city operator can open one tab and see **what the sensors say next to what the press says**, with every figure cited. It is not a brochure dashboard. Layers that are pending, historical, mocked, or key-gated say so in `src/config/bangkok-layers.ts`.
 
+**Compare downloads.** Export in Compare writes GeoJSON, PNG, or a CAD ZIP. The CAD file is one ASCII DXF per selected place, in metres, with recorded buildings, estimated buildings, buildings of unknown height, streets, stops, the study square, and terrain contours on separate layers. Contours can also be drawn on the map. Terrain is Mapzen / AWS Terrain Tiles: elevation data, not a survey.
+
 **Since v7** the top bar carries three actions — *Compare*, *Look*, *Research* —
 and everything else lives under *More*. The line under the title is the finding
 for the current city; clicking it opens the argument. **More → Plan** models the

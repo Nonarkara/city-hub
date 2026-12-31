@@ -134,3 +134,14 @@ test('links from before there were two groups open what they showed then', () =>
   expect(at('?view=image&el=edges')).toEqual([null, 'image', 'edges'])
   expect(at('?view=green')).toEqual(['green', null, 'all'])
 })
+
+test('old links stay without contours; contours=1 round-trips', () => {
+  expect(parseShareView('?city=bangkok&view=figure', VALID_BASEMAPS, VALID_CITIES).contours).toBe(false)
+  const query = serializeShareView({
+    cityId: 'bangkok', basemap: 'esri-imagery', date: '', overlays: [], globeView: false, splitOpen: true,
+    compareGround: 'figure', compareOver: null, compareFlow: 'through', compareElement: 'all', compareMinutes: 10, compareHour: 15,
+    compareWeather: 'off', compare3d: false, comparePaneCities: ['bangkok', 'kranj'], compareContours: true,
+  })
+  expect(query).toContain('contours=1')
+  expect(parseShareView(`?${query}`, VALID_BASEMAPS, VALID_CITIES).contours).toBe(true)
+})

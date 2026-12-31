@@ -144,6 +144,7 @@ function Use() {
           <h2>What you may do</h2>
           <p>Show the map on your page. Choose Satellite only for a non-commercial one: those pictures are Esri's, whose <a href="https://goto.arcgis.com/termsofuse/viewsummary">terms</a> ask for a licence for commercial use. Every other ground leaves them out. The rest of the map keeps its makers' terms too.</p>
           <p>Reuse the figures under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL licence</a>: a dataset you build from them and publish stays open. The <a href="https://github.com/Nonarkara/city-hub">code</a> is MIT. The Cityhub™ name and logo are not included.</p>
+          <p>Compare can also download GeoJSON, a PNG of each map, or a CAD ZIP: one DXF per place, in metres, for Rhino or AutoCAD. Buildings, streets, stops and terrain contours sit on separate layers. Heights that nobody recorded stay empty. Terrain contours are elevation data, not a survey.</p>
           <p>Figures change when we measure again, so keep the date. We do not promise the service is always up.</p>
         </div>
       </section>

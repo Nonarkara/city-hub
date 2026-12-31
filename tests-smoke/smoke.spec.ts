@@ -77,6 +77,22 @@ test('on a phone the maps open and nothing hangs over the side', async ({ page }
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
 })
 
+test('prepared contours and CAD export work with every outside server down', async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.goto('/?mode=compare&city=bangkok&cities=bangkok,kranj&view=figure', { waitUntil: 'domcontentloaded' })
+  await expect(page.locator('.split-pane-stat-value').first()).toHaveText(/^\d+%$/, { timeout: 20_000 })
+  await page.getByRole('button', { name: 'Contours' }).click()
+  await expect(page.locator('.split-pane-heights').first()).toContainText(/elevation data, not a survey|ข้อมูลความสูง/, { timeout: 20_000 })
+  const exportBtn = page.getByRole('button', { name: /Export/ })
+  if (await exportBtn.count()) await exportBtn.first().click()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'CAD (DXF)' }).click()
+  await expect(page.locator('.cad-panel')).toBeVisible()
+  await page.locator('.cad-panel').getByRole('button', { name: 'Download' }).click()
+  const file = await download
+  expect(file.suggestedFilename()).toMatch(/cityhub-bangkok-kranj-cad\.zip/)
+})
+
 test('weather is not asked for while no map shows it', async ({ page }) => {
   const asked: string[] = []
   page.on('request', (r) => { if (/api\.open-meteo/.test(r.url())) asked.push(r.url()) })

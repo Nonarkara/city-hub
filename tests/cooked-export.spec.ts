@@ -49,7 +49,7 @@ test('a city whose layers failed is still exported, with nulls and a caveat', ()
 
 test('each lens has a method note in English, Thai and Chinese', () => {
   for (const lang of ['en', 'th', 'zh'] as const) {
-    for (const lens of ['figure', 'green', 'shade', 'move', 'syntax'] as const) {
+    for (const lens of ['figure', 'green', 'shade', 'move', 'syntax', 'terrain'] as const) {
       const note = methodNote(lens, lang)
       expect(note.measured.length).toBeGreaterThan(20)
       expect(note.scale.length).toBeGreaterThan(10)
