@@ -48,6 +48,8 @@ Per lens: what am I seeing, what to look for, one thing to try ("put an old cent
 ### 6. Test a change (later)
 Remove or add a street or building, re-run reach, syntax and shade, and show before and after.
 
+Research notes from 30 Dec 2026: [UNL research from the Urbanism and UrbanEyes posts](RESEARCH-2026-12-30-URBAN-ANALYSIS-POSTS.md).
+
 ## Smaller items left from the audit
 - City image counts a 4 km square while a ground layer draws a 2 km one.
 - Note cards cover too much of each map, most on phones.
