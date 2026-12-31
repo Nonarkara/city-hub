@@ -27,7 +27,7 @@ import {
   SLIC_VERSION, type CityScore, type PillarId,
 } from '../lib/slic'
 import { pm25ToRisk, aqiToRisk, RISK_COLOR, type RiskLevel } from '../lib/risk'
-import { fetchAQIHistory, type AQIHistory } from '../lib/historical-aqi'
+import { fetchPm25Weeks, WHO_PM25, type Pm25Weeks } from '../data/pm25-history'
 import { fetchCityNews } from '../data/gdelt'
 import { fetchTraffyStats, type TraffyStats } from '../data/traffy'
 import { fetchSingaporePSI, type PSIBundle } from '../data/datagov-sg'
@@ -35,11 +35,8 @@ import { CITY_NIGHT_LIGHTS, adjustedBrightness } from '../lib/night-lights-index
 import { populationDensityPerKm2, formatCityPopulation } from '../lib/city-facts'
 
 const POLL_MS   = 5 * 60_000
-const HIST_TTL  = 60 * 60_000
 const NEWS_TTL  = 15 * 60_000
 
-/** WHO PM2.5 daily guideline: 15 µg/m³ (2021 revision) */
-const WHO_PM25 = 15
 
 /** NEA PSI band colours — Singapore national standard via data.gov.sg */
 function psiBarColor(value: number): string {
@@ -64,12 +61,6 @@ interface LiveSnapshot {
   forecast: AQIForecast | null
 }
 
-interface HistSnapshot {
-  history:     AQIHistory | null
-  whoViolDays: number      | null  // days in past 7 above WHO guideline
-  weekVsPrev:  number      | null  // % change vs previous week
-}
-
 interface NewsSnapshot {
   articles:    number | null
   avgTone:     number | null
@@ -87,19 +78,24 @@ interface MetricRowsProps {
   maxOverride?:  number
   lowerIsBetter?: boolean
   noWinner?:     boolean
+  /** Keep cities without a value in the list: "no data" once their feed has answered, "…" before. */
+  showMissing?: (city: CityConfig) => boolean
   barColor?:     (val: number, city: CityConfig) => string
   fmt?:          (val: number, city: CityConfig) => string
 }
 
 function MetricRows({
   label, unit, cities, getValue,
-  maxOverride, lowerIsBetter, noWinner, barColor, fmt,
+  maxOverride, lowerIsBetter, noWinner, showMissing, barColor, fmt,
 }: MetricRowsProps) {
   const rows = cities
     .map((city) => ({ city, val: getValue(city) }))
     .filter((r): r is { city: CityConfig; val: number } => r.val !== null)
 
-  if (rows.length === 0) return null
+  const missing = showMissing ? cities.filter((c) => !rows.some((r) => r.city.id === c.id)) : []
+  if (rows.length === 0 && missing.length === 0) return null
+  // One city with a reading has beaten nobody.
+  if (showMissing && rows.length < 2) noWinner = true
 
   rows.sort((a, b) => lowerIsBetter ? a.val - b.val : b.val - a.val)
 
@@ -141,6 +137,14 @@ function MetricRows({
           </div>
         )
       })}
+      {missing.map((city) => (
+        <div key={city.id} className="cmp-bar-row">
+          <span className="cmp-bar-city">{city.hudClockLabel}</span>
+          <div className="cmp-bar-track" />
+          <span className="cmp-bar-val" style={{ color: 'var(--dim)' }}>{showMissing?.(city) ? 'no data' : '…'}</span>
+          <span className="cmp-bar-star" />
+        </div>
+      ))}
     </div>
   )
 }
@@ -182,7 +186,7 @@ export function ComparisonPanel() {
 
   const [live, setLive]           = useState<Record<string, LiveSnapshot>>({})
   const [liveLoading, setLive2]   = useState(false)
-  const [hist, setHist]           = useState<Record<string, HistSnapshot>>({})
+  const [hist, setHist]           = useState<Record<string, Pm25Weeks | null>>({})
   const [news, setNews]           = useState<Record<string, NewsSnapshot>>({})
   const [traffy, setTraffy]       = useState<TraffyStats | null>(null)
   const [sgPsi, setSgPsi]         = useState<PSIBundle | null>(null)
@@ -215,33 +219,13 @@ export function ComparisonPanel() {
     fetchAll()
     const timer = setInterval(fetchAll, POLL_MS)
 
-    // Historical AQI + WHO compliance — slower, cached 1h
-    Promise.allSettled(
-      cities.map(async (city) => {
-        const [lng, lat] = city.center
-        const h = await cachedFetch(
-          `cmp/hist/${city.id}`,
-          () => fetchAQIHistory(lat, lng, city.timezone),
-          HIST_TTL,
-        ).catch(() => null)
-        if (!h || cancelled) return
-        // WHO violation days: hours above 15 µg/m³, grouped by day
-        const days = Math.min(7, Math.floor(h.hours.length / 24))
-        let violDays = 0
-        for (let d = 0; d < days; d++) {
-          const dayHours = h.hours.slice(d * 24, (d + 1) * 24)
-          const dayAvg = dayHours.reduce((s, v) => s + v, 0) / dayHours.length
-          if (dayAvg > WHO_PM25) violDays++
-        }
-        // Week-vs-prior-week comparison
-        const thisWeek = h.hours.slice(-168).reduce((s, v) => s + v, 0) / Math.min(168, h.hours.length)
-        const prevWeek = h.hours.slice(-336, -168)
-        // No earlier week, no trend: it is not "stable".
-        const prevAvg  = prevWeek.length > 0 ? prevWeek.reduce((s, v) => s + v, 0) / prevWeek.length : null
-        const weekVsPrev = prevAvg ? Math.round(((thisWeek - prevAvg) / prevAvg) * 100) : null
-        setHist((prev) => ({ ...prev, [city.id]: { history: h, whoViolDays: violDays, weekVsPrev } }))
-      })
-    )
+    // PM2.5 over the last two weeks: cached 1h
+    for (const city of cities) {
+      const [lng, lat] = city.center
+      fetchPm25Weeks(lng, lat, city.timezone)
+        .then((h) => { if (!cancelled) setHist((prev) => ({ ...prev, [city.id]: h })) })
+        .catch(() => { if (!cancelled) setHist((prev) => ({ ...prev, [city.id]: null })) })  // shown as "no data"
+    }
 
     // GDELT news intensity + sentiment — per city
     Promise.allSettled(
@@ -768,16 +752,17 @@ export function ComparisonPanel() {
           <section className="cmp-section">
             <div className="cmp-section-label">
               AIR QUALITY INTELLIGENCE
-              <span className="cmp-section-sub"> · WHO guideline: {WHO_PM25} µg/m³</span>
+              <span className="cmp-section-sub"> · WHO 24-hour guideline: {WHO_PM25} µg/m³ · modelled (CAMS, Open-Meteo)</span>
             </div>
 
             {/* 7-day average vs WHO */}
             <MetricRows
               label="7-DAY AVG PM2.5"
+              showMissing={(c) => c.id in hist}
               unit="µg/m³ · WHO = 15"
               cities={cities}
               lowerIsBetter
-              getValue={(c) => hist[c.id]?.history?.weekAvg ?? null}
+              getValue={(c) => hist[c.id]?.weekAvg ?? null}
               barColor={(v) => v <= WHO_PM25 ? 'var(--emerald)' : v <= 35 ? 'var(--amber)' : '#ef4444'}
               fmt={(v) => `${v} µg/m³`}
             />
@@ -785,11 +770,12 @@ export function ComparisonPanel() {
             {/* WHO violation days */}
             <MetricRows
               label="WHO VIOLATIONS"
+              showMissing={(c) => c.id in hist}
               unit="days above 15 µg/m³ (7d)"
               cities={cities}
               lowerIsBetter
-              maxOverride={7}
-              getValue={(c) => hist[c.id]?.whoViolDays ?? null}
+              noWinner  // ties are common: a star would pick one at random
+              getValue={(c) => hist[c.id]?.daysOver ?? null}
               barColor={(v) => v === 0 ? 'var(--emerald)' : v <= 2 ? 'var(--amber)' : '#ef4444'}
               fmt={(v) => v === 0 ? '0 days ✓' : `${v} / 7 days`}
             />
@@ -797,6 +783,7 @@ export function ComparisonPanel() {
             {/* Week trend */}
             <MetricRows
               label="WEEK-ON-WEEK TREND"
+              showMissing={(c) => c.id in hist}
               unit="% vs previous 7 days"
               cities={cities}
               lowerIsBetter
@@ -822,11 +809,12 @@ export function ComparisonPanel() {
                 Source: PMC8657613 (China panel), WHO Global Health Cost 2016 */}
             <MetricRows
               label="EST. PRODUCTIVITY COST"
+              showMissing={(c) => c.id in live}
               unit="$M/day · WHO formula"
               cities={cities}
               lowerIsBetter
               getValue={(c) => {
-                const pm25 = live[c.id]?.aqi?.pm25   // the history is AQI, not PM2.5: it cannot stand in
+                const pm25 = live[c.id]?.aqi?.pm25
                 const pop  = c.populationMillions
                 if (pm25 == null || !pop) return null
                 if (pm25 <= WHO_PM25) return 0

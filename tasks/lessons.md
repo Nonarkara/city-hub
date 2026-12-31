@@ -111,3 +111,8 @@
 - **What went wrong:** `Number(null)`, `Number('')` and `?? 0` turned missing air readings into 0, which every colour scale shows as clean. Fixing the parsers was not enough: dropping missing hours closed up the time axis (false spikes), too little history read as "stable", and `if (x) setX(x)` left old readings up as live after an outage.
 - **Correct behaviour:** `parseReading` gives null for missing and keeps a real 0. Lines break at gaps, trends use only the unbroken hours since the last gap, too little data gives no verdict, and a failed refresh clears the old value.
 - **How to recognise:** Fake a feed with nulls, then with nothing, and look at the page. Any green, "stable", arrow or winner star without a reading is the fault.
+
+## 2026-12-31 · An index is not a concentration
+- **What went wrong:** the comparison panel held US AQI history against the WHO guideline in µg/m³. Bangkok's week showed as 93 "µg/m³"; the PM2.5 mean was 24. The name `history.weekAvg` carried no unit.
+- **Correct behaviour:** ask the feed for the quantity on the label (`pm2_5`), and put the unit in the type's comment. Cut days in the city's own zone from a UTC feed: Open-Meteo applies one offset to the whole range, an hour out after a clock change.
+- **How to recognise:** a week above 60 µg/m³ in a city that is not in a smoke episode; a number compared with a guideline whose unit you cannot find in the request.
