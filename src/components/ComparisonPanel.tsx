@@ -803,32 +803,8 @@ export function ComparisonPanel() {
               }}
             />
 
-            {/* Productivity cost — WHO/World Bank formula:
-                26.6 lost working hours/person/year per 1 µg/m³ above guideline
-                × local daily wage ÷ 365 days = daily cost per person
-                Source: PMC8657613 (China panel), WHO Global Health Cost 2016 */}
-            <MetricRows
-              label="EST. PRODUCTIVITY COST"
-              showMissing={(c) => c.id in live}
-              unit="$M/day · WHO formula"
-              cities={cities}
-              lowerIsBetter
-              getValue={(c) => {
-                const pm25 = live[c.id]?.aqi?.pm25
-                const pop  = c.populationMillions
-                if (pm25 == null || !pop) return null
-                if (pm25 <= WHO_PM25) return 0
-                const excess = pm25 - WHO_PM25
-                // Daily wage proxy from GDP per capita: $gdpPerCapita / 250 working days
-                const wage = (c.demographics?.gdpPerCapitaUsd ?? 10_000) / 250
-                // 26.6 hrs/year/µg/m³ × (wage/$perHr) / 365 days × population
-                const hoursPerDay = (26.6 * excess) / 365
-                const costPerPerson = hoursPerDay * (wage / 8)  // 8-hour workday
-                return Math.round(costPerPerson * pop * 1_000_000 / 1_000_000)  // in $M
-              }}
-              barColor={(v) => v === 0 ? 'var(--emerald)' : v < 3 ? 'var(--amber)' : '#ef4444'}
-              fmt={(v) => v === 0 ? 'clean air' : `$${v}M/day`}
-            />
+            {/* The productivity cost row is hidden (owner, 31 Dec 2026) until its formula is
+                confirmed: last version in commit 1cd646f. */}
           </section>
         )}
 
