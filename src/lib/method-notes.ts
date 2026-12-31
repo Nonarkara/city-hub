@@ -54,6 +54,12 @@ const NOTES: Record<NoteLang, Record<string, MethodNote>> = {
       scale: 'The pane as framed. Coarse NASA lenses have pixels of 250 m or more.',
       cannot: 'A picture is not a measurement of the 2 × 2 km square.',
     },
+    terrain: {
+      lens: 'Terrain contours',
+      measured: 'Elevation from Mapzen / AWS Terrain Tiles, drawn as contour lines on the measured square. This is elevation data, not a survey.',
+      scale: 'Tiles at zoom 14. Native resolution is that of the underlying source, often about 30 m (SRTM) and coarser in some regions. The contour interval is the smallest of 1, 2, 5, 10, 20 or 50 m that keeps about 20 levels. Resampling the tiles does not improve accuracy. Tiles date from 2016–2017.',
+      cannot: 'Not LiDAR, not a survey, and not suitable for drainage design or flood modelling. Artefacts appear near tall buildings and coasts. Gaps stay empty.',
+    },
   },
   th: {
     figure: {
@@ -97,6 +103,12 @@ const NOTES: Record<NoteLang, Record<string, MethodNote>> = {
       measured: 'ภาพถ่ายหรือภาพคลื่นของพื้นดิน ตามวันที่เลือก',
       scale: 'ตามกรอบของช่องแผนที่ เลนส์ NASA หยาบมีพิกเซล 250 ม. ขึ้นไป',
       cannot: 'ภาพไม่ใช่การวัดของกรอบ 2 × 2 กม.',
+    },
+    terrain: {
+      lens: 'เส้นชั้นความสูง',
+      measured: 'ความสูงจาก Mapzen / AWS Terrain Tiles วาดเป็นเส้นชั้นบนกรอบที่วัด นี่คือข้อมูลความสูง ไม่ใช่การสำรวจ',
+      scale: 'ไทล์ที่ซูม 14 ความละเอียดจริงเป็นของแหล่งต้นทาง มักราว 30 ม. (SRTM) และหยาบกว่าในบางพื้นที่ ช่วงเส้นคือค่าน้อยสุดใน 1, 2, 5, 10, 20 หรือ 50 ม. ที่ให้ราว 20 ระดับ การสุ่มไทล์ใหม่ไม่ได้ทำให้แม่นขึ้น ไทล์มาจากปี 2016–2017',
+      cannot: 'ไม่ใช่ไลดาร์ ไม่ใช่การสำรวจ และไม่เหมาะกับงานระบายน้ำหรือแบบจำลองน้ำท่วม มีความคลาดใกล้ตึกสูงและชายฝั่ง ช่องว่างคงว่าง',
     },
   },
   zh: {
@@ -142,10 +154,16 @@ const NOTES: Record<NoteLang, Record<string, MethodNote>> = {
       scale: '按窗格取景。粗分辨率 NASA 图层的像素为 250 米或更大。',
       cannot: '影像不是对 2 × 2 公里方框的测量。',
     },
+    terrain: {
+      lens: '地形等高线',
+      measured: '来自 Mapzen / AWS Terrain Tiles 的高程，在测量方框内画成等高线。这是高程数据，不是测量成果。',
+      scale: '缩放级别 14 的瓦片。原始分辨率取决于底层来源，常见约 30 米（SRTM），部分地区更粗。等高距取 1、2、5、10、20 或 50 米中能把级数控制在约 20 以内的最小值。重采样不会提高精度。瓦片年代为 2016–2017。',
+      cannot: '不是激光雷达，不是测量，也不适用于排水设计或洪水模拟。高层建筑附近和海岸会出现伪差。缺口保持空白。',
+    },
   },
 }
 
-export function methodNote(lens: FormLens | 'image' | 'sat' | null, lang: NoteLang): MethodNote {
+export function methodNote(lens: FormLens | 'image' | 'sat' | 'terrain' | null, lang: NoteLang): MethodNote {
   const key = lens ?? 'sat'
   return NOTES[lang][key] ?? NOTES.en[key] ?? NOTES.en.sat
 }

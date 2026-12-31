@@ -15,6 +15,7 @@ export const STACK = [
   // The city around the measured square, then the square's own paper laid over it.
   'ly-around-green', 'ly-around-park', 'ly-around-water', 'ly-around-minor', 'ly-around-major', 'ly-around-rail', 'ly-around-road-names', 'ly-around-place-names', 'ly-form-window',
   'ly-form-water', 'ly-form-cover', 'ly-form-buildings', 'ly-form-shade', 'ly-form-roofs', 'ly-form-frame',
+  'ly-form-contours', 'ly-form-contours-index', 'ly-form-contour-labels',
   // 2. Structure on the ground: areas, then lines, main streets last.
   'lynch-districts', 'city-image-context', 'lynch-edges-casing', 'lynch-edges', 'lynch-paths-casing', 'lynch-paths',
   'city-image-casing', 'city-image-lines', 'city-image-barrier', 'city-image-detached',

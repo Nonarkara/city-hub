@@ -42,6 +42,25 @@ const COPY: Record<string, [th: string, zh: string]> = {
   Measured: ['สิ่งที่วัด', '测量内容'],
   Scale: ['ขนาด', '尺度'],
   'Cannot say': ['บอกไม่ได้', '不能说明'],
+  Contours: ['เส้นชั้น', '等高线'],
+  'CAD (DXF)': ['CAD (DXF)', 'CAD (DXF)'],
+  Download: ['ดาวน์โหลด', '下载'],
+  Cancel: ['ยกเลิก', '取消'],
+  'On terrain': ['บนภูมิประเทศ', '贴地形'],
+  'Flat base': ['ฐานราบ', '平底'],
+  'Terrain data missing': ['ไม่มีข้อมูลภูมิประเทศ', '缺少地形数据'],
+  'No contour lines at this interval': ['ไม่มีเส้นชั้นที่ช่วงนี้', '此等高距下没有等高线'],
+  'elevation data, not a survey': ['ข้อมูลความสูง ไม่ใช่การสำรวจ', '高程数据，不是测量成果'],
+  'CAD file contains mapped data only.': ['ไฟล์ CAD มีเฉพาะข้อมูลในแผนที่', 'CAD 文件只含地图数据。'],
+  'Terrain does not cover the whole square, so only a flat base is available and the file has no contour lines.': [
+    'ภูมิประเทศไม่คลุมทั้งกรอบ จึงใช้ได้เฉพาะฐานราบ และไฟล์ไม่มีเส้นชั้น',
+    '地形未覆盖整个方框，因此只能用平底，文件中没有等高线。',
+  ],
+  'Reading terrain…': ['กำลังอ่านภูมิประเทศ…', '正在读取地形…'],
+  'Download remaining layers': ['ดาวน์โหลดชั้นที่เหลือ', '下载其余图层'],
+  'Could not build the CAD file.': ['สร้างไฟล์ CAD ไม่ได้', '无法生成 CAD 文件。'],
+  Retry: ['ลองอีกครั้ง', '重试'],
+  Export: ['ส่งออก', '导出'],
 }
 
 export function copy(lang: EmbedLang, english: string, fill: Record<string, string | number> = {}): string {

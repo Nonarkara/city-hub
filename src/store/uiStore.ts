@@ -37,6 +37,7 @@ interface UIStore {
   compareFlow: Flow
   compareElement: CityElement | 'all'
   compare3d: boolean
+  compareContours: boolean
   /** Weather over the region. It has its own scale, so it replaces ground and on-top. */
   compareSky: Sky | null
   setCompareSky: (sky: Sky | null) => void
@@ -84,6 +85,7 @@ interface UIStore {
   openCompare: (layer: Ground | Structure) => void
   setCompareElement: (el: CityElement | 'all') => void
   setCompare3d: (v: boolean) => void
+  setCompareContours: (v: boolean) => void
   setCompareMinutes: (m: number) => void
   setComparePaneCities: (ids: string[]) => void
 }
@@ -117,6 +119,7 @@ export const useUIStore = create<UIStore>()((set) => ({
   compareFlow: 'through',
   compareElement: 'all',
   compare3d: false,
+  compareContours: false,
   compareMinutes: 10,
   compareHour: 15,
   compareWeather: 'off',
@@ -164,6 +167,7 @@ export const useUIStore = create<UIStore>()((set) => ({
   }),
   setCompareElement: (el) => set({ compareElement: el }),
   setCompare3d: (v) => set(v ? { compare3d: v, compareSky: null } : { compare3d: v }),
+  setCompareContours: (v) => set({ compareContours: v }),
   setCompareWeather: (w) => set({ compareWeather: w }),
   setCockpitWeather: (w) => set({ cockpitWeather: w }),
   setCompareHour: (h) => set({ compareHour: Math.max(7, Math.min(18, Math.round(h))) }),
