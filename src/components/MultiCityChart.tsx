@@ -7,6 +7,7 @@
 import { useEffect, useState, useMemo, useCallback } from 'react'
 import { useCityStore } from '../store/cityStore'
 import { cachedFetch } from '../lib/cached-fetch'
+import { gapPath } from '../lib/reading'
 import { fetchAQIForecast } from '../data/openmeteo-forecast'
 import { CITIES } from '../config/cities'
 import { bangkokPm25Live } from '../data/gistda'
@@ -16,8 +17,7 @@ interface CitySeries {
   cityName: string
   color: string
   history: number[]
-  forecast: number[]
-  peakLevel: string
+  forecast: (number | null)[]
 }
 
 // Amber leads (house primary); rest are distinct data hues for series separation.
@@ -52,9 +52,7 @@ export function MultiCityChart() {
         ])
 
         const history = (pm25Data as { history24h?: [number, string][] } | null)?.history24h?.map(([v]) => Number(v)) ?? []
-        const forecast = fc?.hours?.map((h: { usAqi: number }) => h.usAqi) ?? []
-        const peak = forecast.length > 0 ? Math.max(...forecast) : 0
-        const peakLevel = peak >= 151 ? 'critical' : peak >= 101 ? 'high' : peak >= 51 ? 'moderate' : 'good'
+        const forecast = fc?.hours?.map((h) => h.usAqi) ?? []
 
         return {
           cityId: city.id,
@@ -62,7 +60,6 @@ export function MultiCityChart() {
           color: CITY_COLORS[idx % CITY_COLORS.length],
           history,
           forecast,
-          peakLevel,
         }
       }),
     ).then((results) => {
@@ -77,7 +74,7 @@ export function MultiCityChart() {
   const allValues = useMemo(() => {
     const vals: number[] = []
     for (const s of series) {
-      vals.push(...s.history, ...s.forecast)
+      vals.push(...s.history, ...s.forecast.filter((v): v is number => v !== null))
     }
     return vals
   }, [series])
@@ -146,14 +143,14 @@ export function MultiCityChart() {
           // const allPts = [...s.history, ...s.forecast]
           // const pts = allPts.map((v, i) => `${xScale(i).toFixed(1)},${yScale(v).toFixed(1)}`).join(' ')
           const histPts = s.history.map((v, i) => `${xScale(i).toFixed(1)},${yScale(v).toFixed(1)}`).join(' ')
-          const fcPts = s.forecast.map((v, i) => `${xScale(s.history.length + i).toFixed(1)},${yScale(v).toFixed(1)}`).join(' ')
+          const fcLine = gapPath(s.forecast, (i) => xScale(s.history.length + i), yScale)
           return (
             <g key={s.cityId}>
               {histPts && (
                 <polyline points={histPts} fill="none" stroke={s.color} strokeWidth="1.2" opacity="0.6" />
               )}
-              {fcPts && (
-                <polyline points={fcPts} fill="none" stroke={s.color} strokeWidth="1.4" strokeDasharray="3,2" />
+              {fcLine && (
+                <path d={fcLine} fill="none" stroke={s.color} strokeWidth="1.4" strokeDasharray="2,3.5" strokeLinecap="round" />
               )}
             </g>
           )
@@ -189,7 +186,7 @@ export function MultiCityChart() {
               <div key={s.cityId} className="multicity-tooltip-row">
                 <span className="multicity-dot" style={{ background: s.color }} />
                 <span className="multicity-tooltip-name">{s.cityName}</span>
-                <span className="multicity-tooltip-val">{val.toFixed(0)}</span>
+                <span className="multicity-tooltip-val">{val == null ? 'no data' : val.toFixed(0)}</span>
                 <span className="multicity-tooltip-hint">{isHistory ? 'H' : 'F'}</span>
               </div>
             )

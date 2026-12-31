@@ -44,7 +44,7 @@ interface InsightContext {
   currentPM25: number
   currentAQI: number
   weatherTemp: number
-  weatherWind: number
+  weatherWind: number | null
   floodCount: number
   peerCities?: { name: string; pm25: number; aqi: number }[]
 }
@@ -225,7 +225,7 @@ export function computeInsightCards(ctx: InsightContext): InsightCard[] {
   }
 
   // ── 8. Wind-dispersion insight ─────────────────────────────────────────────
-  if (ctx.currentPM25 > 40 && ctx.weatherWind < 5) {
+  if (ctx.currentPM25 > 40 && ctx.weatherWind != null && ctx.weatherWind < 5) {
     cards.push({
       id: `wind-dispersion-${now}`,
       type: 'correlation',

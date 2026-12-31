@@ -586,6 +586,7 @@ async function addPm25Heatmap(map: MapLibre) {
     id: 'ly-pm25-heatmap',
     type: 'heatmap',
     source: 'src-pm25-heatmap',
+    filter: ['!=', ['get', 'pm25'], null],   // a station without a reading is not clean air
     paint: {
       // Weight per station — normalised so PM2.5=150 saturates the kernel
       'heatmap-weight': [
@@ -1521,7 +1522,7 @@ function wirePm25Popup(map: MapLibre): MapLibrePopup {
     const html = `
       <div class="popup-pm25">
         <div class="popup-station">${escape(String(props.st_name ?? 'Station'))}</div>
-        <div class="popup-row"><span class="popup-label">PM2.5</span><span class="popup-val">${Number(props.pm25 ?? 0).toFixed(1)} <span class="popup-unit">µg/m³</span></span></div>
+        <div class="popup-row"><span class="popup-label">PM2.5</span><span class="popup-val">${props.pm25 == null ? 'no data' : `${Number(props.pm25).toFixed(1)} <span class="popup-unit">µg/m³</span>`}</span></div>
         <div class="popup-row"><span class="popup-label">LEVEL</span><span class="popup-val">${String(props.level ?? '—').toUpperCase()}</span></div>
         <div class="popup-row popup-meta"><span class="popup-label">AS OF</span><span>${String(props.acq_date ?? '—')} ${String(props.acq_time ?? '')}</span></div>
       </div>`

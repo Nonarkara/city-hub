@@ -25,7 +25,7 @@ interface InsightCardsGridProps {
   currentPM25: number
   currentAQI: number
   weatherTemp: number
-  weatherWind: number
+  weatherWind: number | null
   floodCount: number
   peerCities?: { name: string; pm25: number; aqi: number }[]
   onDraft?: (draft: string) => void

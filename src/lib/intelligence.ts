@@ -76,7 +76,7 @@ export function generateMorningBrief(
     paragraphs.push(
       `Hazardous air quality detected at ${airValue}. ` +
       `${weather ? `Wind ${weather.windCardinal} at ${weather.windSpeed} km/h is insufficient for dispersion.` : ''} ` +
-      `${airTrend === 'rising' ? 'Levels are trending worse — expect peak conditions by early morning.' : 'Levels are stable but remain in the danger zone.'}`
+      `${airTrend === 'rising' ? 'Levels are trending worse — expect peak conditions by early morning.' : airTrend ? 'Levels are stable but remain in the danger zone.' : ''}`
     )
     actions.push({
       priority: 1,
@@ -89,7 +89,7 @@ export function generateMorningBrief(
   } else if (airLevel === 'moderate') {
     paragraphs.push(
       `Air quality is above safe limits at ${airValue}. ` +
-      `${airTrend === 'rising' ? 'Trending upward — monitor closely through the afternoon.' : 'Stable but elevated.'}`
+      `${airTrend === 'rising' ? 'Trending upward — monitor closely through the afternoon.' : airTrend ? 'Stable but elevated.' : ''}`
     )
     actions.push({
       priority: 3,
@@ -476,8 +476,8 @@ export function buildDistrictProfiles(
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-function computeTrend(history?: Array<[number, string]>): 'rising' | 'falling' | 'stable' {
-  if (!history || history.length < 4) return 'stable'
+function computeTrend(history?: Array<[number, string]>): 'rising' | 'falling' | 'stable' | null {
+  if (!history || history.length < 4) return null   // too few hours to know, which is not "stable"
   const recent = history.slice(-4).map((h) => h[0])
   const slope = linearSlope(recent)
   if (slope > 2) return 'rising'

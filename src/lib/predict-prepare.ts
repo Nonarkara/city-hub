@@ -39,7 +39,7 @@ export function predictAndPrepare(
   activeCity: CityConfig,
   forecast: AQIForecast | null,
 ): PreparePrediction | null {
-  if (!forecast || forecast.hours.length < 6) return null
+  if (!forecast || forecast.hours.filter((h) => h.usAqi != null).length < 6) return null
 
   const peak = forecast.peakAqi
   // No prediction if the forecast peak isn't actionable
@@ -47,11 +47,11 @@ export function predictAndPrepare(
 
   // Probability heuristic: how strongly does the forecast cross the threshold
   // and for how many hours? More crossings = higher confidence.
-  const breachCount = forecast.hours.filter((h) => h.usAqi >= AQI_UNHEALTHY).length
+  const breachCount = forecast.hours.filter((h) => h.usAqi != null && h.usAqi >= AQI_UNHEALTHY).length
   const probability = Math.min(0.95, 0.4 + breachCount * 0.06)
 
   // When does the breach happen?
-  const firstBreach = forecast.hours.find((h) => h.usAqi >= AQI_UNHEALTHY)
+  const firstBreach = forecast.hours.find((h) => h.usAqi != null && h.usAqi >= AQI_UNHEALTHY)
   if (!firstBreach) return null
   // Forecast hour strings are UTC (Open-Meteo requested with timezone=UTC) but
   // carry no 'Z' suffix — parse explicitly as UTC, not browser-local.

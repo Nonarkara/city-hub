@@ -29,8 +29,8 @@ function TrendArrow({ trend }: { trend: 'up' | 'down' | 'flat' }) {
   return <span className="vital-trend" style={{ color: colors[trend] }}>{arrows[trend]}</span>
 }
 
-function computeAirTrend(pm25: Pm25Live | null): 'up' | 'down' | 'flat' {
-  if (!pm25 || pm25.history24h.length < 4) return 'flat'
+function computeAirTrend(pm25: Pm25Live | null): 'up' | 'down' | 'flat' | null {
+  if (!pm25 || pm25.history24h.length < 4) return null
   const recent = pm25.history24h.slice(-4).map((h) => h[0])
   const first = recent[0]
   const last = recent[recent.length - 1]
@@ -83,28 +83,19 @@ function BangkokVitals() {
       if (t) setTraffy(t)
 
       // PCD Air4Thai — official Thai government station average
-      if (air4 && air4.stations.length > 0) {
-        const valid = air4.stations.filter((s) => s.pm25 > 0)
-        if (valid.length > 0) {
-          const avg = Math.round(valid.reduce((s, x) => s + x.pm25, 0) / valid.length)
-          const worst = [...valid].sort((a, b) => b.pm25 - a.pm25)[0]
-          setPcdPm25({ avg, stations: valid.length, worst: worst.areaEN || worst.nameTH })
-        }
-      }
+      const valid = air4?.stations ?? []   // offline stations are already left out; a 0 is a reading
+      const top = [...valid].sort((a, b) => b.pm25 - a.pm25)[0]
+      setPcdPm25(top ? { avg: Math.round(valid.reduce((s, x) => s + x.pm25, 0) / valid.length), stations: valid.length, worst: top.areaEN || top.nameTH } : null)
 
       // ASEAN peer rank
-      if (asean.length >= 2) {
-        const sorted = [...asean].sort((a, b) => a.usAqi - b.usAqi)
-        const bkkIdx = sorted.findIndex((c) => c.city.id === 'bangkok')
-        if (bkkIdx >= 0) {
-          setAseanRank({
-            rank: bkkIdx + 1,
-            total: sorted.length,
-            best:  sorted[0].city.name,
-            worst: sorted[sorted.length - 1].city.name,
-          })
-        }
-      }
+      const sorted = [...asean].sort((a, b) => a.usAqi - b.usAqi)
+      const bkkIdx = sorted.findIndex((c) => c.city.id === 'bangkok')
+      setAseanRank(sorted.length >= 2 && bkkIdx >= 0 ? {
+        rank: bkkIdx + 1,
+        total: sorted.length,
+        best:  sorted[0].city.name,
+        worst: sorted[sorted.length - 1].city.name,
+      } : null)
     }
     load()
     const t = setInterval(load, 5 * 60_000)
@@ -137,7 +128,7 @@ function BangkokVitals() {
             <span className="vital-value" style={{ color: v.value === '—' ? 'var(--dim)' : RISK_COLOR[v.level] }}>
               {v.value}
               {v.unit && <span className="vital-unit"> {v.unit}</span>}
-              {v.id === 'air' && <TrendArrow trend={airTrend} />}
+              {v.id === 'air' && airTrend && <TrendArrow trend={airTrend} />}
             </span>
           </div>
           {v.sub && <span className="vital-sub">{v.sub}</span>}

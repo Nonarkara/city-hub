@@ -52,10 +52,10 @@ function templateBrief(snaps: CitySnapshot[], patterns: string[]): string {
   // Air quality summary
   const aqiLines = snaps
     .filter((s) => s.risk)
-    .map((s) => `${s.city.hudClockLabel} ${s.risk?.toUpperCase()}${s.aqi ? ` (AQI ${s.aqi})` : ''}`)
-  const aqiText = aqiLines.length
-    ? `Air quality: ${aqiLines.join(' · ')}.`
-    : ''
+    .map((s) => `${s.city.hudClockLabel} ${s.risk?.toUpperCase()}${s.aqi != null ? ` (AQI ${s.aqi})` : ''}`)
+  const silent = snaps.filter((s) => !s.risk).map((s) => s.city.hudClockLabel)
+  const aqiText = !aqiLines.length ? 'There is no air quality reading.'
+    : `Air quality: ${aqiLines.join(' · ')}.${silent.length ? ` No reading: ${silent.join(', ')}.` : ''}`
 
   // Weather for the first city with data
   const wx = snaps.find((s) => s.temp !== null)
@@ -89,6 +89,7 @@ export function SituationBrief({ allCities }: { allCities?: CityConfig[] }) {
   const cities = useMemo(() => allCities ?? CITIES, [allCities])
 
   const [brief, setBrief]             = useState<string>('')
+  const [worstRisk, setWorstRisk]     = useState<RiskLevel | 'unknown'>('unknown')
   const [model, setModel]             = useState<string>('')
   const [loading, setLoading]         = useState(false)
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
@@ -133,6 +134,10 @@ export function SituationBrief({ allCities }: { allCities?: CityConfig[] }) {
       const snaps = snapshotResults
         .filter((r): r is PromiseFulfilledResult<CitySnapshot> => r.status === 'fulfilled')
         .map((r) => r.value)
+
+      // Overall colour: the worst city read. Green only when every city has a reading.
+      setWorstRisk((['critical', 'high', 'moderate'] as const).find((l) => snaps.some((s) => s.risk === l))
+        ?? (snaps.length && snaps.every((s) => s.risk) ? 'good' : 'unknown'))
 
       const patternTexts = patterns.map((p) => p.message + ' ' + p.prediction)
 
@@ -246,11 +251,6 @@ export function SituationBrief({ allCities }: { allCities?: CityConfig[] }) {
 
   if (dismissed) return null
 
-  // Overall risk colour — worst city
-  const worstRisk: RiskLevel = brief.toLowerCase().includes('critical') ? 'critical'
-    : brief.toLowerCase().includes(' high') ? 'high'
-    : brief.toLowerCase().includes('moderate') ? 'moderate'
-    : 'good'
   const accentColor = RISK_COLOR[worstRisk]
 
   return (

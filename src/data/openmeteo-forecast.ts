@@ -6,13 +6,13 @@
 import { cachedFetch } from '../lib/cached-fetch'
 import { aqiToRisk, type RiskLevel } from '../lib/risk'
 import { openMeteo } from '../lib/open-meteo'
+import { parseReading } from '../lib/reading'
 
 const TTL = 30 * 60_000
 
 export interface AQIForecastHour {
   time: string   // ISO string
-  usAqi: number
-  pm25: number
+  usAqi: number | null   // null = no reading for this hour
 }
 
 export interface AQIForecast {
@@ -20,7 +20,30 @@ export interface AQIForecast {
   peakAqi: number
   peakHour: string           // "16:00"
   peakLevel: RiskLevel
-  currentAqi: number
+  currentAqi: number | null
+}
+
+/** Hours without a reading stay null. With no reading at all there is no forecast, so it throws. */
+export function parseAQIForecast(payload: unknown, timezone: string, hoursAhead: number, now = new Date()): AQIForecast {
+  const hourly = (payload as { hourly?: { time?: string[]; us_aqi?: unknown[] } } | null)?.hourly
+  const times = hourly?.time ?? []
+  // Slice from current hour forward
+  const from = Math.max(0, times.findIndex((t) => t.startsWith(now.toISOString().slice(0, 13))))
+  const hours: AQIForecastHour[] = times.slice(from, from + hoursAhead).map((time, i) => {
+    const v = parseReading(hourly?.us_aqi?.[from + i])
+    return { time, usAqi: v == null ? null : Math.round(v) }
+  })
+
+  const known = hours.map((h) => h.usAqi).filter((v): v is number => v !== null)
+  if (!known.length) throw new Error('Open-Meteo has no AQI forecast for these hours')
+  const peakAqi = Math.max(...known)
+  // hours[].time is UTC (timezone=UTC in the request) but lacks a 'Z' suffix — parse it
+  // explicitly as UTC, then render in the city's timezone for display.
+  const peakTime = hours.find((h) => h.usAqi === peakAqi)!.time
+  const peakHour = new Date(peakTime.endsWith('Z') ? peakTime : `${peakTime}Z`)
+    .toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: timezone })
+
+  return { hours, peakAqi, peakHour, peakLevel: aqiToRisk(peakAqi), currentAqi: hours[0].usAqi }
 }
 
 /** Generic — fetch an N-hour AQI forecast for any [lng, lat]. Default 24h so
@@ -32,44 +55,12 @@ export async function fetchAQIForecast(lng: number, lat: number, timezone = 'Asi
     const url =
       'https://air-quality-api.open-meteo.com/v1/air-quality' +
       `?latitude=${lat}&longitude=${lng}` +
-      '&hourly=us_aqi,pm2_5' +
+      '&hourly=us_aqi' +
       `&forecast_days=${days}` +
-      // Request UTC so hourly.time strings align with Date.toISOString() below;
+      // Request UTC so hourly.time strings align with Date.toISOString() above;
       // the city timezone is only used to render peakHour for display.
       '&timezone=UTC'
-    const d = await openMeteo(url) as { hourly: Record<string, unknown> }
-
-    const allTimes = d.hourly.time as string[]
-    const allAqi = (d.hourly.us_aqi as (number | null)[]).map((v) => Math.round(v ?? 0))
-    const allPm25 = (d.hourly.pm2_5 as (number | null)[]).map((v) => Math.round((v ?? 0) * 10) / 10)
-
-    // Slice from current hour forward
-    const now = new Date()
-    const currentHourStr = now.toISOString().slice(0, 13)
-    const startIdx = allTimes.findIndex((t) => t.startsWith(currentHourStr.slice(0, 13)))
-    const from = startIdx >= 0 ? startIdx : 0
-
-    const hours: AQIForecastHour[] = allTimes.slice(from, from + hoursAhead).map((time, i) => ({
-      time,
-      usAqi: allAqi[from + i] ?? 0,
-      pm25: allPm25[from + i] ?? 0,
-    }))
-
-    const peakAqi = Math.max(...hours.map((h) => h.usAqi))
-    const peakIdx = hours.findIndex((h) => h.usAqi === peakAqi)
-    // hours[].time is UTC (timezone=UTC above) but lacks a 'Z' suffix — parse it
-    // explicitly as UTC, then render in the city's timezone for display.
-    const peakTimeStr = hours[peakIdx]?.time ?? now.toISOString()
-    const peakDate = new Date(peakTimeStr.endsWith('Z') ? peakTimeStr : `${peakTimeStr}Z`)
-    const peakHour = peakDate.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: timezone })
-
-    return {
-      hours,
-      peakAqi,
-      peakHour,
-      peakLevel: aqiToRisk(peakAqi),
-      currentAqi: hours[0]?.usAqi ?? 0,
-    }
+    return parseAQIForecast(await openMeteo(url), timezone, hoursAhead)
   }, TTL)
 }
 
@@ -80,8 +71,8 @@ export async function bangkokAQIForecast(): Promise<AQIForecast> {
 
 export interface TempForecastHour {
   time:       string
-  temp:       number
-  rainChance: number   // 0–100 precipitation probability (ECMWF)
+  temp:       number | null
+  rainChance: number | null   // 0–100 precipitation probability (ECMWF)
 }
 
 /**
@@ -104,15 +95,15 @@ export async function fetchTempForecast(lng: number, lat: number, _timezone = 'A
     // Fallback: ECMWF may not cover all lat/lng — retry without model spec
     const d = await openMeteo(url).catch(() => openMeteo(url.replace('&models=ecmwf_ifs04', ''))) as { hourly: Record<string, unknown> }
     const times   = d.hourly.time as string[]
-    const temps   = (d.hourly.temperature_2m as (number | null)[]).map((v) => Math.round((v ?? 0) * 10) / 10)
+    const temps   = (d.hourly.temperature_2m as (number | null)[]).map((v) => v == null ? null : Math.round(v * 10) / 10)
     const rainPct = (d.hourly.precipitation_probability as (number | null)[] | undefined) ?? []
     const cur = new Date().toISOString().slice(0, 13)
     const found = times.findIndex((t) => t.startsWith(cur))
     const from = found >= 0 ? found : 0
     return times.slice(from, from + hoursAhead).map((time, i) => ({
       time,
-      temp:        temps[from + i] ?? 0,
-      rainChance:  Math.round(rainPct[from + i] ?? 0),
+      temp:        temps[from + i] ?? null,
+      rainChance:  rainPct[from + i] ?? null,
     }))
   }, TTL)
 }

@@ -14,6 +14,7 @@ import {
   type AQIForecast, type TempForecastHour,
 } from '../data/openmeteo-forecast'
 import { aqiToRisk, RISK_COLOR } from '../lib/risk'
+import { gapPath } from '../lib/reading'
 
 const HOURS = 48
 // chart geometry (SVG viewBox units)
@@ -50,15 +51,16 @@ export function ForecastPanel({ activeCity }: { activeCity: CityConfig }) {
     const x = (i: number) => PL + (i / (n - 1)) * PW
     const yA = (v: number) => PT + PH - (Math.min(v, aqiMax) / aqiMax) * PH
 
-    const aqiPts = hrs.map((h, i) => `${x(i).toFixed(1)},${yA(h.usAqi).toFixed(1)}`).join(' ')
+    const aqiLine = gapPath(hrs.map((h) => h.usAqi), x, yA)
 
     // temperature, own scale
     const tVals = temps.slice(0, n).map((t) => t.temp)
-    const tMin = tVals.length ? Math.min(...tVals) : 0
-    const tMax = tVals.length ? Math.max(...tVals) : 1
+    const tKnown = tVals.filter((v): v is number => v !== null)
+    const tMin = tKnown.length ? Math.min(...tKnown) : 0
+    const tMax = tKnown.length ? Math.max(...tKnown) : 1
     const tSpan = Math.max(1, tMax - tMin)
     const yT = (v: number) => PT + PH - ((v - tMin) / tSpan) * PH
-    const tempPts = tVals.map((v, i) => `${x(i).toFixed(1)},${yT(v).toFixed(1)}`).join(' ')
+    const tempLine = gapPath(tVals, x, yT)
 
     // health-band reference lines (AQI 50/100/150)
     const bands = [50, 100, 150].filter((b) => b <= aqiMax).map((b) => ({ v: b, y: yA(b) }))
@@ -84,14 +86,21 @@ export function ForecastPanel({ activeCity }: { activeCity: CityConfig }) {
     const peakIdx = hrs.findIndex((h) => h.usAqi === aqi.peakAqi)
     const peak = { x: x(Math.max(0, peakIdx)), y: yA(aqi.peakAqi) }
 
-    return { aqiPts, tempPts, bands, ticks, peak, aqiColor: RISK_COLOR[aqiToRisk(aqi.peakAqi)], tMin, tMax }
+    return { aqiLine, tempLine, bands, ticks, peak, aqiColor: RISK_COLOR[aqiToRisk(aqi.peakAqi)], tMin, tMax }
   }, [aqi, temps, activeCity.timezone])
 
   const summary = useMemo(() => {
     if (!aqi) return ''
     const cur = aqi.currentAqi, peak = aqi.peakAqi
     const lvl = aqiToRisk(peak).toUpperCase()
-    const tRange = temps.length ? ` Temp ${Math.round(Math.min(...temps.map((t) => t.temp)))}–${Math.round(Math.max(...temps.map((t) => t.temp)))}°C.` : ''
+    const known = temps.map((t) => t.temp).filter((v): v is number => v !== null)
+    const gaps = aqi.hours.filter((h) => h.usAqi == null).length
+    const tRange = (known.length ? ` Temp ${Math.round(Math.min(...known))}–${Math.round(Math.max(...known))}°C.` : '')
+      + (gaps ? ` No air reading for ${gaps} of ${aqi.hours.length} hours.` : '')
+    const half = Math.floor(aqi.hours.length / 2)
+    const thin = (hrs: AQIForecast['hours']) => hrs.filter((h) => h.usAqi == null).length * 2 >= hrs.length
+    if (thin(aqi.hours.slice(0, half)) || thin(aqi.hours.slice(half))) return `Too many hours are missing to say how the air will change. The highest known is ~${peak} AQI around ${aqi.peakHour}.${tRange}`
+    if (cur == null) return `Air peaks at ${lvl} (~${peak} AQI) around ${aqi.peakHour}.${tRange}`
     if (peak - cur >= 15) return `Air worsens to ${lvl} (~${peak} AQI) around ${aqi.peakHour}.${tRange}`
     if (cur - peak >= 15) return `Air improves over the next two days (now ${cur} AQI).${tRange}`
     return `Air stays around ${cur} AQI (${aqiToRisk(cur).toUpperCase()}) through tomorrow.${tRange}`
@@ -107,7 +116,7 @@ export function ForecastPanel({ activeCity }: { activeCity: CityConfig }) {
 
       <div className="forecast-body">
         {loading && <div className="forecast-msg">Loading forecast…</div>}
-        {error && <div className="forecast-msg">⚠ Forecast unavailable (Open-Meteo rate limit). Try again shortly.</div>}
+        {error && <div className="forecast-msg">⚠ No air quality forecast right now. Try again shortly.</div>}
 
         {chart && (
           <>
@@ -121,10 +130,10 @@ export function ForecastPanel({ activeCity }: { activeCity: CityConfig }) {
               {chart.ticks.map((t) => (
                 <text key={`${t.label}-${t.x.toFixed(1)}`} x={t.x} y={H - 6} textAnchor="middle" className="forecast-tick">{t.label}</text>
               ))}
-              {chart.tempPts && (
-                <polyline points={chart.tempPts} fill="none" stroke="var(--amber)" strokeOpacity="0.55" strokeWidth="1" strokeDasharray="3 2" />
+              {chart.tempLine && (
+                <path d={chart.tempLine} fill="none" stroke="var(--amber)" strokeOpacity="0.55" strokeWidth="1" strokeDasharray="3 2" />
               )}
-              <polyline points={chart.aqiPts} fill="none" stroke={chart.aqiColor} strokeWidth="1.8" strokeLinejoin="round" />
+              <path d={chart.aqiLine} fill="none" stroke={chart.aqiColor} strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" />
               <circle cx={chart.peak.x} cy={chart.peak.y} r="3" fill={chart.aqiColor} stroke="#04060b" strokeWidth="1" />
             </svg>
 

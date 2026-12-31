@@ -40,7 +40,7 @@ export interface PSIBundle {
   timestamp: string
   regions: PSIReading[]
   regionMeta: RegionMeta[]
-  /** Worst region by PSI 24h. */
+  /** Worst region by PSI 24h; absent when no region has a reading. */
   worst?: PSIReading
 }
 
@@ -75,7 +75,7 @@ export async function fetchSingaporePSI(): Promise<PSIBundle | null> {
         so2_24h: item.readings.so2_twenty_four_hourly?.[r],
         co_8h: item.readings.co_eight_hour_max?.[r],
       }))
-      const worst = regions.reduce((w, r) => ((r.psi_24h ?? 0) > (w?.psi_24h ?? 0) ? r : w), regions[0])
+      const worst = regions.filter((r) => r.psi_24h != null).sort((a, b) => b.psi_24h! - a.psi_24h!)[0]
       return { timestamp: item.timestamp, regions, regionMeta, worst }
     } catch (err) {
       // Throw so cachedFetch can serve stale instead of caching a null result.

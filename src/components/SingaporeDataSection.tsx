@@ -19,8 +19,8 @@ interface Props {
   activeCity: CityConfig
 }
 
-function psiBand(value?: number): { label: string; color: string } {
-  if (value === undefined) return { label: '—', color: 'var(--fg-dim)' }
+function psiBand(value?: number | null): { label: string; color: string } {
+  if (value == null) return { label: '—', color: 'var(--fg-dim)' }
   if (value <= 50)  return { label: 'GOOD',                color: '#8bc34a' }
   if (value <= 100) return { label: 'MODERATE',            color: '#fdd835' }
   if (value <= 200) return { label: 'UNHEALTHY',           color: '#fb8c00' }
@@ -58,7 +58,7 @@ export function SingaporeDataSection({ activeCity }: Props) {
         fetchSingaporeRainfall().catch((): GeoJSON.FeatureCollection => ({ type: 'FeatureCollection', features: [] })),
       ])
       if (cancelled) return
-      if (p) setPsi(p)
+      setPsi(p)   // null included: an old reading must not stay up as live
       if (u) setUv(u)
       if (t) setTaxis(t)
       const total = r.features.length

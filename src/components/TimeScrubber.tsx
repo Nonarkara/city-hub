@@ -36,7 +36,7 @@ export function TimeScrubber({ visible }: TimeScrubberProps) {
       if (!pm || cancelled) return
       setNow(pm.pm25)
       const history = pm.history24h.map(([v]) => v)
-      if (history.length >= 12) {
+      if (history.length >= 24) {   // with less than a day the forecast only repeats the last value
         const fc = await forecastSeries(history, 24, 24).catch(() => null)
         if (fc && !cancelled) setForecast(fc)
       }
@@ -51,7 +51,7 @@ export function TimeScrubber({ visible }: TimeScrubberProps) {
     return forecast.forecast[hour - 1]
   }, [hour, now, forecast])
 
-  const level: RiskLevel = projected !== null ? pm25ToRisk(projected) : 'good'
+  const level: RiskLevel | 'unknown' = projected !== null ? pm25ToRisk(projected) : 'unknown'
   const labelTime = hour === 0 ? 'NOW' : `+${hour}H`
   const trendChar = forecast && projected !== null && now !== null
     ? (projected > now + 5 ? '▲' : projected < now - 5 ? '▼' : '·')
@@ -79,7 +79,7 @@ export function TimeScrubber({ visible }: TimeScrubberProps) {
           {projected !== null ? `${projected.toFixed(0)} μg/m³` : '—'}
         </span>
         <span className="ts-status" style={{ color: RISK_COLOR[level] }}>
-          {levelLabel(level)}
+          {level === 'unknown' ? 'NO DATA' : levelLabel(level)}
         </span>
       </div>
       <div className="ts-ticks">

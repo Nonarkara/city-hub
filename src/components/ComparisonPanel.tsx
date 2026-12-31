@@ -18,6 +18,7 @@ import type { CityConfig } from '../config/cities'
 import { useCityStore } from '../store/cityStore'
 import { fetchAQI, type CityAQI } from '../data/openmeteo-aq'
 import { fetchWeather, type CityWeather } from '../data/openmeteo'
+import { gapPath } from '../lib/reading'
 import { fetchAQIForecast, type AQIForecast } from '../data/openmeteo-forecast'
 import { cachedFetch } from '../lib/cached-fetch'
 import {
@@ -147,16 +148,17 @@ function MetricRows({
 // ─────────────────────────────────────────────────────────────────────────────
 // AQI sparkline — 24h path compressed to 56×20px
 // ─────────────────────────────────────────────────────────────────────────────
-function AqiSparkline({ hours, color }: { hours: { usAqi: number }[]; color: string }) {
-  if (hours.length < 2) return null
+function AqiSparkline({ hours, color }: { hours: { usAqi: number | null }[]; color: string }) {
   const vals  = hours.map((h) => h.usAqi)
-  const lo    = Math.min(...vals)
-  const hi    = Math.max(...vals) || 1
+  const known = vals.filter((v): v is number => v !== null)
+  if (known.length < 2) return null
+  const lo    = Math.min(...known)
+  const hi    = Math.max(...known) || 1
   const span  = hi - lo || 1   // flat series → avoid 0/0 = NaN path
   const W = 56, H = 18
   const x = (i: number) => (i / (vals.length - 1)) * W
   const y = (v: number) => H - ((v - lo) / span) * H
-  const d = vals.map((v, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')
+  const d = gapPath(vals, x, y)
   return (
     <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ display: 'block', overflow: 'visible' }}>
       <path d={d} fill="none" stroke={color} strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" opacity="0.8" />
@@ -234,8 +236,9 @@ export function ComparisonPanel() {
         // Week-vs-prior-week comparison
         const thisWeek = h.hours.slice(-168).reduce((s, v) => s + v, 0) / Math.min(168, h.hours.length)
         const prevWeek = h.hours.slice(-336, -168)
-        const prevAvg  = prevWeek.length > 0 ? prevWeek.reduce((s, v) => s + v, 0) / prevWeek.length : thisWeek
-        const weekVsPrev = prevAvg > 0 ? Math.round(((thisWeek - prevAvg) / prevAvg) * 100) : 0
+        // No earlier week, no trend: it is not "stable".
+        const prevAvg  = prevWeek.length > 0 ? prevWeek.reduce((s, v) => s + v, 0) / prevWeek.length : null
+        const weekVsPrev = prevAvg ? Math.round(((thisWeek - prevAvg) / prevAvg) * 100) : null
         setHist((prev) => ({ ...prev, [city.id]: { history: h, whoViolDays: violDays, weekVsPrev } }))
       })
     )
@@ -823,9 +826,10 @@ export function ComparisonPanel() {
               cities={cities}
               lowerIsBetter
               getValue={(c) => {
-                const pm25 = live[c.id]?.aqi?.pm25 ?? hist[c.id]?.history?.yesterday
+                const pm25 = live[c.id]?.aqi?.pm25   // the history is AQI, not PM2.5: it cannot stand in
                 const pop  = c.populationMillions
-                if (!pm25 || !pop || pm25 <= WHO_PM25) return 0
+                if (pm25 == null || !pop) return null
+                if (pm25 <= WHO_PM25) return 0
                 const excess = pm25 - WHO_PM25
                 // Daily wage proxy from GDP per capita: $gdpPerCapita / 250 working days
                 const wage = (c.demographics?.gdpPerCapitaUsd ?? 10_000) / 250

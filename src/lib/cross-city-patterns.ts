@@ -15,7 +15,7 @@
  */
 import type { CityConfig } from '../config/cities'
 import { CITIES } from '../config/cities'
-import { fetchAQIForecast } from '../data/openmeteo-forecast'
+import { fetchAQIForecast, type AQIForecast } from '../data/openmeteo-forecast'
 
 export interface CrossCityPattern {
   fromCity: string         // city whose past matches the current city
@@ -26,6 +26,8 @@ export interface CrossCityPattern {
   message: string          // human-readable insight
   prediction: string       // what to expect next
 }
+
+const known = (f: AQIForecast) => f.hours.filter((h) => h.usAqi != null).length
 
 /** Mean of an array of numbers. */
 function mean(arr: number[]): number {
@@ -40,10 +42,11 @@ function std(arr: number[]): number {
 }
 
 /** Z-score normalisation — makes cities at different baselines comparable. */
-function normalise(arr: number[]): number[] {
-  const m = mean(arr)
-  const s = std(arr) || 1
-  return arr.map((v) => (v - m) / s)
+function normalise(arr: (number | null)[]): (number | null)[] {
+  const known = arr.filter((v): v is number => v !== null)
+  const m = mean(known)
+  const s = std(known) || 1
+  return arr.map((v) => v === null ? null : (v - m) / s)
 }
 
 /** Pearson correlation coefficient between two equal-length arrays. */
@@ -65,7 +68,7 @@ function correlation(a: number[], b: number[]): number {
  * Slide `peer` across `current` by lag hours and find the lag where
  * correlation is highest. Negative lag = peer leads current.
  */
-function bestLag(current: number[], peer: number[], maxLag = 12): { lag: number; score: number } {
+function bestLag(current: (number | null)[], peer: (number | null)[], maxLag = 12): { lag: number; score: number } {
   let best = { lag: 0, score: 0 }
   for (let lag = -maxLag; lag <= maxLag; lag++) {
     const start = Math.max(0, lag)
@@ -73,12 +76,13 @@ function bestLag(current: number[], peer: number[], maxLag = 12): { lag: number;
     const a: number[] = [], b: number[] = []
     for (let i = start; i < end; i++) {
       const j = i - lag
-      if (j >= 0 && j < peer.length) {
-        a.push(current[i])
-        b.push(peer[j])
+      const x = current[i], y = peer[j]
+      if (x != null && y != null) {   // only hours both cities have
+        a.push(x)
+        b.push(y)
       }
     }
-    if (a.length < 4) continue
+    if (a.length < 12) continue   // fewer shared hours line up by chance
     const c = correlation(a, b)
     if (Math.abs(c) > Math.abs(best.score)) {
       best = { lag, score: c }
@@ -103,7 +107,7 @@ export async function detectCrossCityPatterns(activeCity: CityConfig): Promise<C
   ])
 
   const currentForecast = all[0]
-  if (!currentForecast || currentForecast.hours.length < 8) return []
+  if (!currentForecast || known(currentForecast) < 12) return []
 
   const currentSeries = currentForecast.hours.map((h) => h.usAqi)
   const currentNorm = normalise(currentSeries)
@@ -112,7 +116,7 @@ export async function detectCrossCityPatterns(activeCity: CityConfig): Promise<C
 
   peers.forEach((peer, idx) => {
     const peerForecast = all[idx + 1]
-    if (!peerForecast || peerForecast.hours.length < 8) return
+    if (!peerForecast || known(peerForecast) < 12) return
 
     const peerSeries = peerForecast.hours.map((h) => h.usAqi)
     const peerNorm = normalise(peerSeries)
@@ -129,10 +133,7 @@ export async function detectCrossCityPatterns(activeCity: CityConfig): Promise<C
       // peer leads current — peer's past matches our future
       const lagHrs = Math.abs(lag)
       message = `${peer.name}'s AQI trajectory leads ${activeCity.name}'s by ${lagHrs}h.`
-      const peerPeakIdx = peerForecast.hours.indexOf(
-        peerForecast.hours.reduce((m, h) => (h.usAqi > m.usAqi ? h : m)),
-      )
-      prediction = `Expect a similar peak around ${peerForecast.hours[peerPeakIdx]?.usAqi ?? '—'} AQI ~${lagHrs}h from now.`
+      prediction = `Expect a similar peak around ${peerForecast.peakAqi} AQI ~${lagHrs}h from now.`
     } else if (lag > 0) {
       // peer lags current — current's pattern reaching peer
       message = `${activeCity.name}'s AQI pattern is reaching ${peer.name} (lag ${lag}h).`

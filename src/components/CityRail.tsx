@@ -196,8 +196,8 @@ export function MobileStrip({
     if (!isBkk) return
     let cancelled = false
     const load = () => {
-      bangkokPm25Live().then((d) => { if (!cancelled) setPm25(d) }).catch(() => {})
-      bangkokAQI().then((d) => { if (!cancelled) setAqi(d) }).catch(() => {})
+      bangkokPm25Live().then((d) => { if (!cancelled) setPm25(d) }).catch(() => { if (!cancelled) setPm25(null) })
+      bangkokAQI().then((d) => { if (!cancelled) setAqi(d) }).catch(() => { if (!cancelled) setAqi(null) })
     }
     load()
     const t = setInterval(load, 60_000)
@@ -255,7 +255,7 @@ export function MobileStrip({
             <div className="strip-kpi">
               <span className="strip-label">{aqi ? 'AQI · LIVE' : 'PM2.5 · LIVE'}</span>
               <span className="strip-value" style={{ color: airColor }}>
-                {aqi ? aqi.usAqi : (pm25 ? pm25.pm25.toFixed(1) : '…')}
+                {aqi ? aqi.usAqi : (pm25 ? pm25.pm25.toFixed(1) : '—')}
                 <span className="strip-unit">{aqi ? 'US AQI' : 'µg/m³'}</span>
               </span>
             </div>

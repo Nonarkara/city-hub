@@ -11,6 +11,7 @@
  *   /map/bounds/?latlng=...&token=... all stations in a bbox (GeoJSON-able)
  */
 import { cachedFetch } from '../lib/cached-fetch'
+import { parseReading } from '../lib/reading'
 import { timeoutSignal } from './source-registry'
 
 const PROXY = import.meta.env.VITE_PROXY_URL as string | undefined
@@ -61,7 +62,7 @@ export async function fetchWAQIStationsByBbox(
     return {
       type: 'FeatureCollection' as const,
       features: stations
-        .filter((s) => Number.isFinite(Number(s.aqi)))
+        .filter((s) => parseReading(s.aqi) != null)
         .map((s): GeoJSON.Feature => ({
           type: 'Feature',
           geometry: { type: 'Point', coordinates: [s.lon, s.lat] },

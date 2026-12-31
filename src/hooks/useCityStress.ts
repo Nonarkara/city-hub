@@ -2,12 +2,13 @@
  * useCityStress — live 0–100 composite stress score per city.
  *
  * Combines:
- *   AQI (40%)     — PM2.5 or US AQI; 0=0pts, 200+=40pts
+ *   AQI (40%)     — US AQI; 0=0pts, 200+=40pts
  *   News (20%)    — GDELT average tone; very negative = 20pts
  *   Weather (20%) — feels-like heat OR cold; extreme = 20pts
  *   Forecast (20%)— peak AQI in next 24h vs current; rising = 20pts
  *
  * Score 0–30 = NORMAL, 31–55 = WATCH, 56–75 = ELEVATED, 76+ = HIGH
+ * No air, weather or forecast reading = no score for the city.
  * Updates every 15 minutes.
  */
 import { useEffect, useState, useMemo } from 'react'
@@ -70,7 +71,11 @@ export function useCityStress(enabled = true): StressMap {
 
           // AQI component (0–40)
           const aqi   = aqiData.status  === 'fulfilled' ? aqiData.value : null
-          const aqiVal = aqi?.usAqi ?? (aqi?.pm25 ?? 0)
+          const wx  = wxData.status  === 'fulfilled' ? wxData.value : null
+          const fc  = fcData.status  === 'fulfilled' ? fcData.value : null
+          // Without air, weather or forecast there is no score, not a calm one.
+          if (!aqi || !wx || !fc) throw new Error(`Not enough readings for ${city.id}`)
+          const aqiVal = aqi.usAqi
           const aqiPts = Math.min(40, Math.round((aqiVal / 200) * 40))
 
           // News component (0–20) — very negative tone = high stress
@@ -79,9 +84,8 @@ export function useCityStress(enabled = true): StressMap {
           const newsPts  = tone < -8 ? 20 : tone < -5 ? 14 : tone < -2 ? 8 : 0
 
           // Weather component (0–20) — extreme heat/cold/storms
-          const wx    = wxData.status  === 'fulfilled' ? wxData.value : null
-          const feels = wx?.feelsLike ?? 0
-          const cond  = wx?.condition ?? 'PRT'
+          const feels = wx.feelsLike
+          const cond  = wx.condition
           let wxPts = 0
           if (feels >= 42) wxPts = 20       // extreme heat
           else if (feels >= 38) wxPts = 12  // high heat
@@ -90,8 +94,7 @@ export function useCityStress(enabled = true): StressMap {
           if (cond === 'RAIN') wxPts = Math.max(wxPts, 8)
 
           // Forecast component (0–20) — rising AQI
-          const fc      = fcData.status  === 'fulfilled' ? fcData.value : null
-          const peakAqi = fc?.peakAqi ?? 0
+          const peakAqi = fc.peakAqi
           const fcPts   = peakAqi > aqiVal + 40 ? 20 : peakAqi > aqiVal + 20 ? 12 : peakAqi > aqiVal + 10 ? 6 : 0
 
           const score = aqiPts + newsPts + wxPts + fcPts

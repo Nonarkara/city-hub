@@ -3,6 +3,7 @@
  */
 
 import { timeoutSignal } from './source-registry'
+import { parseReading } from '../lib/reading'
 
 // Bangkok Metro default bbox (kept for back-compat).
 const BKK_BBOX: [number, number, number, number] = [100.3, 13.5, 100.9, 14.0]
@@ -55,9 +56,9 @@ export async function fetchOpenAQLatest(
         id: loc.id,
         name: loc.name,
         parameter: primary?.parameter.name ?? 'unknown',
-        value: primary?.latest.value ?? 0,
+        value: parseReading(primary?.latest?.value),
         unit: primary?.parameter.units ?? '',
-        updatedAt: primary?.latest.datetime ?? '',
+        updatedAt: primary?.latest?.datetime ?? '',
       },
     }
   })

@@ -7,6 +7,7 @@ import * as G from '@shared/lib/gistda.js'
 import { cachedFetch } from '../lib/cached-fetch'
 import { timeoutSignal } from './source-registry'
 import { floodAnswer } from '../lib/flood-answer'
+import { parseReading, unbroken } from '../lib/reading'
 
 const BKK_PROVINCE = 'กรุงเทพมหานคร'
 const BKK_LAT = 13.7563
@@ -28,9 +29,11 @@ export interface Pm25Live {
 export async function bangkokPm25Live(): Promise<Pm25Live> {
   return cachedFetch('gistda/pm25-bkk-live', async () => {
     const res = await G.fetchPm25ByLocation(BKK_LAT, BKK_LNG)
-    const pm25 = Number(res?.pm25 ?? 0)
-    const history24h = (res?.graphHistory24hrs ?? []) as Array<[number, string]>
-    const max24h = history24h.length ? Math.max(...history24h.map((p) => p[0])) : pm25
+    const pm25 = parseReading(res?.pm25)
+    if (pm25 == null) throw new Error('GISTDA has no PM2.5 reading for Bangkok')
+    const history = (res?.graphHistory24hrs ?? []) as Array<[unknown, string]>
+    const history24h = unbroken(history)
+    const max24h = Math.max(pm25, ...history.map(([v]) => parseReading(v) ?? 0))
     return { pm25, history24h, level: G.pm25Level(pm25), max24h }
   }, TTL_LIVE)
 }
@@ -49,7 +52,7 @@ export async function bangkokAQIStations() {
         })
         .map((f: { attributes: Record<string, unknown> }) => {
           const a = f.attributes
-          const pm25 = Number(a.pm25 ?? 0)
+          const pm25 = parseReading(a.pm25)
           return {
             type: 'Feature' as const,
             geometry: {
@@ -59,7 +62,7 @@ export async function bangkokAQIStations() {
             properties: {
               st_name: a.st_name ?? a.ap_tn ?? 'Station',
               pm25,
-              pm10: Number(a.pm10 ?? 0),
+              pm10: parseReading(a.pm10),
               acq_date: a.acq_date,
               acq_time: a.acq_time,
               level: G.pm25Level(pm25),

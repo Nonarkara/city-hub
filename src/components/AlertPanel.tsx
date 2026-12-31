@@ -12,6 +12,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { bangkokPm25Live, centralFloods, bangkokPm25Rank, type Pm25Live, type Pm25ProvinceRank } from '../data/gistda'
 import { bangkokWeather, type BangkokWeather } from '../data/openmeteo'
 import { bangkokAQI, type BangkokAQI } from '../data/openmeteo-aq'
+import { gapPath, missingHours } from '../lib/reading'
 import { bangkokAQIForecast, type AQIForecast } from '../data/openmeteo-forecast'
 import { bangkokTMDForecast, type TMDForecast } from '../data/tmd'
 import { fetchTraffyFloods, fetchTraffyGeoJSON, type TraffyTicket, type TraffyStats } from '../data/traffy'
@@ -409,25 +410,21 @@ function TMDSection({ tmd }: { tmd: TMDForecast | null }) {
 function ForecastStrip({ forecast }: { forecast: AQIForecast }) {
   const W = 240, H = 48
   const maxScale = Math.max(200, forecast.peakAqi)
-  const pts = forecast.hours.map((h, i) => {
-    const x = (i / Math.max(1, forecast.hours.length - 1)) * W
-    const y = H - (h.usAqi / maxScale) * H
-    return `${x.toFixed(1)},${y.toFixed(1)}`
-  }).join(' ')
+  const y = (v: number) => H - (v / maxScale) * H
+  const line = gapPath(forecast.hours.map((h) => h.usAqi), (i) => (i / Math.max(1, forecast.hours.length - 1)) * W, y)
   const threshY = (H - (100 / maxScale) * H).toFixed(1)
-  const curY = (H - (forecast.currentAqi / maxScale) * H).toFixed(1)
   return (
     <div className="forecast-strip">
       <div className="forecast-header">
-        <span className="forecast-label">AQI FORECAST · 24H</span>
+        <span className="forecast-label">AQI FORECAST · 24H{missingHours(forecast.hours)}</span>
         <span className="forecast-peak" style={{ color: RISK_COLOR[forecast.peakLevel] }}>
           PEAK {forecast.peakAqi} @ {forecast.peakHour}
         </span>
       </div>
       <svg className="forecast-spark" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
         <line x1="0" y1={threshY} x2={W} y2={threshY} stroke="#444" strokeWidth="1" strokeDasharray="4,4" />
-        <polyline points={pts} fill="none" stroke="#f59e0b" strokeWidth="1.5" strokeLinejoin="round" />
-        <circle cx="0" cy={curY} r="2.5" fill="#f59e0b" />
+        <path d={line} fill="none" stroke="#f59e0b" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
+        {forecast.currentAqi != null && <circle cx="0" cy={y(forecast.currentAqi)} r="2.5" fill="#f59e0b" />}
       </svg>
       <div className="forecast-axis">
         <span>NOW</span>
@@ -520,8 +517,8 @@ export function AlertPanel() {
       setWeather(w)
       setFloodCount(f ? f.features.length : null)
       setAqi(a)
-      if (fc) setForecast(fc)
-      if (rank) setPm25Rank(rank)
+      setForecast(fc)
+      setPm25Rank(rank)
       if (tm) setTmd(tm)
       setTraffyFloods(tf)
       setTraffyGeo(tg as GeoJSON.FeatureCollection | null)
@@ -659,7 +656,7 @@ export function AlertPanel() {
             currentPM25={pm25?.pm25 ?? 0}
             currentAQI={aqi?.usAqi ?? 0}
             weatherTemp={weather?.feelsLike ?? 0}
-            weatherWind={weather?.windSpeed ?? 0}
+            weatherWind={weather?.windSpeed ?? null}
             floodCount={floodCount ?? 0}
             onDraft={(d) => setDraft(d)}
           />

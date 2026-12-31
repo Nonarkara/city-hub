@@ -11,6 +11,7 @@ import { safeHttpUrl } from '../lib/sanitize'
 import type { CityConfig } from '../config/cities'
 import { fetchAQI, type CityAQI } from '../data/openmeteo-aq'
 import { fetchAQIForecast, type AQIForecast } from '../data/openmeteo-forecast'
+import { gapPath, missingHours } from '../lib/reading'
 import { fetchWeather, type CityWeather } from '../data/openmeteo'
 import { fetchCityNews, type GdeltNewsResult } from '../data/gdelt'
 import { pm25ToRisk, aqiToRisk, RISK_COLOR, type RiskLevel } from '../lib/risk'
@@ -57,9 +58,10 @@ export const LiteCityPanel = memo(function LiteCityPanel({ activeCity }: Props) 
         fetchCityNews(activeCity.gdeltQuery, 6).catch((): null => null),
       ])
       if (cancelled) return
-      if (a) setAqi(a)
-      if (f) setForecast(f)
-      if (w) setWeather(w)
+      // Nulls included: past the cache's own grace, an old reading must not stay up as current.
+      setAqi(a)
+      setForecast(f)
+      setWeather(w)
       if (n) setNews(n)
       setLastUpdate(new Date())
     }
@@ -68,9 +70,9 @@ export const LiteCityPanel = memo(function LiteCityPanel({ activeCity }: Props) 
     return () => { cancelled = true; clearInterval(t) }
   }, [activeCity.id, lng, lat, activeCity.timezone, activeCity.gdeltQuery])
 
-  const overallLevel: RiskLevel = aqi ? pm25ToRisk(aqi.pm25) : 'good'
+  const overallLevel: RiskLevel | 'unknown' = aqi ? pm25ToRisk(aqi.pm25) : 'unknown'
   const overallColor = RISK_COLOR[overallLevel]
-  const peakLevel: RiskLevel = forecast ? aqiToRisk(forecast.peakAqi) : 'good'
+  const peakLevel: RiskLevel | 'unknown' = forecast ? aqiToRisk(forecast.peakAqi) : 'unknown'
 
   const timeStr = lastUpdate
     ? lastUpdate.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: activeCity.timezone })
@@ -83,30 +85,29 @@ export const LiteCityPanel = memo(function LiteCityPanel({ activeCity }: Props) 
 
   // 1-paragraph narrative templated from real values, grounded with SLIC structural context
   const slicLine = slicSummaryText(activeCity)
-  const narrative = aqi && weather
+  const narrative = aqi && weather && overallLevel !== 'unknown'
     ? `Air quality in ${activeCity.name} is ${levelLabel(overallLevel).toLowerCase()} at PM2.5 ${aqi.pm25.toFixed(1)} µg/m³ (US AQI ${aqi.usAqi}). ` +
       `Temperature ${weather.temp}°C, feels like ${weather.feelsLike}°C; wind ${weather.windCardinal} at ${weather.windSpeed} km/h. ` +
       (forecast ? `Forecast peaks at AQI ${forecast.peakAqi} around ${forecast.peakHour}. ` : '') +
       (slicLine ? `\n\n${slicLine}` : '')
     : aqi
     ? `Air quality at PM2.5 ${aqi.pm25.toFixed(1)} µg/m³. ${slicLine}`
+    : lastUpdate
+    ? `There is no air quality reading for ${activeCity.name} right now. ${weather ? `Temperature ${weather.temp}°C, feels like ${weather.feelsLike}°C. ` : ''}${slicLine}`
     : `Loading live data… ${slicLine}`
 
   // Forecast sparkline
   const sparkline = forecast && forecast.hours.length > 0 ? (() => {
     const W = 280, H = 60
-    const maxA = Math.max(...forecast.hours.map((h) => h.usAqi), 100)
-    const pts = forecast.hours.map((h, i) => {
-      const x = (i / Math.max(1, forecast.hours.length - 1)) * W
-      const y = H - (h.usAqi / maxA) * H
-      return `${x.toFixed(1)},${y.toFixed(1)}`
-    }).join(' ')
+    const maxA = Math.max(forecast.peakAqi, 100)
+    const y = (v: number) => H - (v / maxA) * H
+    const line = gapPath(forecast.hours.map((h) => h.usAqi), (i) => (i / Math.max(1, forecast.hours.length - 1)) * W, y)
     const threshY = (H - (100 / maxA) * H).toFixed(1)
     return (
       <svg className="forecast-spark" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
         <line x1="0" y1={threshY} x2={W} y2={threshY} stroke="#444" strokeWidth="1" strokeDasharray="4,4" />
-        <polyline points={pts} fill="none" stroke={RISK_COLOR[peakLevel]} strokeWidth="1.5" strokeLinejoin="round" />
-        <circle cx="0" cy={H - ((forecast.currentAqi) / maxA) * H} r="2.5" fill={RISK_COLOR[peakLevel]} />
+        <path d={line} fill="none" stroke={RISK_COLOR[peakLevel]} strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
+        {forecast.currentAqi != null && <circle cx="0" cy={y(forecast.currentAqi)} r="2.5" fill={RISK_COLOR[peakLevel]} />}
       </svg>
     )
   })() : null
@@ -122,7 +123,7 @@ export const LiteCityPanel = memo(function LiteCityPanel({ activeCity }: Props) 
         <span className="alert-peek-dot" style={{ background: overallColor }} aria-hidden />
         <span className="alert-peek-title">{activeCity.name.toUpperCase()} · {timeStr}</span>
         <span className="alert-peek-count" style={{ color: overallColor }}>
-          {aqi ? `AQI ${aqi.usAqi}` : 'LOADING'}
+          {aqi ? `AQI ${aqi.usAqi}` : lastUpdate ? 'NO AIR DATA' : 'LOADING'}
         </span>
         <span className="alert-peek-chev" aria-hidden>▴</span>
       </button>
@@ -180,7 +181,7 @@ export const LiteCityPanel = memo(function LiteCityPanel({ activeCity }: Props) 
           {forecast && (
             <div className="forecast-strip">
               <div className="forecast-header">
-                <span className="forecast-label">AQI FORECAST · 24H</span>
+                <span className="forecast-label">AQI FORECAST · 24H{missingHours(forecast.hours)}</span>
                 <span className="forecast-peak" style={{ color: RISK_COLOR[peakLevel] }}>
                   PEAK {forecast.peakAqi} @ {forecast.peakHour}
                 </span>

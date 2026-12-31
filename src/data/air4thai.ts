@@ -12,6 +12,7 @@
  */
 import { cachedFetch } from '../lib/cached-fetch'
 import { timeoutSignal } from './source-registry'
+import { parseReading } from '../lib/reading'
 
 const PROXY = import.meta.env.VITE_PROXY_URL as string | undefined
 const BASE = PROXY ? `${PROXY}/air4thai` : 'https://air4thai.pcd.go.th/services'
@@ -58,13 +59,6 @@ function aqiLevelFromAqi(aqi: number): number {
   if (aqi <= 150) return 3
   if (aqi <= 200) return 4
   return 5
-}
-
-/** PCD marks offline readings with '-1' or empty strings — treat as missing, never 0. */
-function parseReading(v: unknown): number | null {
-  if (v == null || v === '' || v === '-1') return null
-  const n = Number(v)
-  return Number.isFinite(n) && n >= 0 ? n : null
 }
 
 /** Fetch all stations for Bangkok metro (region=1) */

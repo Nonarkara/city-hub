@@ -106,3 +106,8 @@
 - **What went wrong:** The pane used a copy of the place with its size taken off while streets were on top, and "Measure here" and "What if?" passed that copy on, so a 500 m place became a 2 km one for good.
 - **Correct behaviour:** Draw from the copy; save, link and hand on from the original (`listed` in `CompareMapPane`).
 - **How to recognise:** Any action that writes state or a URL while a temporary mode is on. Test it in that mode.
+
+## 2026-12-31 · A missing reading must not become a zero anywhere down the line
+- **What went wrong:** `Number(null)`, `Number('')` and `?? 0` turned missing air readings into 0, which every colour scale shows as clean. Fixing the parsers was not enough: dropping missing hours closed up the time axis (false spikes), too little history read as "stable", and `if (x) setX(x)` left old readings up as live after an outage.
+- **Correct behaviour:** `parseReading` gives null for missing and keeps a real 0. Lines break at gaps, trends use only the unbroken hours since the last gap, too little data gives no verdict, and a failed refresh clears the old value.
+- **How to recognise:** Fake a feed with nulls, then with nothing, and look at the page. Any green, "stable", arrow or winner star without a reading is the fault.
