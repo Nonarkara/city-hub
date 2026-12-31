@@ -96,3 +96,13 @@
 - **What went wrong:** "An idea, not a plan" stood only in a note that other messages replaced, so 43% stood under Kranj's name as if it were real. Also: a link end landing exactly on a corner made a street of -1e-13 m, and the walk never ended; the tidy test grid hid it, real cities showed it at once.
 - **Correct behaviour:** Put the mark on the figure itself. Clamp computed lengths at zero. Try the maths on real cities before believing a grid. Keep "failed" apart from "what to tell the reader": one variable for both left "Measuring…" on screen for ever.
 - **How to recognise:** A caveat in a different element from its number; a graph edge whose length comes from a subtraction. Browser tests timing out in `boundingBox` with the load average above 100 measure the machine, not the page: wait and run again.
+
+## 2026-12-31 · A smaller square changes what the edge does
+- **What went wrong:** Sun was carried from a 2 km square to a 500 m one unchanged. Buildings outside the square cast nothing, which was noise at 2 km and wrong at 500 m: Berlin's Chamissoplatz read 87% in shade at 15:00 on 31 December, 99% once the 250 m around it was counted.
+- **Correct behaviour:** When a measured area shrinks, ask of every figure how far away its causes stand. Compute on the larger area, count only the square (`rim` in `city-shade.ts`).
+- **How to recognise:** Bright strips along the sunward edge of the square.
+
+## 2026-12-31 · A derived copy is not the thing itself
+- **What went wrong:** The pane used a copy of the place with its size taken off while streets were on top, and "Measure here" and "What if?" passed that copy on, so a 500 m place became a 2 km one for good.
+- **Correct behaviour:** Draw from the copy; save, link and hand on from the original (`listed` in `CompareMapPane`).
+- **How to recognise:** Any action that writes state or a URL while a temporary mode is on. Test it in that mode.

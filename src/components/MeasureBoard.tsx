@@ -61,7 +61,10 @@ function slicPopulation(row: (typeof SLIC_ROWS)[number], slic: { cities: SlicFig
 const placeAmong = (pop: PopRow[], selfId: string | null, v: number | null | undefined, range?: [number, number] | null) => rankIn(pop.filter((p) => p.id !== selfId), v, false, range)
 const rangeOf = (r: Reading): [number, number] | null => (r.low !== undefined && r.high !== undefined ? [r.low, r.high] : null)
 
-export function MeasureBoard({ cities, colorFor }: { cities: CityConfig[]; colorFor: (id: string) => string }) {
+export function MeasureBoard({ cities: shown, colorFor }: { cities: CityConfig[]; colorFor: (id: string) => string }) {
+  // One size of square for every row, or the places would not be places among equals.
+  const small = shown.filter((c) => c.side)
+  const cities = shown.map((c) => (c.side ? { ...c, side: undefined } : c))
   const [open, setOpen] = useState(keptOpen)
   const [mode, setMode] = useState<Mode>(keptMode)
   const [rankId, setRankId] = useState(keptRank)
@@ -150,7 +153,7 @@ export function MeasureBoard({ cities, colorFor }: { cities: CityConfig[]; color
       {open && mode === 'strips' && MEASURES.map((m) => (
         <Strip key={m.id} id={m.id} label={m.label} unit={m.unit} digits={m.digits} from={m.from} colorFor={colorFor} pop={measurePopulation(m)} selfIdOf={(c) => c.id} rows={cities.map((c) => ({ c, v: m.value(at(c)), range: m.range?.(at(c)) }))} />
       ))}
-      {open && mode === 'strips' && <p className="measure-note">Each city’s central (or chosen) 2 × 2 km, not the whole city. Ticks are the {POPULATION.cities.length} cities of the registry, measured {POPULATION.bakedAt} from {sources}; the tall rule is their median. Strips start at zero, detour at 1. Walks are the middle of many starts near the centre, with the range of the middle half; a place such as 4–9 means the ranges overlap. — means it could not be read.{extras.length ? ` ${extras.map((c) => c.name).join(' and ')} ${extras.length > 1 ? 'are' : 'is'} not in the registry: drawn, and ranked against the registry alone, so the others keep their place out of ${POPULATION.cities.length}.` : ''}</p>}
+      {open && mode === 'strips' && <p className="measure-note">Each city’s central (or chosen) 2 × 2 km, not the whole city. Ticks are the {POPULATION.cities.length} cities of the registry, measured {POPULATION.bakedAt} from {sources}; the tall rule is their median. Strips start at zero, detour at 1. Walks are the middle of many starts near the centre, with the range of the middle half; a place such as 4–9 means the ranges overlap. — means it could not be read.{small.length ? ` ${small.map((c) => c.name).join(' and ')}: here the 2 × 2 km around ${small.length > 1 ? 'them' : 'it'}, not the 500 m on the map, so the figures differ.` : ''}{extras.length ? ` ${extras.map((c) => c.name).join(' and ')} ${extras.length > 1 ? 'are' : 'is'} not in the registry: drawn, and ranked against the registry alone, so the others keep their place out of ${POPULATION.cities.length}.` : ''}</p>}
       {open && mode === 'strips' && slic && <>
         <div className="bento-head measure-slic-head"><span className="bento-k">SLIC INDEX</span><span className="bento-tag">{slic.updatedAt.slice(0, 10)}</span></div>
         {SLIC_ROWS.map((row) => (

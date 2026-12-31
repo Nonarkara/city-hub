@@ -4,14 +4,14 @@
  * Missing values stay null. Nothing is filled in.
  */
 import type { CityConfig } from '../config/cities'
-import { fetchFormBuildings, FORM_WINDOW_M, type FormBuildings } from '../data/city-form'
+import { fetchFormBuildings, FORM_WINDOW_M, sideOf, type FormBuildings } from '../data/city-form'
 import { fetchCityStops, type CityStops, type CityWalk } from '../data/city-walk'
 import { fetchCityWalk } from '../data/city-syntax'
 
 export const APP_VERSION = '0.9.4'
 
 export interface CityCooked {
-  city: Pick<CityConfig, 'id' | 'name' | 'center'>
+  city: Pick<CityConfig, 'id' | 'name' | 'center' | 'side'>
   buildings: FormBuildings | null
   walk: CityWalk | null
   stops: CityStops | null
@@ -29,7 +29,7 @@ export interface CookedMeta {
 
 const caveatsFor = (row: CityCooked): string[] => {
   const caveats = [
-    'One 2 × 2 km square, not the whole city.',
+    row.city.side ? `${row.city.name}: buildings in one ${row.city.side} × ${row.city.side} m square; streets and stops in the 2 × 2 km around the same point.` : 'One 2 × 2 km square, not the whole city.',
     'A missing height, minute or coordinate stays null.',
   ]
   if (!row.buildings) caveats.push(`${row.city.name}: building outlines could not be read.`)
@@ -98,7 +98,7 @@ export function cookedGeoJSON(rows: CityCooked[], exportedOn: string): GeoJSON.F
       release,
       date: exportedOn,
       centre: row.city.center ?? null,
-      square_size: FORM_WINDOW_M,
+      square_size: sideOf(row.city),
       app_version: APP_VERSION,
       caveats: caveatsFor(row),
     }
@@ -111,7 +111,7 @@ export function cookedGeoJSON(rows: CityCooked[], exportedOn: string): GeoJSON.F
       release: releases.length === 1 ? releases[0] : releases.length ? releases.join(' / ') : null,
       date: exportedOn,
       centre: rows.length === 1 ? rows[0].city.center : null,
-      square_size: FORM_WINDOW_M,
+      square_size: new Set(rows.map((r) => sideOf(r.city))).size > 1 ? null : rows.length ? sideOf(rows[0].city) : FORM_WINDOW_M,
       app_version: APP_VERSION,
       caveats: [
         'Cooked layers from the city hub: building outlines, streets by minute reached, transit stops.',
@@ -123,7 +123,7 @@ export function cookedGeoJSON(rows: CityCooked[], exportedOn: string): GeoJSON.F
   }
 }
 
-export async function readCityCooked(city: Pick<CityConfig, 'id' | 'name' | 'center'>): Promise<CityCooked> {
+export async function readCityCooked(city: Pick<CityConfig, 'id' | 'name' | 'center' | 'side'>): Promise<CityCooked> {
   const [buildings, walk, stops] = await Promise.all([
     fetchFormBuildings(city).catch(() => null),
     fetchCityWalk(city).catch(() => null),

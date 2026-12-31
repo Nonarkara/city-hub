@@ -31,6 +31,10 @@ export interface CityConfig {
   nameLocal?: string
   country: string
   center: [number, number]                              // [lng, lat]
+  /** Metres across the square its form is measured in, where that is not the usual 2 km. */
+  side?: number
+  /** The named place in the middle of that square. */
+  place?: string
   zoom: number
   kpis: KpiItem[]
 

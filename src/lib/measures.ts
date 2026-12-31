@@ -50,13 +50,13 @@ const cell = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`
 /** Where a reading sits, from, to and out of. Both ends are always filled, so nobody sorts on half a place. */
 const place = (r: Place | null) => r ? [r.rank, r.to ?? r.rank, r.of].map(String) : ['', '', '']
 
-export function measuresCsv(cities: Array<{ id: string; name: string; countryName?: string; center: [number, number] }>, readings: Record<string, CityReading>, today: string, slic?: { updatedAt: string; cities: SlicFigures[] } | null): string {
+export function measuresCsv(cities: Array<{ id: string; name: string; countryName?: string; center: [number, number]; place?: string }>, readings: Record<string, CityReading>, today: string, slic?: { updatedAt: string; cities: SlicFigures[] } | null): string {
   const rows = [['city', 'centre_lat', 'centre_lng', 'area', 'measure', 'value', 'unit', 'source', 'exported_on', 'rank_from', 'rank_to', 'of', 'population_median', 'population', 'range_low', 'range_high']]
   const safe = (name: string) => (/^[=+\-@\t\r]/.test(name) ? `'${name}` : name)
   // A city that is not in the registry is ranked against it, so its own row has to say so.
   const bakedFor = (city: { id: string }) => `the ${POPULATION.cities.length} cities of the registry, measured ${POPULATION.bakedAt} from Overture Maps ${POPULATION.releases.join(' / ')} and ${POPULATION.landCover}${isBaked(city.id) ? '' : ', plus this city, which is not in the registry'}`
   for (const city of cities) for (const m of MEASURES) {
-    const r = readings[city.id] ?? {}, v = m.value(r), range = m.range?.(r), rank = rankOf(m.id, v, city.id, range), named = cityAt(city.center)?.place
+    const r = readings[city.id] ?? {}, v = m.value(r), range = m.range?.(r), rank = rankOf(m.id, v, city.id, range), named = city.place ?? cityAt(city.center)?.place
     const med = median(spread(m.id).map((s) => s.value))
     rows.push([safe(city.name), String(city.center[1]), String(city.center[0]), /\.site\.| · site/.test(`${city.id}${city.name}`) ? 'chosen 2 x 2 km' : named ? `2 x 2 km around ${named}` : 'central 2 x 2 km', m.label, v == null ? '' : v.toFixed(m.digits), m.unit, v == null ? 'no data' : m.source(r), today,
       ...place(rank), med == null ? '' : med.toFixed(m.digits), bakedFor(city), ...(range ? range.map((n) => n.toFixed(m.digits)) : ['', ''])])

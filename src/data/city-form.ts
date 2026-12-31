@@ -26,10 +26,15 @@ import { prepared } from './prepared'
 
 /** Side of the measured square, centred on the city centre. */
 export const FORM_WINDOW_M = 2000
+/** The square this place is measured in: 2 km for a city, less for a dwelling cluster. */
+export const sideOf = (city: Pick<CityConfig, 'side'>) => city.side ?? FORM_WINDOW_M
+/** Places measured in the usual square keep the keys they always had. */
+export const sideKey = (city: Pick<CityConfig, 'side'>) => (sideOf(city) === FORM_WINDOW_M ? '' : `/${city.side}`)
 /** Green this far outside still counts for a building near the edge. */
 const REACH_M = 300
 const PIXEL_M = 10
-/** Cells across the window when the drawn shapes are filled in: 2 m each. */
+/** Cells across the window when the drawn shapes are filled in: 2 m each in a 2 km
+ *  square, half a metre in one of 500 m, where a lane may be 2 m wide. */
 export const GRID = FORM_WINDOW_M / 2
 export const METRES_PER_FLOOR = 3
 /** Half a hectare, in 10 m pixels. */
@@ -125,8 +130,8 @@ function heightOf(p: Record<string, unknown>): { h?: number; src?: HeightSource;
   return { by: geometryBy }
 }
 
-export function measureBuildings(tiles: RawTile[], centre: [number, number], release: string): FormBuildings {
-  const win = squareAround(centre, FORM_WINDOW_M)
+export function measureBuildings(tiles: RawTile[], centre: [number, number], release: string, side = FORM_WINDOW_M): FormBuildings {
+  const win = squareAround(centre, side)
   const n = 2 ** TILE_ZOOM
   const toX = (lng: number) => ((lng + 180) / 360) * n
   const toY = (lat: number) => ((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n
@@ -192,7 +197,7 @@ export function measureBuildings(tiles: RawTile[], centre: [number, number], rel
     solids: { type: 'FeatureCollection', features: solids.filter((s) => s.parent || !modelled.has(s.id)).map((s) => s.feature) },
     builtPct: (filled.reduce((sum, cell) => sum + cell, 0) / filled.length) * 100,
     count: all.length,
-    perKm2: all.length / (FORM_WINDOW_M / 1000) ** 2,
+    perKm2: all.length / (side / 1000) ** 2,
     medianM2: areas.length ? areas[Math.floor(areas.length / 2)] : null,
     tracedPct: all.length ? (all.filter((b) => b.traced).length / all.length) * 100 : 0,
     centres: all.map((b) => [b.cx, b.cy]),
@@ -304,8 +309,8 @@ export function unpackBuildings(packed: PackedBuildings): FormBuildings {
   return { ...packed, solids: { type: 'FeatureCollection', features: packed.solids.map((s): GeoJSON.Feature => ('at' in s ? { type: 'Feature', geometry: drawn[s.at].geometry, properties: s.properties } : s)) } }
 }
 
-export function fetchFormBuildings(city: Pick<CityConfig, 'center'>): Promise<FormBuildings> {
-  const key = `form/buildings/v2/${city.center.join()}`
+export function fetchFormBuildings(city: Pick<CityConfig, 'center' | 'side'>): Promise<FormBuildings> {
+  const key = `form/buildings/v2/${city.center.join()}${sideKey(city)}`
   return persistentCachedFetch(key, () => prepared(key, async () => {
     const { tiles, release } = await readOverture('buildings', city.center, (layers, x, y): RawTile => {
       const shapes: RawShape[] = []
@@ -317,8 +322,8 @@ export function fetchFormBuildings(city: Pick<CityConfig, 'center'>): Promise<Fo
         }
       }
       return { x, y, extent: layers.building?.extent ?? 4096, shapes }
-    })
-    const form = measureBuildings(tiles, city.center, release)
+    }, sideOf(city))
+    const form = measureBuildings(tiles, city.center, release, sideOf(city))
     // An empty square in a city centre is a hole in the data, not a field.
     if (form.count === 0) throw new Error('No buildings in this square')
     return form
@@ -406,8 +411,8 @@ function greenFrom(cover: Cover[], size: number, centre: [number, number]): Form
 
 /** WorldCover is cut into sheets of three degrees, named by their south-west
  *  corner. Warsaw sits across the edge of two. */
-export function coverUrls(centre: [number, number]): string[] {
-  const side = FORM_WINDOW_M + 2 * REACH_M
+export function coverUrls(centre: [number, number], square = FORM_WINDOW_M): string[] {
+  const side = square + 2 * REACH_M
   const { west, south, east, north } = squareAround(centre, side)
   const name = (v: number, pos: string, neg: string, width: number) => {
     const corner = Math.floor(v / 3) * 3
@@ -419,16 +424,16 @@ export function coverUrls(centre: [number, number]): string[] {
     + `?collection=esa-worldcover&item=ESA_WorldCover_10m_2021_v200_${sheet}&assets=map&colormap_name=esa-worldcover&resampling=nearest`)
 }
 
-export function fetchFormGreen(city: Pick<CityConfig, 'center'>): Promise<FormGreen> {
-  const key = `form/green/v1/${city.center.join()}`
+export function fetchFormGreen(city: Pick<CityConfig, 'center' | 'side'>): Promise<FormGreen> {
+  const key = `form/green/v1/${city.center.join()}${sideKey(city)}`
   return cachedFetch(key, () => prepared(key, async () => {
-    const size = (FORM_WINDOW_M + 2 * REACH_M) / PIXEL_M
+    const size = (sideOf(city) + 2 * REACH_M) / PIXEL_M
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = size
     const ctx = canvas.getContext('2d', { willReadFrequently: true })!
     // Each sheet is clear where it has no ground, so they stack into one. A
     // sheet that fails leaves its part clear, and measureCover refuses that.
-    const sheets = await Promise.allSettled(coverUrls(city.center).map(async (url) => {
+    const sheets = await Promise.allSettled(coverUrls(city.center, sideOf(city)).map(async (url) => {
       const res = await fetch(url, { signal: timeoutSignal(30_000) })
       if (!res.ok) throw new Error(`Land cover ${res.status}`)
       return createImageBitmap(await res.blob(), { colorSpaceConversion: 'none' })

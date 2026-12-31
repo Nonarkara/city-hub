@@ -23,7 +23,7 @@ import type { CityAQI } from '../data/openmeteo-aq'
 import type { CityWeather } from '../data/openmeteo'
 import type { FormLens, Ground, Structure } from '../lib/form-layers'
 import { MeasureBoard } from './MeasureBoard'
-import { buildCompareSummary } from '../lib/compare-summary'
+import { buildCompareSummary, sharedSquare } from '../lib/compare-summary'
 import {
   buildCoverBreakdown,
   buildLandPartition,
@@ -695,7 +695,7 @@ export function CompareDiagrams({
         <section className="bento-tile">
           <div className="bento-head">
             <span className="bento-k">LAND PARTITION</span>
-            <span className="bento-tag">2 × 2 KM</span>
+            <span className="bento-tag">{(sharedSquare(cities, null) ?? '500 m and 2 km').toUpperCase().replace(/ M\b/, ' m')}</span>
           </div>
           <h3 className="bento-title">Built vs. green vs. open ground</h3>
           {partitions.some((p) => p.part) ? (

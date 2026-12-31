@@ -4,6 +4,7 @@
 import { SITE } from '../config/site'
 import type { CityConfig } from '../config/cities'
 import { parseShareView } from './shareable-view'
+import { CLUSTERS, CLUSTER_SIDE_M } from '../config/clusters'
 import type { Link } from '../data/city-walk'
 
 /** Longer than this is a road scheme, not a missing link. */
@@ -39,6 +40,7 @@ export function parseEmbed(search: string) {
     id: 'embed',
     name: p.get('name')?.trim().slice(0, 60) || `${lat.toFixed(3)}, ${lng.toFixed(3)}`,
     center: [lng, lat],
+    ...(p.get('side') === String(CLUSTER_SIDE_M) && { side: CLUSTER_SIDE_M, place: CLUSTERS.find((c) => c.center[0] === lng && c.center[1] === lat)?.place }),
     zoom: 14,
     bbox: [lng - 0.02, lat - 0.02, lng + 0.02, lat + 0.02],
     // Sun and shade need the city's clock, which a point alone does not give.
@@ -54,9 +56,10 @@ export function parseEmbed(search: string) {
 }
 
 /** Where this city opens as it is now. */
-export function embedUrl(city: Pick<CityConfig, 'name' | 'center' | 'timezone'>, view: { ground: string | null; over: string | null; is3d: boolean; flow: string; min: number; hour: number; el: string | null; lang?: string; sat?: boolean; links?: Link[] | null }) {
+export function embedUrl(city: Pick<CityConfig, 'name' | 'center' | 'timezone' | 'side'>, view: { ground: string | null; over: string | null; is3d: boolean; flow: string; min: number; hour: number; el: string | null; lang?: string; sat?: boolean; links?: Link[] | null }) {
   const q = new URLSearchParams({ at: `${city.center[1]},${city.center[0]}`, name: city.name })
   if (city.timezone) q.set('tz', city.timezone)
+  if (city.side) q.set('side', String(city.side))
   if (view.ground) q.set('view', view.ground)
   if (view.over) q.set('over', view.over)
   // Each layer's own setting travels only with its layer.

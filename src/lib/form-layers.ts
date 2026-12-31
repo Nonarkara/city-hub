@@ -63,12 +63,12 @@ function coverPicture({ cover, size }: FormGreen): HTMLCanvasElement {
 
 /** Deep blue, thin enough that a low roof in a tower's shadow still shows. */
 function shadePicture(canvas: HTMLCanvasElement, shade: CityShade, sun: Sun) {
-  const dark = castShade(shade.grid, sun)
-  const size = canvas.width = canvas.height = Math.sqrt(dark.length)
+  const dark = castShade(shade.grid, sun), across = Math.sqrt(dark.length), rim = shade.grid.rim ?? 0
+  const size = canvas.width = canvas.height = across - 2 * rim
   const ctx = canvas.getContext('2d')!
   const picture = ctx.createImageData(size, size)
   const ink = new Uint32Array(picture.data.buffer)
-  for (let i = 0; i < dark.length; i++) if (dark[i]) ink[i] = 0xc84f3520 // ABGR: #20354f at 78%
+  for (let i = 0; i < ink.length; i++) if (dark[(Math.floor(i / size) + rim) * across + (i % size) + rim]) ink[i] = 0xc84f3520 // ABGR: #20354f at 78%
   ctx.putImageData(picture, 0, 0)
 }
 
@@ -170,7 +170,7 @@ function clear(map: MapLibreMap) {
 /** Keep the lens drawn while the caller wants it. It does not wait for the map to
  *  go quiet: with eight maps loading photos in 3D that takes long enough for the
  *  photo to stand under a heading that says figure-ground. */
-export function keepForm(map: MapLibreMap, ground: Ground | null, over: Structure | null, center: [number, number], { buildings, green, walk, stops, shade, syntax, credit }: FormParts, now: { current: FormNow }, around: Around = 'streets'): () => void {
+export function keepForm(map: MapLibreMap, ground: Ground | null, over: Structure | null, center: [number, number], { buildings, green, walk, stops, shade, syntax, credit }: FormParts, now: { current: FormNow }, around: Around = 'streets', side = FORM_WINDOW_M): () => void {
   const paper = ground !== null, line = paper ? '#04060b' : '#f7f5ef', gap = paper ? '#f5f5f0' : '#04060b'
   const draw = () => {
     if (!map.getStyle()) return // `style.load` calls again
@@ -185,7 +185,7 @@ export function keepForm(map: MapLibreMap, ground: Ground | null, over: Structur
     if (paper && around !== 'blank') {
       if (around === 'streets') drawStreets(map)
       if (hasSquare) {
-        const b = squareAround(center, FORM_WINDOW_M)
+        const b = squareAround(center, side)
         map.addSource('form-window', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[[b.west, b.south], [b.east, b.south], [b.east, b.north], [b.west, b.north], [b.west, b.south]]] } } })
         map.addLayer({ id: 'ly-form-window', type: 'fill', source: 'form-window', paint: { 'fill-color': '#f5f5f0', 'fill-antialias': false } })
       }
@@ -202,7 +202,7 @@ export function keepForm(map: MapLibreMap, ground: Ground | null, over: Structur
     if (ground === 'shade' && shade) {
       map.addSource('form-buildings', { type: 'geojson', data: shade.solids, tolerance: 0, attribution: shade.credit })
       map.addLayer({ id: 'ly-form-buildings', type: 'fill', source: 'form-buildings', paint: { 'fill-color': ['case', ['==', ['get', 'src'], 'assumed'], '#dedbd0', ['has', 'h'], '#fffdf6', '#dedbd0'], 'fill-antialias': false } })
-      const b = squareAround(center, FORM_WINDOW_M), canvas = document.createElement('canvas')
+      const b = squareAround(center, side), canvas = document.createElement('canvas')
       shadePicture(canvas, shade, now.current.sun)
       map.addSource('form-shade', { type: 'canvas', canvas, animate: false, coordinates: [[b.west, b.north], [b.east, b.north], [b.east, b.south], [b.west, b.south]] })
       map.addLayer({ id: 'ly-form-shade', type: 'raster', source: 'form-shade', paint: { 'raster-fade-duration': 0 } })
@@ -246,8 +246,8 @@ export function keepForm(map: MapLibreMap, ground: Ground | null, over: Structur
       map.addLayer({ id: 'ly-form-fleet', type: 'circle', source: 'form-fleet', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': dotSize, 'circle-color': line, 'circle-stroke-color': gap, 'circle-stroke-width': 1.5 } })
       updateMove(map, walk, now.current, paper)
     }
-    if (!ground && over === 'image') { arrange(map); return } // nothing measured in the 2 km square
-    const { west, south, east, north } = squareAround(center, FORM_WINDOW_M)
+    if (!ground && over === 'image') { arrange(map); return } // nothing measured in the square
+    const { west, south, east, north } = squareAround(center, side)
     map.addSource('form-frame', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[west, south], [east, south], [east, north], [west, north], [west, south]] } }, ...(ground === 'green' ? { attribution: '© ESA WorldCover 2021, Copernicus Sentinel data' } : {}) })
     map.addLayer({ id: 'ly-form-frame', type: 'line', source: 'form-frame', paint: { 'line-color': line, 'line-width': 1, 'line-opacity': 0.5 } })
     arrange(map)

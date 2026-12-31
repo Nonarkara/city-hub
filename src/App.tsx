@@ -530,7 +530,7 @@ export default function App() {
                   <div className="basemap-menu-group">Compare urban form</div>
                   <ul className="basemap-menu-sublist" role="group" aria-label="compare urban form">
                     {([
-                      ['figure', 'Figure-ground (2 × 2 km)'],
+                      ['figure', 'Figure-ground (buildings)'],
                       ['green', 'Green cover (ESA 10 m)'],
                       ['shade', 'Sun and shade (by hour)'],
                       ['move', 'Movement (walk reach)'],

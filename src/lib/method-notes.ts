@@ -15,20 +15,20 @@ const NOTES: Record<NoteLang, Record<string, MethodNote>> = {
     figure: {
       lens: 'Figure-ground',
       measured: 'Building outlines in the square: the share of ground they cover, how many stand per km², and the footprint of the middle building. Colour is height, in bands, where a height is on record.',
-      scale: 'One 2 × 2 km square, central or chosen, the same size in every city. Outlines from Overture Maps and OpenStreetMap.',
+      scale: 'One 2 × 2 km square, central or chosen, the same size in every city; a dwelling cluster is one square of 500 × 500 m. A building the edge cuts counts as one, which weighs more in a small square. Outlines from Overture Maps and OpenStreetMap.',
       cannot: 'It cannot speak for the whole city, for a height nobody recorded, or for whether a machine-traced outline is exact.',
     },
     green: {
       lens: 'Green',
       measured: 'Trees, grass and shrubs as the satellite sees them, and how many buildings sit within 300 m of half a hectare of that green.',
-      scale: 'The same 2 × 2 km square, from ESA WorldCover 2021 at 10 m.',
+      scale: 'The same square, from ESA WorldCover 2021 at 10 m.',
       cannot: 'It cannot count mapped parks, street trees smaller than a pixel, or the quality of the green.',
     },
     shade: {
       lens: 'Sun and shade',
       measured: 'Where the sun reaches the ground, hour by hour, from the buildings whose height is known.',
-      scale: 'The same 2 × 2 km square, on each city’s own clock.',
-      cannot: 'Trees, hills and buildings outside the square cast nothing here. A building with no height on record is assumed to be a low house of 4.5 m so it can cast a shadow: that height is an assumption, not a record.',
+      scale: 'The same square, on each city’s own clock.',
+      cannot: 'Trees, hills and buildings outside the square cast nothing here, except that buildings within 250 m of a 500 m square do. A building with no height on record is assumed to be a low house of 4.5 m so it can cast a shadow: that height is an assumption, not a record.',
     },
     move: {
       lens: 'Movement',
@@ -59,20 +59,20 @@ const NOTES: Record<NoteLang, Record<string, MethodNote>> = {
     figure: {
       lens: 'รูป-พื้น',
       measured: 'เส้นรอบอาคารในกรอบ: สัดส่วนพื้นที่ที่อาคารคลุม จำนวนต่อ ตร.กม. และขนาดฐานของอาคารกลาง สีคือความสูงเป็นช่วง เมื่อมีบันทึกความสูง',
-      scale: 'กรอบ 2 × 2 กม. หนึ่งกรอบ ใจกลางหรือที่เลือก ขนาดเดียวกันทุกเมือง เส้นรอบจาก Overture Maps และ OpenStreetMap',
+      scale: 'กรอบ 2 × 2 กม. หนึ่งกรอบ ใจกลางหรือที่เลือก ขนาดเดียวกันทุกเมือง ส่วนย่านที่อยู่อาศัยใช้กรอบ 500 × 500 ม. อาคารที่ขอบกรอบตัดผ่านนับเป็นหนึ่งหลัง ซึ่งมีผลมากกว่าในกรอบเล็ก เส้นรอบจาก Overture Maps และ OpenStreetMap',
       cannot: 'บอกทั้งเมืองไม่ได้ บอกความสูงที่ไม่มีบันทึกไม่ได้ และบอกไม่ได้ว่าเส้นที่เครื่องวาดนั้นแม่น',
     },
     green: {
       lens: 'สีเขียว',
       measured: 'ต้นไม้ หญ้า และพุ่มไม้ตามที่ดาวเทียมเห็น และจำนวนอาคารที่อยู่ภายใน 300 ม. จากพื้นที่เขียวครึ่งเฮกตาร์',
-      scale: 'กรอบ 2 × 2 กม. เดียวกัน จาก ESA WorldCover 2021 ความละเอียด 10 ม.',
+      scale: 'กรอบเดียวกัน จาก ESA WorldCover 2021 ความละเอียด 10 ม.',
       cannot: 'นับสวนในแผนที่ไม่ได้ นับต้นไม้ริมทางที่เล็กกว่าหนึ่งพิกเซลไม่ได้ และบอกคุณภาพของพื้นที่เขียวไม่ได้',
     },
     shade: {
       lens: 'แดด-เงา',
       measured: 'พื้นดินที่แดดถึง ทีละชั่วโมง จากอาคารที่ทราบความสูง',
-      scale: 'กรอบ 2 × 2 กม. เดียวกัน ตามนาฬิกาของแต่ละเมือง',
-      cannot: 'ต้นไม้ เนินเขา และอาคารนอกกรอบไม่ทอดเงาที่นี่ อาคารที่ไม่มีบันทึกความสูงถือเป็นบ้านเตี้ย 4.5 ม. เพื่อให้ทอดเงาได้ ซึ่งเป็นสมมติฐาน ไม่ใช่บันทึก',
+      scale: 'กรอบเดียวกัน ตามนาฬิกาของแต่ละเมือง',
+      cannot: 'ต้นไม้ เนินเขา และอาคารนอกกรอบไม่ทอดเงาที่นี่ ยกเว้นอาคารในระยะ 250 ม. รอบกรอบ 500 ม. อาคารที่ไม่มีบันทึกความสูงถือเป็นบ้านเตี้ย 4.5 ม. เพื่อให้ทอดเงาได้ ซึ่งเป็นสมมติฐาน ไม่ใช่บันทึก',
     },
     move: {
       lens: 'การเดิน',
@@ -103,20 +103,20 @@ const NOTES: Record<NoteLang, Record<string, MethodNote>> = {
     figure: {
       lens: '图底',
       measured: '方框内的建筑轮廓：覆盖地面的比例、每平方公里栋数，以及中间那栋的基底面积。有高度记录时，颜色按高度分段。',
-      scale: '同一 2 × 2 公里方框，中心或所选，各城尺寸相同。轮廓来自 Overture Maps 与 OpenStreetMap。',
+      scale: '同一 2 × 2 公里方框，中心或所选，各城尺寸相同；居住街区用 500 × 500 米方框。被边框切到的建筑按一栋计，方框越小影响越大。轮廓来自 Overture Maps 与 OpenStreetMap。',
       cannot: '不能代表整座城市，不能给出没有记录的高度，也不能判断机器描绘的轮廓是否精确。',
     },
     green: {
       lens: '绿地',
       measured: '卫星所见的树木、草地和灌木，以及距半公顷此类绿地 300 米内的建筑数量。',
-      scale: '同一 2 × 2 公里方框，来自 ESA WorldCover 2021，10 米分辨率。',
+      scale: '同一方框，来自 ESA WorldCover 2021，10 米分辨率。',
       cannot: '不能统计地图上的公园，不能计入小于一个像素的行道树，也不能说明绿地质量。',
     },
     shade: {
       lens: '日照',
       measured: '阳光到达地面的范围，按小时计，依据已知高度的建筑。',
-      scale: '同一 2 × 2 公里方框，按各城当地时钟。',
-      cannot: '树木、山体和方框外建筑在此不投影。没有高度记录的建筑按 4.5 米矮房计，以便投影：这是假定，不是记录。',
+      scale: '同一方框，按各城当地时钟。',
+      cannot: '树木、山体和方框外建筑在此不投影，500 米方框周围 250 米内的建筑除外。没有高度记录的建筑按 4.5 米矮房计，以便投影：这是假定，不是记录。',
     },
     move: {
       lens: '步行',

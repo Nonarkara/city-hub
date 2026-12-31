@@ -73,7 +73,7 @@ test('single-city Look menu jumps directly into Compare urban form modes', async
   await expect(page.locator('.split-compare')).toHaveCount(0)
 
   await page.getByRole('button', { name: "Choose how you're looking" }).click()
-  const item = page.getByRole('menuitem', { name: 'Figure-ground (2 × 2 km)' })
+  const item = page.getByRole('menuitem', { name: 'Figure-ground (buildings)' })
   await expect(item).toBeVisible()
   await item.click()
 

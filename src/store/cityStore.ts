@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { CityConfig } from '../config/cities'
 import { CITIES } from '../config/cities'
+import { PLACES } from '../config/clusters'
 
 interface CityStore {
   activeCity: CityConfig
@@ -45,7 +46,7 @@ export const useCityStore = create<CityStore>()(
 
       addCustomCity: (city, show = true) => {
         const { customCities } = get()
-        const listed = [...CITIES, ...customCities]
+        const listed = [...PLACES, ...customCities]
         const same = (c: CityConfig) => Math.abs(c.center[0] - city.center[0]) < 0.15 && Math.abs(c.center[1] - city.center[1]) < 0.15
         let existing = listed.find((c) => c.id === city.id)
         // Two Springfields share a slug; the second gets its place added to it.

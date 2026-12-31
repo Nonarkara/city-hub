@@ -1,5 +1,5 @@
 /**
- * Prepare the maps of every listed city: buildings, green, the walk, space syntax
+ * Prepare the maps of every listed city and dwelling cluster: buildings, green, the walk, space syntax
  * and Lynch's picture, measured once by the app's own code in a real browser and
  * served from this site as /data/places/<city>/<part>.json (src/data/prepared.ts).
  *
@@ -7,6 +7,8 @@
  *   node scripts/bake-places.mjs --only kranj,riga  # only these
  *   node scripts/bake-places.mjs --check --only kranj   # write nothing: say where the files and the sources differ
  *
+ * A cluster's buildings and green are prepared twice: its own 500 m square, and the
+ * 2 km that walks and space syntax are drawn over.
  * One file a part, not one a city: figure-ground should not wait for the walks.
  * A city that could not be read whole keeps the files it had, and the run fails.
  * After a full run, run bake:measures too: both must come from one map release.
@@ -27,31 +29,36 @@ const page = await browser.newPage()
 await page.addInitScript(() => { window.__measureLive = true })
 await page.goto(server.resolvedUrls.local[0], { waitUntil: 'domcontentloaded' })
 
-const ids = await page.evaluate(async () => (await import('/src/config/cities.ts')).CITIES.map((c) => c.id))
+const ids = await page.evaluate(async () => (await import('/src/config/clusters.ts')).PLACES.map((c) => c.id))
 const waiting = only ?? [...ids], failed = [], releases = new Set(), changed = []
-if (waiting.some((id) => !ids.includes(id))) throw new Error(`Not a listed city: ${waiting.filter((id) => !ids.includes(id))}`)
+if (waiting.some((id) => !ids.includes(id))) throw new Error(`Not a listed place: ${waiting.filter((id) => !ids.includes(id))}`)
 
 /** What a reader would see change: not every coordinate, the figures. */
 const figures = (part, b) => ({
   buildings: () => ({ built: b.builtPct, count: b.count, median: b.medianM2, release: b.coverage.osmDate }),
   green: () => ({ cover: b.cover }), walk: () => ({ reach: b.reach, detour: b.detour, release: b.release }),
   syntax: () => ({ count: b.count, top10: b.top10, turns: b.turns, release: b.release }), 'whole-image': () => b.amount,
-})[part]()
+})[part.replace(/-\d+$/, '')]()
 
 async function bake(id) {
   const parts = await page.evaluate(async (id) => {
-    const { CITIES } = await import('/src/config/cities.ts'), form = await import('/src/data/city-form.ts')
+    const { PLACES } = await import('/src/config/clusters.ts'), form = await import('/src/data/city-form.ts')
     const streets = await import('/src/data/city-syntax.ts'), image = await import('/src/data/whole-image.ts')
-    const city = CITIES.find((c) => c.id === id), at = city.center.join()
+    const place = PLACES.find((c) => c.id === id), city = { ...place, side: undefined }, at = city.center.join()
     const twice = (ask) => ask().catch(ask)
-    const [b, g, walk, syntax, whole] = await Promise.all([
+    const [ownB, ownG, b, g, walk, syntax, whole] = await Promise.all([
+      place.side && twice(() => form.fetchFormBuildings(place)), place.side && twice(() => form.fetchFormGreen(place)),
       twice(() => form.fetchFormBuildings(city)), twice(() => form.fetchFormGreen(city)),
       twice(() => streets.fetchCityWalk(city)), twice(() => streets.fetchCitySyntax(city)), twice(() => image.fetchWholeImage(city)),
     ])
     // Six decimals of a degree is a hand's width; the tiles are drawn to half a metre.
     const round = (_, v) => (typeof v === 'number' ? Number(Math.abs(v) < 1 ? v.toPrecision(6) : v.toFixed(6)) : v)
-    const file = (key, body) => JSON.stringify({ key: `form/${key}/${at}`, body }, round)
+    const file = (key, body, side = '') => JSON.stringify({ key: `form/${key}/${at}${side}`, body }, round)
     return {
+      ...(place.side && {
+        [`buildings-${place.side}`]: file('buildings/v2', form.packBuildings(ownB), form.sideKey(place)),
+        [`green-${place.side}`]: file('green/v1', form.packGreen(ownG, place.center), form.sideKey(place)),
+      }),
       buildings: file('buildings/v2', form.packBuildings(b)), green: file('green/v1', form.packGreen(g, city.center)),
       walk: file('walk/v2', walk), 
       // The trips only move dots along streets: a metre is close enough, and they are most of this file.

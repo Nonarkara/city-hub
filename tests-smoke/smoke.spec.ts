@@ -36,6 +36,30 @@ for (const { name, query, says, stat = 0 } of LAYERS) test(`${name} draws with e
   await expect.poll(async () => changed(empty, await picture(page)), { timeout: 20_000 }).toBeGreaterThan(0.05)
 })
 
+test('a dwelling cluster stands beside a city: own square, no rank, 2 km once streets go on top', async ({ page }) => {
+  const heads = page.locator('.split-pane-city'), brief = page.locator('.bento-summary-tile')
+  await page.goto('/?mode=compare&cities=shanghai-lilong,barcelona&view=figure', { waitUntil: 'domcontentloaded' })
+  for (const i of [0, 1]) await expect(page.locator('.split-pane').nth(i).locator('.split-pane-stat-value').first()).toHaveText(/^\d+%$/, { timeout: 20_000 })
+  await expect(heads.nth(0)).toContainText('500 × 500 m')
+  await expect(heads.nth(0)).not.toContainText('rank among')
+  await expect(heads.nth(1)).toContainText('rank among 20 cities')
+  await expect(brief).toContainText('Not ranked')
+  await page.getByRole('button', { name: 'Space syntax', exact: true }).click()
+  await expect(heads.nth(0)).toContainText('2 × 2 km', { timeout: 20_000 })
+  await expect(brief).not.toContainText('Not ranked')
+  // Moved while the streets are on top, it is still a 500 m place underneath.
+  const box = (await page.locator('.split-pane').first().boundingBox())!
+  await page.mouse.move(box.x + 250, box.y + 400)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 420, box.y + 400, { steps: 8 })
+  await page.waitForTimeout(200)
+  await page.mouse.up()
+  await page.locator('.split-pane').first().getByRole('button', { name: 'Measure here' }).click()
+  await page.getByRole('button', { name: 'Space syntax', exact: true }).click()
+  await expect(heads.nth(0)).toContainText('chosen 500 × 500 m')
+  await expect.poll(() => decodeURIComponent(page.url())).toContain('~500')
+})
+
 test('the image of the city draws with every outside server down', async ({ page }) => {
   await page.goto('/?mode=compare&city=kranj&cities=kranj,tallinn&over=image', { waitUntil: 'domcontentloaded' })
   await expect(page.locator('.city-image-caption').first()).toContainText(/[1-9]\d* km of paths, .*[1-9]\d* landmarks/, { timeout: 20_000 })

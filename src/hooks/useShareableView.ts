@@ -6,7 +6,7 @@
  * view state back into the URL via replaceState (no history spam).
  */
 import { useEffect, useRef } from 'react'
-import { CITIES } from '../config/cities'
+import { PLACES } from '../config/clusters'
 import { useCityStore } from '../store/cityStore'
 import { useUIStore } from '../store/uiStore'
 import { BASEMAPS } from '../components/MapView'
@@ -26,7 +26,7 @@ export function useShareableView() {
       const city = unpackCity(packed)
       if (city) cs.addCustomCity(city, false)
     }
-    const all = [...CITIES, ...useCityStore.getState().customCities]
+    const all = [...PLACES, ...useCityStore.getState().customCities]
     const parsed = parseShareView(
       window.location.search,
       BASEMAPS as string[],

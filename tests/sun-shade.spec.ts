@@ -33,7 +33,7 @@ test('a 100 m tower throws a shadow of its own length, away from the sun', () =>
   heights[at] = 100; roofs[at] = 1
   // Cells are 2 m. Sun at 45 degrees: 100 m tall, 100 m long, 50 cells.
   for (const [azimuth, step] of [[180, -GRID], [0, GRID], [90, -1], [270, 1]] as const) {
-    const shade = castShade({ heights, roofs }, { azimuth, altitude: 45 })
+    const shade = castShade({ heights, roofs, cell: 2 }, { azimuth, altitude: 45 })
     expect(shade.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(49)
     expect(shade.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(50)
     expect(shade[at + 48 * step]).toBe(1)
@@ -41,7 +41,7 @@ test('a 100 m tower throws a shadow of its own length, away from the sun', () =>
     expect(shade[at + 52 * step]).toBe(0)
   }
   // A lower sun, a longer shadow; at night, nothing is lit.
-  const grid = { heights, roofs }
+  const grid = { heights, roofs, cell: 2 }
   expect(shadedPct(grid, castShade(grid, { azimuth: 180, altitude: 20 }))).toBeGreaterThan(shadedPct(grid, castShade(grid, { azimuth: 180, altitude: 45 })))
   expect(shadedPct(grid, castShade(grid, { azimuth: 180, altitude: -1 }))).toBe(100)
 })

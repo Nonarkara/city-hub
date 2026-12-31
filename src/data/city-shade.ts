@@ -2,12 +2,14 @@
  * Shade: what the buildings of one square keep out of the sun, hour by hour.
  *
  * Conservation law: the picture is the figure.
- *   in shade + in sun = every 2 m cell with no building on it
+ *   in shade + in sun = every cell with no building on it
  * and the cells counted are the cells drawn.
  *
  * A building with no height on record is assumed to be a low house, so it still
  * throws the short shadow a house throws; it is drawn grey and counted out loud.
- * Trees, hills and anything outside the square cast nothing, and estimated
+ * Trees, hills and anything outside the square cast nothing. In a 500 m square that
+ * would leave too much out, so there the buildings up to 250 m around it cast their
+ * shadows in; only the square itself is drawn and counted. Estimated
  * heights can be out either way. So the share is written "about", and where
  * fewer than half the heights are known none is given: most of it would be ours.
  */
@@ -16,9 +18,8 @@ import { cachedFetch } from '../lib/cached-fetch'
 import type { BuildingCoverage, HeightSource } from '../lib/city-3d'
 import { timeoutSignal } from '../lib/request-timeout'
 import { atLocalHour, sunAt, type Sun } from '../lib/sun'
-import { fetchFormBuildings, fillRings, FORM_WINDOW_M, GRID, squareAround } from './city-form'
+import { fetchFormBuildings, fillRings, FORM_WINDOW_M, GRID, sideKey, sideOf, squareAround } from './city-form'
 
-const CELL_M = FORM_WINDOW_M / GRID
 /** The hours on the ruler. */
 export const SHADE_HOURS = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
 const ENOUGH = 0.5
@@ -29,7 +30,11 @@ export const assumeLow = (all: GeoJSON.FeatureCollection): GeoJSON.FeatureCollec
   features: all.features.map((f) => (f.properties?.h ? f : { ...f, properties: { ...f.properties, h: LOW_HOUSE_M, src: 'assumed' } })),
 })
 
-export interface ShadeGrid { heights: Float32Array; roofs: Uint8Array }
+/** Metres around a small square whose buildings still shade it. */
+export const SHADE_REACH_M = 250
+
+/** `cell` is metres across one cell; the outer `rim` cells shade but are not counted. */
+export interface ShadeGrid { heights: Float32Array; roofs: Uint8Array; cell: number; rim?: number }
 export interface ShadeHour { hour: number; sun: Sun; pct: number | null }
 export interface CityShade {
   grid: ShadeGrid
@@ -41,9 +46,9 @@ export interface CityShade {
   credit: string
 }
 
-/** Heights and roofs on the 2 m grid; row 0 is the north edge. */
-export function shadeGrid(centre: [number, number], solids: GeoJSON.FeatureCollection, footprints: GeoJSON.FeatureCollection = solids): ShadeGrid {
-  const win = squareAround(centre, FORM_WINDOW_M)
+/** Heights and roofs on the grid; row 0 is the north edge. */
+export function shadeGrid(centre: [number, number], solids: GeoJSON.FeatureCollection, footprints: GeoJSON.FeatureCollection = solids, side = FORM_WINDOW_M): ShadeGrid {
+  const win = squareAround(centre, side)
   const heights = new Float32Array(GRID * GRID), roofs = new Uint8Array(GRID * GRID)
   const paint = ({ features }: GeoJSON.FeatureCollection, mark: (from: number, to: number, h: number) => void) => {
     for (const { geometry: g, properties } of features) {
@@ -55,20 +60,20 @@ export function shadeGrid(centre: [number, number], solids: GeoJSON.FeatureColle
   }
   paint(solids, (from, to, h) => { for (let i = from; i < to; i++) if (h > heights[i]) heights[i] = h })
   paint(footprints, (from, to) => roofs.fill(1, from, to))
-  return { heights, roofs }
+  return { heights, roofs, cell: side / GRID }
 }
 
 /** 1 where the sun does not reach. Every cell lies on exactly one line running
  *  away from the sun; walk each line once, carrying the height of the shadow
  *  and letting it sink with distance. */
-export function castShade({ heights }: ShadeGrid, sun: Sun): Uint8Array {
+export function castShade({ heights, cell }: ShadeGrid, sun: Sun): Uint8Array {
   const out = new Uint8Array(GRID * GRID)
   if (sun.altitude <= 0) return out.fill(1)
   const dx = -Math.sin((sun.azimuth * Math.PI) / 180), dy = Math.cos((sun.azimuth * Math.PI) / 180)
   const wide = Math.abs(dx) >= Math.abs(dy)
   const slope = wide ? dy / Math.abs(dx) : dx / Math.abs(dy)
   const back = (wide ? dx : dy) < 0
-  const drop = CELL_M * Math.hypot(1, slope) * Math.tan((sun.altitude * Math.PI) / 180)
+  const drop = cell * Math.hypot(1, slope) * Math.tan((sun.altitude * Math.PI) / 180)
   const off = Array.from({ length: GRID }, (_, i) => Math.round(slope * i))
   const last = off[GRID - 1]
   for (let k = -Math.max(0, last); k < GRID - Math.min(0, last); k++) {
@@ -87,14 +92,14 @@ export function castShade({ heights }: ShadeGrid, sun: Sun): Uint8Array {
 }
 
 /** Share of the ground without a building on it that is in shade, percent. */
-export function shadedPct({ roofs }: ShadeGrid, shade: Uint8Array): number {
+export function shadedPct({ roofs, rim = 0 }: ShadeGrid, shade: Uint8Array): number {
   let open = 0, dark = 0
-  for (let i = 0; i < roofs.length; i++) if (!roofs[i]) { open++; dark += shade[i] }
+  for (let y = rim; y < GRID - rim; y++) for (let i = y * GRID + rim; i < (y + 1) * GRID - rim; i++) if (!roofs[i]) { open++; dark += shade[i] }
   return open ? (dark / open) * 100 : 0
 }
 
-export function fetchCityShade(city: Pick<CityConfig, 'id' | 'center' | 'timezone' | 'buildings3dUrl'>): Promise<CityShade> {
-  return cachedFetch(`form/shade/${city.center.join()}`, async () => {
+export function fetchCityShade(city: Pick<CityConfig, 'id' | 'center' | 'side' | 'timezone' | 'buildings3dUrl'>): Promise<CityShade> {
+  return cachedFetch(`form/shade/${city.center.join()}${sideKey(city)}`, async () => {
     // Bangkok's own file knows three heights in four, Overture one in four.
     const own = city.id === 'bangkok' && city.buildings3dUrl
     let solids: GeoJSON.FeatureCollection, footprints: GeoJSON.FeatureCollection, coverage: BuildingCoverage, credit: string
@@ -116,7 +121,10 @@ export function fetchCityShade(city: Pick<CityConfig, 'id' | 'center' | 'timezon
     }
     const known = 1 - coverage.unknown / coverage.total
     solids = assumeLow(solids)
-    const grid = shadeGrid(city.center, solids, footprints)
+    const side = sideOf(city), rim = side < FORM_WINDOW_M ? SHADE_REACH_M : 0
+    const around = rim ? await fetchFormBuildings({ center: city.center }) : null
+    const grid = shadeGrid(city.center, around ? assumeLow(around.solids) : solids, around?.footprints ?? footprints, side + 2 * rim)
+    grid.rim = rim / grid.cell
     const day = SHADE_HOURS.map((hour): ShadeHour => {
       const sun = sunAt(atLocalHour(city.timezone, hour), city.center)
       return { hour, sun, pct: known < ENOUGH || sun.altitude <= 0 ? null : shadedPct(grid, castShade(grid, sun)) }

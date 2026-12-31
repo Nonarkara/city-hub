@@ -14,6 +14,7 @@ import type { CitySyntax } from '../data/city-syntax'
 import type { CityWalk } from '../data/city-walk'
 import type { WholeImage } from '../data/whole-image'
 import type { CityImage } from '../data/city-image'
+import { sideOf } from '../data/city-form'
 import type { Ground, Structure } from '../lib/form-layers'
 
 export interface SummaryPaneData {
@@ -62,6 +63,13 @@ const OVER_NAMES: Record<Structure, string> = {
   move: 'MOVEMENT',
 }
 
+/** The square the ground is measured in; null where the places on screen do not share one. */
+export function sharedSquare(cities: CityConfig[], over: Structure | null): string | null {
+  const sizes = new Set(cities.map((c) => (over ? 2000 : sideOf(c))))
+  if (sizes.size > 1) return null
+  return [...sizes].some((s) => s !== 2000) ? `${[...sizes][0]} × ${[...sizes][0]} m` : '2 × 2 km'
+}
+
 const fmtPct = (v: number) => `${v < 10 ? v.toFixed(1) : Math.round(v)}%`
 
 function spreadText<T>(
@@ -84,6 +92,7 @@ export function buildCompareSummary(input: CompareSummaryInput): CompareSummary 
   const gName = ground ? GROUND_NAMES[ground] : 'SATELLITE'
   const stackLabel = over ? `${gName} + ${OVER_NAMES[over]}` : gName
   const total = cities.length
+  const square = sharedSquare(cities, over)
 
   let headline = 'Select two or more cities to compare measured urban form.'
   let progress: string | undefined
@@ -223,7 +232,7 @@ export function buildCompareSummary(input: CompareSummaryInput): CompareSummary 
       return b ? [{ city: c, value: b.builtPct, b }] : []
     })
     if (ready.length < total) progress = `${ready.length}/${total} LOADED`
-    caveat = 'Overture Maps + OSM footprints inside a 2 × 2 km square.'
+    caveat = `Overture Maps + OSM footprints inside ${square ? `a ${square} square` : 'squares of different sizes'}.`
     const sp = spreadText(ready, fmtPct)
     if (sp) headline = `Built ground: ${sp.text}.`
     else if (ready.length === 1) headline = `${ready[0].city.name}: ${fmtPct(ready[0].value)} built footprint coverage.`
@@ -256,6 +265,9 @@ export function buildCompareSummary(input: CompareSummaryInput): CompareSummary 
       detailLines.push(`- ${c.name}: ${g != null ? `${g < 10 ? g.toFixed(1) : Math.round(g)} m²/person` : '—'}, ${aqi != null ? `US AQI ${Math.round(aqi)}` : 'AQI —'}`)
     }
   }
+
+  // A few streets of homes beside a whole centre: the difference may be the size of the square.
+  if (ground && !square) headline = 'Not ranked: a dwelling cluster is measured in 500 m, a city in 2 km.'
 
   const lines = [
     `Dr Non's Cityhub™ — ${stackLabel}`,

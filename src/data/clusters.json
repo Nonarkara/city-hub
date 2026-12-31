@@ -1,0 +1,14 @@
+[
+ {"id": "algiers-casbah", "name": "Algiers casbah", "label": "CAS", "country": "Algeria", "code": "DZ", "timezone": "Africa/Algiers", "place": "Casbah of Algiers", "lat": 36.7846354, "lng": 3.0586633, "osm": "way/1173104236"},
+ {"id": "beijing-hutong", "name": "Beijing hutong", "label": "HUT", "country": "China", "code": "CN", "timezone": "Asia/Shanghai", "place": "Nanluoguxiang", "lat": 39.9357674, "lng": 116.3969002, "osm": "way/4922662"},
+ {"id": "amsterdam-canals", "name": "Amsterdam canals", "label": "CAN", "country": "Netherlands", "code": "NL", "timezone": "Europe/Amsterdam", "place": "De 9 Straatjes", "lat": 52.3688508, "lng": 4.8849938, "osm": "relation/17947340"},
+ {"id": "shanghai-lilong", "name": "Shanghai lilong", "label": "LIL", "country": "China", "code": "CN", "timezone": "Asia/Shanghai", "place": "Jing’an Villa", "lat": 31.2298211, "lng": 121.4536296, "osm": "way/475007710"},
+ {"id": "bangkok-shophouses", "name": "Bangkok shophouses", "label": "PHR", "country": "Thailand", "code": "TH", "timezone": "Asia/Bangkok", "place": "Phraeng Phuthon", "lat": 13.7519329, "lng": 100.4973491, "osm": "node/13333919433"},
+ {"id": "barcelona-eixample", "name": "Barcelona Eixample", "label": "EIX", "country": "Spain", "code": "ES", "timezone": "Europe/Madrid", "place": "Torre de les Aigües", "lat": 41.3933959, "lng": 2.169679, "osm": "relation/7359686"},
+ {"id": "berlin-tenements", "name": "Berlin tenements", "label": "CHA", "country": "Germany", "code": "DE", "timezone": "Europe/Berlin", "place": "Chamissoplatz", "lat": 52.4879935, "lng": 13.3911041, "osm": "way/1174458956"},
+ {"id": "tokyo-yanaka", "name": "Tokyo Yanaka", "label": "YAN", "country": "Japan", "code": "JP", "timezone": "Asia/Tokyo", "place": "Yanaka 3-chome", "lat": 35.726835, "lng": 139.7658348, "osm": "relation/18711636"},
+ {"id": "radburn", "name": "Radburn", "label": "RAD", "country": "United States", "code": "US", "timezone": "America/New_York", "place": "Radburn B-Park", "lat": 40.9446969, "lng": -74.1183411, "osm": "way/39527088"},
+ {"id": "brasilia-superquadra", "name": "Brasília superquadra", "label": "SQS", "country": "Brazil", "code": "BR", "timezone": "America/Sao_Paulo", "place": "SQS 308", "lat": -15.8147229, "lng": -47.9053192, "osm": "node/1547174902"},
+ {"id": "singapore-toa-payoh", "name": "Toa Payoh", "label": "TPY", "country": "Singapore", "code": "SG", "timezone": "Asia/Singapore", "place": "Kim Keat Palm Market", "lat": 1.335216, "lng": 103.857185, "osm": "node/3370311299"},
+ {"id": "lima-villa-el-salvador", "name": "Lima Villa El Salvador", "label": "VES", "country": "Peru", "code": "PE", "timezone": "America/Lima", "place": "Plaza de la Solidaridad", "lat": -12.212729, "lng": -76.9374159, "osm": "way/442861223"}
+]
