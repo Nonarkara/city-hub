@@ -3,7 +3,7 @@
  * Current weather + wind for heat vital + PM2.5 drift advisory.
  */
 import { cachedFetch } from '../lib/cached-fetch'
-import { timeoutSignal } from '../lib/request-timeout'
+import { openMeteoAt } from '../lib/open-meteo'
 
 export interface CityWeather {
   temp: number
@@ -80,15 +80,10 @@ export function parseOpenMeteoWeather(payload: unknown): CityWeather {
  */
 export async function fetchWeather(lng: number, lat: number, timezone = 'Asia/Bangkok'): Promise<CityWeather> {
   const cacheKey = `openmeteo/weather/${lat.toFixed(3)},${lng.toFixed(3)}`
-  return cachedFetch(cacheKey, async () => {
-    const url =
-      `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}` +
-      '&current=temperature_2m,apparent_temperature,wind_speed_10m,wind_direction_10m,weather_code' +
-      `&timezone=${encodeURIComponent(timezone)}`
-    const res = await fetch(url, { signal: timeoutSignal(15_000) })
-    if (!res.ok) throw new Error(`Open-Meteo ${res.status}`)
-    return parseOpenMeteoWeather(await res.json())
-  }, TTL)
+  return cachedFetch(cacheKey, async () => parseOpenMeteoWeather(await openMeteoAt(
+    'https://api.open-meteo.com/v1/forecast?current=temperature_2m,apparent_temperature,wind_speed_10m,wind_direction_10m,weather_code',
+    lat, lng, timezone,
+  )), TTL)
 }
 
 /** Bangkok wrapper — preserves the existing import surface. */

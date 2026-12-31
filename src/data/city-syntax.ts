@@ -4,6 +4,7 @@ import type { CityConfig } from '../config/cities'
 import { persistentCachedFetch } from '../lib/persistent-cache'
 import { RADIUS_M, type CitySyntax, type measureSyntax } from '../lib/space-syntax'
 import { FORM_WINDOW_M, TILE_ZOOM, queue } from './city-form'
+import { prepared } from './prepared'
 import { readStreets, STARTS_WITHIN_M, WALK_SIDE_M, type CityWalk, type Link, type measureWalk } from './city-walk'
 
 export type { CitySyntax }
@@ -23,11 +24,12 @@ const measure = <T>(worker: Worker, args: unknown[]) => new Promise<T>((resolve,
 })
 
 export function fetchCitySyntax(city: Pick<CityConfig, 'center'>): Promise<CitySyntax> {
-  return persistentCachedFetch(`form/syntax/v1/${city.center.join()}`, async () => {
+  const key = `form/syntax/v1/${city.center.join()}`
+  return persistentCachedFetch(key, () => prepared(key, async () => {
     const { tiles, release } = await readStreets(city.center, SIDE_M, false)
     const args: Parameters<typeof measureSyntax> = [tiles, city.center, SIDE_M, TILE_ZOOM, release]
     return line(() => measure<CitySyntax>(new Worker(new URL('../lib/space-syntax.worker.ts', import.meta.url), { type: 'module' }), args))
-  }, 86_400_000)
+  }), 86_400_000)
 }
 
 /** The streets of the last city asked about: every new link asks for the same ones. */
@@ -47,9 +49,10 @@ export async function fetchWhatIf(city: Pick<CityConfig, 'center'>, links: Link[
 }
 
 export function fetchCityWalk(city: Pick<CityConfig, 'center'>): Promise<CityWalk> {
-  return persistentCachedFetch(`form/walk/v2/${city.center.join()}`, async () => {
+  const key = `form/walk/v2/${city.center.join()}`
+  return persistentCachedFetch(key, () => prepared(key, async () => {
     const { tiles, release } = await readStreets(city.center, WALK_SIDE_M)
     const args: Parameters<typeof measureWalk> = [tiles, city.center, release]
     return line(() => measure<CityWalk>(new Worker(new URL('../lib/city-walk.worker.ts', import.meta.url), { type: 'module' }), args))
-  }, 86_400_000)
+  }), 86_400_000)
 }

@@ -628,7 +628,7 @@ export function CompareMapPane({
   const paper = ground !== null
   const study = ground || formLens ? FORM_WINDOW_M : cityElement ? STUDY_WINDOW_M : null
   const real = useCityForm(city, ground, over, view3d && !city.buildings3dUrl)
-  const form = walkInstead ? { ...real, walk: walkInstead, needs: false as const } : real
+  const form = walkInstead ? { ...real, walk: walkInstead, ...(walkInstead.what && { needs: false as const }) } : real
   const fleet = useFleet(rootId(city.id), formLens === 'move')
   const when = useMemo(() => (ground === 'shade' ? atLocalHour(city.timezone, hour) : new Date()), [ground, hour, city, view3d])
   const sun = useMemo(() => sunAt(when, city.center), [when, city])
@@ -1385,7 +1385,12 @@ export function SplitCompare() {
 
   const selectedCityKey = selectedCities.map((city) => city.id).join('|')
 
+  /** Weather and air are asked for only while something on screen shows them: the
+   *  satellite docks and their diagrams, live weather over the photo, a city's explorer. */
+  const showsLive = (!formLens && !cityElement) || explorerCityId !== null || (view3d && !ground && weather === 'live')
+
   useEffect(() => {
+    if (!showsLive) return
     let cancelled = false
     let done = false
     // cachedFetch can resolve from cache almost immediately — only show the
@@ -1429,7 +1434,7 @@ export function SplitCompare() {
     return () => { cancelled = true; clearTimeout(loadingTimer) }
     // selectedCityKey is the stable identity of cities that require live data.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedCityKey, refreshTick])
+  }, [selectedCityKey, refreshTick, showsLive])
 
   // ── One camera across the panes ──────────────────────────────────────────
   // Same ground scale by default: two cities at two arbitrary zooms invite a

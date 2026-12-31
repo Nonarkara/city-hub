@@ -3,7 +3,7 @@
  * Provides US AQI + individual pollutant readings for any city by lat/lng.
  */
 import { cachedFetch } from '../lib/cached-fetch'
-import { timeoutSignal } from '../lib/request-timeout'
+import { openMeteoAt } from '../lib/open-meteo'
 
 const TTL = 10 * 60_000
 
@@ -72,16 +72,10 @@ export function parseOpenMeteoAQ(payload: unknown): CityAQI {
 /** Generic — fetch current AQI for any [lng, lat]. */
 export async function fetchAQI(lng: number, lat: number, timezone = 'Asia/Bangkok'): Promise<CityAQI> {
   const cacheKey = `openmeteo/aqi/${lat.toFixed(3)},${lng.toFixed(3)}`
-  return cachedFetch(cacheKey, async () => {
-    const url =
-      'https://air-quality-api.open-meteo.com/v1/air-quality' +
-      `?latitude=${lat}&longitude=${lng}` +
-      '&current=us_aqi,pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone' +
-      `&timezone=${encodeURIComponent(timezone)}`
-    const res = await fetch(url, { signal: timeoutSignal(15_000) })
-    if (!res.ok) throw new Error(`Open-Meteo AQ ${res.status}`)
-    return parseOpenMeteoAQ(await res.json())
-  }, TTL)
+  return cachedFetch(cacheKey, async () => parseOpenMeteoAQ(await openMeteoAt(
+    'https://air-quality-api.open-meteo.com/v1/air-quality?current=us_aqi,pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone',
+    lat, lng, timezone,
+  )), TTL)
 }
 
 /** Bangkok wrapper. */

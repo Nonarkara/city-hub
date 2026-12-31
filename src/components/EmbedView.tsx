@@ -61,7 +61,9 @@ function Embedded({ city, view, sat, links: asked }: NonNullable<ReturnType<type
   useEffect(() => {
     setCopied('')
     setFailed(false)
-    if (!imagining || !links.length) { setWhat(null); return }
+    if (!imagining) { setWhat(null); return }
+    // With no path drawn too: before and after must come from the same day's streets,
+    // and the prepared walk may be older than the streets a path is tried on.
     let live = true
     fetchWhatIf(city, links).then((walk) => { if (live) setWhat({ walk, of: links }) }, (error: Error) => {
       if (!live) return
@@ -97,6 +99,7 @@ function Embedded({ city, view, sat, links: asked }: NonNullable<ReturnType<type
     return () => { m.off('click', press); canvas.removeEventListener('keydown', enter); m.getCanvas().style.cursor = ''; dot?.remove() }
   }, [imagining, first, mapped, links])
   const w = imagining && links.length ? what?.walk : undefined
+  const before = imagining && !links.length && what?.of.length === 0 ? what.walk : undefined
   const pct = (v: number) => Math.round(v)
   const share = () => {
     const url = embedUrl(city, { ground, over, is3d: tilted, flow, min: minutes, hour, el: null, lang: LANG, sat, links })
@@ -169,7 +172,7 @@ function Embedded({ city, view, sat, links: asked }: NonNullable<ReturnType<type
           ground={ground} over={over} flow={flow} minutes={minutes} hour={hour} weather="off" view3d={tilted}
           viewFor={(to, mpp) => fromGround(home(tiltRef.current, mpp), to.center)}
           onHome={(_, mpp) => jump(city, mpp)}
-          onMap={(_, m) => { map.current = m; setMapped(!!m) }} walkInstead={w}
+          onMap={(_, m) => { map.current = m; setMapped(!!m) }} walkInstead={w ?? before}
           onChange={nothing} onRemove={nothing} onExplore={nothing} onCity={nothing} sky={null} onPaneReadout={nothing}
         />
       </div>

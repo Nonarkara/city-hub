@@ -90,7 +90,7 @@ function stopFeatures(row: CityCooked): GeoJSON.Feature[] {
 
 export function cookedGeoJSON(rows: CityCooked[], exportedOn: string): GeoJSON.FeatureCollection & { properties: CookedMeta & { cities: Array<CookedMeta & { id: string; name: string }> } } {
   const cities = rows.map((row) => {
-    const release = row.buildings?.coverage.osmDate ?? row.walk?.release ?? null
+    const release = [...new Set([row.buildings?.coverage.osmDate, row.walk?.release].filter(Boolean))].join(' / ') || null
     return {
       id: row.city.id,
       name: row.city.name,

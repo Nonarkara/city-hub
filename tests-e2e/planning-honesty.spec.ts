@@ -11,10 +11,11 @@ test('searched city with no published area keeps readings, evidence and both map
     }] },
   }))
   await page.route('https://api.open-meteo.com/v1/forecast?*', (route) => {
-    const temp = new URL(route.request().url()).searchParams.get('latitude') === '50.44' ? 7 : 19
-    return route.fulfill({ json: { current: {
+    // Several places are asked for at once and answered as a list, in order.
+    const each = new URL(route.request().url()).searchParams.get('latitude')!.split(',').map((lat) => (lat === '50.44' ? 7 : 19)).map((temp) => ({ current: {
       temperature_2m: temp, apparent_temperature: temp, wind_speed_10m: 12, wind_direction_10m: 90, weather_code: 0,
-    } } })
+    } }))
+    return route.fulfill({ json: each.length === 1 ? each[0] : each })
   })
   await page.route('**/air-quality-api.open-meteo.com/**', (route) => route.fulfill({ status: 503 }))
   await page.goto('/?city=bangkok&lens=esri-imagery', { waitUntil: 'domcontentloaded' })

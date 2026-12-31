@@ -20,6 +20,8 @@ if [ -z "$VITE_PROXY_URL" ] && ! grep -qs '^VITE_PROXY_URL=.' .env.local .env.pr
   exit 1
 fi
 npm run verify
+# The built site, opened in a browser with every outside server refused.
+npm run test:smoke
 built=$(grep -o 'assets/index-[^"]*\.js' dist/index.html | head -1)
 use=$(grep -o 'assets/use-[^"]*\.js' dist/use.html | head -1) # its own page: it can change when the hub does not
 for p in $PAGES_PROJECT; do

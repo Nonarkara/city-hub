@@ -11,6 +11,7 @@ import type { CityConfig } from '../config/cities'
 import { persistentCachedFetch } from '../lib/persistent-cache'
 import { readStreetMap, squareAround, TILE_ZOOM } from './city-form'
 import type { CityElement } from './city-image'
+import { prepared } from './prepared'
 
 export const WHOLE_SIDE_M = 4000
 /** Nearer than this, two of a kind are one place on this map. Same in every city. */
@@ -66,7 +67,8 @@ export function assemble(tiles: TilePart[], centre: Point): WholeImage {
 const AREA_RANK: Record<string, number> = { suburb: 0, quarter: 1, neighbourhood: 2 }
 
 export function fetchWholeImage(city: Pick<CityConfig, 'center'>): Promise<WholeImage> {
-  return persistentCachedFetch(`form/whole-image/v1/${city.center.join()}`, async () => {
+  const key = `form/whole-image/v1/${city.center.join()}`
+  return persistentCachedFetch(key, () => prepared(key, async () => {
     const tiles = await readStreetMap(city.center, (layers, x, y): TilePart => {
       const lines: TilePart['lines'] = [], spots: Spot[] = []
       const n = 2 ** TILE_ZOOM
@@ -104,5 +106,5 @@ export function fetchWholeImage(city: Pick<CityConfig, 'center'>): Promise<Whole
     // A city centre with no named street is a hole in the data, not a city.
     if (!whole.amount.paths) throw new Error('No named streets in this square')
     return whole
-  }, 86_400_000)
+  }), 86_400_000)
 }

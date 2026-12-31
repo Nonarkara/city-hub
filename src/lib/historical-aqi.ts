@@ -9,6 +9,7 @@
  * Used by SituationBrief to add context: "Today's AQI is 34% above
  * last week's average."
  */
+import { openMeteo } from './open-meteo'
 import { cachedFetch } from './cached-fetch'
 
 const TTL = 60 * 60_000  // 1 hour — historical data doesn't change
@@ -45,9 +46,7 @@ export async function fetchAQIHistory(
       // dateString() above is UTC — request UTC so the window is consistent
       '&timezone=UTC'
 
-    const res = await fetch(url)
-    if (!res.ok) throw new Error(`Historical AQI ${res.status}`)
-    const data = await res.json() as { hourly?: { us_aqi?: (number | null)[] } }
+    const data = await openMeteo(url) as { hourly?: { us_aqi?: (number | null)[] } }
 
     const raw = data.hourly?.us_aqi ?? []
     const hours = raw

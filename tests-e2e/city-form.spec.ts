@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test'
  *  screen says when one of them answers and the other does not. */
 const open = async (page: Page, green: 'all trees' | 'down') => {
   await page.route(/arcgisonline|cartocdn|gibs\.earthdata|elevation-tiles-prod/, (r) => r.abort())
-  await page.route(/overturemaps/, (r) => r.abort())
+  await page.route(/overturemaps|data\/places/, (r) => r.abort())
   await page.goto('/?city=barcelona&lens=esri-imagery', { waitUntil: 'domcontentloaded' })
   const picture = await page.evaluate(() => {
     const c = document.createElement('canvas'); c.width = c.height = 260

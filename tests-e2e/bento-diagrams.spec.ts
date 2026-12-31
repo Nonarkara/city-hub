@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 const openCompare = async (page: Page) => {
-  await page.route(/arcgisonline|cartocdn|gibs\.earthdata|elevation-tiles-prod|overturemaps|planetarycomputer|openfreemap/, (r) => r.abort())
+  await page.route(/arcgisonline|cartocdn|gibs\.earthdata|elevation-tiles-prod|overturemaps|planetarycomputer|openfreemap|data\/places/, (r) => r.abort())
   await page.goto('/?city=bangkok&lens=esri-imagery', { waitUntil: 'domcontentloaded' })
   await expect(page.locator('.maplibregl-ctrl-scale').first()).toBeAttached()
 }
@@ -102,7 +102,7 @@ test('map keeps >= 60% width and zero horizontal overflow with Bento rail open',
 })
 
 test('URL deep-link restores Movement lens, minutes, 3D, and custom city pair', async ({ page }) => {
-  await page.route(/arcgisonline|cartocdn|gibs\.earthdata|elevation-tiles-prod|overturemaps|planetarycomputer|openfreemap/, (r) => r.abort())
+  await page.route(/arcgisonline|cartocdn|gibs\.earthdata|elevation-tiles-prod|overturemaps|planetarycomputer|openfreemap|data\/places/, (r) => r.abort())
   await page.goto('/?city=bangkok&view=move&min=6&3d=1&cities=bangkok,singapore', { waitUntil: 'domcontentloaded' })
   await expect(page.locator('.maplibregl-ctrl-scale').first()).toBeAttached()
   await expect(page.getByRole('button', { name: 'Movement', exact: true })).toHaveAttribute('aria-pressed', 'true')

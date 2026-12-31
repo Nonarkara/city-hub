@@ -1,5 +1,15 @@
 # Lessons — UNL City Hub
 
+## 2026-12-31 · Blocking a server in a browser test does nothing if a service worker does the fetching
+- **What went wrong:** the first smoke test "blocked every outside server" with `page.route`, yet the street backdrop still loaded. The service worker fetched it, and `page.route` never sees those requests. The test would have passed while depending on the servers it claimed to do without.
+- **Correct behaviour:** set `serviceWorkers: 'block'` in the Playwright config whenever a test claims something works offline or with a server down. Then prove the test can fail: with the prepared files moved away, all three layers tried failed.
+- **How to recognise:** a screenshot from an "everything blocked" test shows tiles that could only have come from outside.
+
+## 2026-12-31 · Listed cities are prepared: three bakes belong together
+- **What went wrong (caught in review):** once walks came from prepared files, "What if?" would have measured before and after on two releases of the street map, and the weekly check told people to run only two of the three bakes.
+- **Correct behaviour:** after a new Overture release run `bake:walks`, `bake:places` and `bake:measures`, then `npm test`: `tests/prepared-places.spec.ts` fails when they disagree. Bump the version in a fetcher's key when its measurer changes; old files are then ignored.
+- **How to recognise:** the same city shows two figures for one measure, or `npm run check:walks` names a new release.
+
 ## 2026-07-21 · A "valid" Mapbox token can still 401 on tiles — the account was disabled
 - **What went wrong:** After swapping in a new restricted Mapbox token, the map was black. `/tokens/v2` said `TokenValid`, so the token looked fine — but every tile/style request returned `401 {"message":"Not Authorized - Invalid Token"}`. Chased it as a URL-restriction/scope problem for several cycles. Root cause: the **whole Mapbox account** is disabled (free-tier cap or billing) — the OLD token 401s identically, and 401s are cache-controlled 12h.
 - **Correct behaviour:** When Mapbox tiles 401, test BOTH the token metadata (`/tokens/v2`) AND a raw tile fetch. TokenValid + tile-401 = account-level, not token-level; no token change fixes it (billing is Dr Non's). Don't trust a URL-restricted token via curl OR the in-app Browser pane either — both lack a real origin and 401 the same way a broken token would. Only real Chrome on the live allowlisted domain is a valid test.

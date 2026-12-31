@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test'
 let ahead = 0
 test.beforeEach(() => { ahead = 0 })
 const open = async (page: Page, city: string, feed: () => string | null) => {
-  await page.route(/arcgisonline|cartocdn|gibs\.earthdata|elevation-tiles-prod|overturemaps|planetarycomputer|openfreemap/, (r) => r.abort())
+  await page.route(/arcgisonline|cartocdn|gibs\.earthdata|elevation-tiles-prod|overturemaps|planetarycomputer|openfreemap|data\/places/, (r) => r.abort())
   await page.route(/fleet-tallinn/, (r) => { const body = feed(); return body === null ? r.abort() : r.fulfill({ contentType: 'text/plain', headers: { 'access-control-allow-origin': '*', 'last-modified': new Date(Date.now() + ahead).toUTCString() }, body }) })
   await page.goto(`/?city=${city}&lens=esri-imagery`, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('.maplibregl-ctrl-scale').first()).toBeAttached()

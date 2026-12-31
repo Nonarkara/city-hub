@@ -52,7 +52,7 @@ test('a tablet on its side opens on the maps, with the diagrams one press away',
 })
 
 test('a layer on top never hides what is simulated or missing underneath', async ({ page }) => {
-  await page.route(/overturemaps/, (r) => r.abort())
+  await page.route(/overturemaps|data\/places/, (r) => r.abort())
   await page.goto('/?city=kranj&over=image&3d=1&wx=rain&cities=kranj,tallinn', { waitUntil: 'domcontentloaded' })
   const caption = page.locator('.city-image-caption').first()
   await expect(caption).toContainText('Simulated rain, not a reading.')
@@ -69,6 +69,7 @@ test('a layer on top never hides what is simulated or missing underneath', async
 test('one lost download does not lose the city', async ({ page }) => {
   test.setTimeout(120_000)
   let lost = 0
+  await page.route(/data\/places/, (r) => r.abort()) // the live road is what is tried here
   await page.route(/buildings\.pmtiles/, (r) => (Number(/bytes=(\d+)/.exec(r.request().headers().range ?? '')?.[1] ?? 0) > 1e6 && lost++ < 1 ? r.abort() : r.continue()))
   await page.goto('/?city=kranj&view=figure&cities=kranj,tallinn', { waitUntil: 'domcontentloaded' })
   for (const i of [0, 1]) await expect(page.locator('.split-pane').nth(i).locator('.split-pane-stat-value').first()).toHaveText(/\d%/, { timeout: 40_000 })

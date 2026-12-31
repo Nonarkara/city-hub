@@ -22,6 +22,7 @@ import { cachedFetch, invalidateCache } from '../lib/cached-fetch'
 import { persistentCachedFetch } from '../lib/persistent-cache'
 import type { BuildingCoverage, HeightSource } from '../lib/city-3d'
 import { timeoutSignal } from '../lib/request-timeout'
+import { prepared } from './prepared'
 
 /** Side of the measured square, centred on the city centre. */
 export const FORM_WINDOW_M = 2000
@@ -289,8 +290,23 @@ export async function readStreetMap<T>(center: [number, number], each: (layers: 
   }, each, side)
 }
 
+/** A solid as its file holds it: most are the footprint again, so only its number is kept. */
+type PackedSolid = GeoJSON.Feature | { at: number; properties: GeoJSON.GeoJsonProperties }
+export type PackedBuildings = Omit<FormBuildings, 'solids'> & { solids: PackedSolid[] }
+
+export function packBuildings(form: FormBuildings): PackedBuildings {
+  const at = new Map(form.footprints.features.map((f, i) => [f.geometry, i]))
+  return { ...form, solids: form.solids.features.map((f) => { const i = at.get(f.geometry); return i === undefined ? f : { at: i, properties: f.properties } }) }
+}
+
+export function unpackBuildings(packed: PackedBuildings): FormBuildings {
+  const drawn = packed.footprints.features
+  return { ...packed, solids: { type: 'FeatureCollection', features: packed.solids.map((s): GeoJSON.Feature => ('at' in s ? { type: 'Feature', geometry: drawn[s.at].geometry, properties: s.properties } : s)) } }
+}
+
 export function fetchFormBuildings(city: Pick<CityConfig, 'center'>): Promise<FormBuildings> {
-  return persistentCachedFetch(`form/buildings/v2/${city.center.join()}`, async () => {
+  const key = `form/buildings/v2/${city.center.join()}`
+  return persistentCachedFetch(key, () => prepared(key, async () => {
     const { tiles, release } = await readOverture('buildings', city.center, (layers, x, y): RawTile => {
       const shapes: RawShape[] = []
       for (const [name, part] of [['building', false], ['building_part', true]] as const) {
@@ -306,7 +322,7 @@ export function fetchFormBuildings(city: Pick<CityConfig, 'center'>): Promise<Fo
     // An empty square in a city centre is a hole in the data, not a field.
     if (form.count === 0) throw new Error('No buildings in this square')
     return form
-  }, DAY)
+  }, unpackBuildings), DAY)
 }
 
 // ── Land cover ──────────────────────────────────────────────────────────────
@@ -332,6 +348,19 @@ export interface FormGreen {
 export function measureCover(rgba: Uint8ClampedArray, size: number, centre: [number, number]): FormGreen {
   const cover = Array.from({ length: size * size }, (_, i): Cover =>
     (rgba[i * 4 + 3] === 0 ? 'unread' : LEGEND[`${rgba[i * 4]},${rgba[i * 4 + 1]},${rgba[i * 4 + 2]}`] ?? 'unread'))
+  return greenFrom(cover, size, centre)
+}
+
+const COVERS: Cover[] = ['tree', 'low', 'crop', 'built', 'bare', 'water', 'unread']
+/** One figure a square, row by row: `near` is worked out again from it. */
+export interface PackedGreen { size: number; centre: [number, number]; cover: string }
+export const packGreen = ({ cover, size }: FormGreen, centre: [number, number]): PackedGreen => ({ size, centre, cover: cover.map((c) => COVERS.indexOf(c)).join('') })
+export function unpackGreen({ cover, size, centre }: PackedGreen): FormGreen {
+  if (cover.length !== size * size) throw new Error('Land cover: the prepared file is cut short')
+  return greenFrom(Array.from(cover, (c) => COVERS[Number(c)] ?? 'unread'), size, centre)
+}
+
+function greenFrom(cover: Cover[], size: number, centre: [number, number]): FormGreen {
   const margin = Math.round(REACH_M / PIXEL_M)
   const inner = cover.filter((_, i) => {
     const x = i % size, y = Math.floor(i / size)
@@ -391,7 +420,8 @@ export function coverUrls(centre: [number, number]): string[] {
 }
 
 export function fetchFormGreen(city: Pick<CityConfig, 'center'>): Promise<FormGreen> {
-  return cachedFetch(`form/green/${city.center.join()}`, async () => {
+  const key = `form/green/v1/${city.center.join()}`
+  return cachedFetch(key, () => prepared(key, async () => {
     const size = (FORM_WINDOW_M + 2 * REACH_M) / PIXEL_M
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = size
@@ -405,5 +435,5 @@ export function fetchFormGreen(city: Pick<CityConfig, 'center'>): Promise<FormGr
     }))
     for (const sheet of sheets) if (sheet.status === 'fulfilled') ctx.drawImage(sheet.value, 0, 0)
     return measureCover(ctx.getImageData(0, 0, size, size).data, size, city.center)
-  }, DAY)
+  }, unpackGreen), DAY)
 }

@@ -31,6 +31,7 @@ const url = server.resolvedUrls.local[0]
 
 const browser = await chromium.launch()
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+await page.addInitScript(() => { window.__measureLive = true }) // the sources, not our own prepared files
 page.on('pageerror', (e) => console.error('page error:', e.message))
 await page.goto(url, { waitUntil: 'domcontentloaded' })
 await page.waitForSelector('.topbar')

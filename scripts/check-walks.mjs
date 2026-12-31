@@ -9,10 +9,10 @@ const { places, measuredOn, release } = await (await fetch(`${HUB}/data/walk.jso
 if (!(places?.length > 200)) throw new Error('walk.json lists too few places to check anything')
 const wrong = []
 
-// Cityhub itself measures the newest street map, so a newer one means measuring again.
+// A typed city is measured on the newest street map; the listed ones are prepared. A newer map means measuring all again.
 const listed = await (await fetch('https://overturemaps-extras-us-west-2.s3.amazonaws.com/?list-type=2&prefix=tiles/&delimiter=/', { signal: AbortSignal.timeout(45_000) })).text()
 const newest = (listed.match(/\d{4}-\d{2}-\d{2}(?=\.\d)/g) ?? []).sort().at(-1)
-if (newest !== release) wrong.push(`the street map has a new release (${newest}; ours is ${release}): npm run bake:walks and bake:measures, then the copy scripts in SLIC and SCITI`)
+if (newest !== release) wrong.push(`the street map has a new release (${newest}; ours is ${release}): npm run bake:walks, bake:places and bake:measures, then the copy scripts in SLIC and SCITI`)
 
 /** The text of a page up to the first match of `until`. */
 async function start(url, until) {
