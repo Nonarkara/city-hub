@@ -29,7 +29,7 @@ const page = await browser.newPage()
 await page.addInitScript(() => { window.__measureLive = true })
 await page.goto(server.resolvedUrls.local[0], { waitUntil: 'domcontentloaded' })
 
-const ids = await page.evaluate(async () => (await import('/src/config/clusters.ts')).PLACES.map((c) => c.id))
+const ids = await page.evaluate(async () => (await import('/src/config/clusters.ts')).PREPARED.map((c) => c.id))
 const waiting = only ?? [...ids], failed = [], releases = new Set(), changed = []
 if (waiting.some((id) => !ids.includes(id))) throw new Error(`Not a listed place: ${waiting.filter((id) => !ids.includes(id))}`)
 
@@ -42,9 +42,9 @@ const figures = (part, b) => ({
 
 async function bake(id) {
   const parts = await page.evaluate(async (id) => {
-    const { PLACES } = await import('/src/config/clusters.ts'), form = await import('/src/data/city-form.ts')
+    const { PREPARED } = await import('/src/config/clusters.ts'), form = await import('/src/data/city-form.ts')
     const streets = await import('/src/data/city-syntax.ts'), image = await import('/src/data/whole-image.ts')
-    const place = PLACES.find((c) => c.id === id), city = { ...place, side: undefined }, at = city.center.join()
+    const place = PREPARED.find((c) => c.id === id), city = { ...place, side: undefined }, at = city.center.join()
     const twice = (ask) => ask().catch(ask)
     const [ownB, ownG, b, g, walk, syntax, whole] = await Promise.all([
       place.side && twice(() => form.fetchFormBuildings(place)), place.side && twice(() => form.fetchFormGreen(place)),

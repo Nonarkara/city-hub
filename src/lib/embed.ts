@@ -1,6 +1,7 @@
 /** /embed?at=LAT,LNG&name=…: one city's views inside someone else's page.
  *  The other parameters are the hub's own (view, over, 3d, el, min, hour, flow),
- *  plus lang=th|zh (lib/embed-words.ts). */
+ *  plus lang=th|zh (lib/embed-words.ts).
+ *  Up to four cities side by side: repeat at=, name= and tz=, in the same order. */
 import { SITE } from '../config/site'
 import type { CityConfig } from '../config/cities'
 import { parseShareView } from './shareable-view'
@@ -31,28 +32,44 @@ const zone = (tz: string | null) => {
   try { new Intl.DateTimeFormat('en', { timeZone: tz }); return tz } catch { return '' }
 }
 
-/** Null without a usable point: no city is guessed from a name. */
-export function parseEmbed(search: string) {
-  const p = new URLSearchParams(search)
-  const [lat, lng, ...rest] = (p.get('at') ?? '').split(',').map((v) => (v.trim() ? Number(v) : NaN))
+export const MOST_CITIES = 4
+
+/** With several cities, a list of names or clocks that is not one for each says nothing: the wrong city must never get one. */
+const nth = (p: URLSearchParams, key: string, i: number) => {
+  const all = p.getAll(key), cities = p.getAll('at').length
+  return cities === 1 || all.length === cities ? all[i] : undefined
+}
+
+function embedCity(p: URLSearchParams, i: number): CityConfig | null {
+  const [lat, lng, ...rest] = (p.getAll('at')[i] ?? '').split(',').map((v) => (v.trim() ? Number(v) : NaN))
   if (rest.length || !(Math.abs(lat) <= 80) || !(Math.abs(lng) <= 180)) return null
-  const city: CityConfig = {
-    id: 'embed',
-    name: p.get('name')?.trim().slice(0, 60) || `${lat.toFixed(3)}, ${lng.toFixed(3)}`,
+  return {
+    id: i ? `embed-${i + 1}` : 'embed',
+    name: nth(p, 'name', i)?.trim().slice(0, 60) || `${lat.toFixed(3)}, ${lng.toFixed(3)}`,
     center: [lng, lat],
     ...(p.get('side') === String(CLUSTER_SIDE_M) && { side: CLUSTER_SIDE_M, place: CLUSTERS.find((c) => c.center[0] === lng && c.center[1] === lat)?.place }),
     zoom: 14,
     bbox: [lng - 0.02, lat - 0.02, lng + 0.02, lat + 0.02],
     // Sun and shade need the city's clock, which a point alone does not give.
-    timezone: zone(p.get('tz')),
+    timezone: zone(nth(p, 'tz', i) ?? null),
     country: '', countryName: '', hudClockLabel: '', gdeltQuery: '', climate: '', distinctiveness: '',
     tier: 'lite', kpis: [], availableLayers: [], area_km2: 0, populationMillions: 0,
   }
+}
+
+/** Null without a usable point: no city is guessed from a name. */
+export function parseEmbed(search: string) {
+  const p = new URLSearchParams(search)
+  const cities = p.getAll('at').slice(0, MOST_CITIES).map((_, i) => embedCity(p, i)).filter((c) => c !== null)
+  const city = embedCity(p, 0)
+  if (!city) return null
   const view = parseShareView(search, [])
-  const ground = view.ground === 'shade' && !city.timezone ? null : view.ground
+  const ground = view.ground === 'shade' && !cities.every((c) => c.timezone) ? null : view.ground
   // sat=0: no satellite picture at all, for pages its owner's terms do not cover.
   const sat = p.get('sat') !== '0'
-  return { city, sat, links: p.has('link') ? parseLinks(p.get('link')) : null, view: { ...view, ground: sat ? ground : ground ?? 'figure' as const, over: p.has('link') ? 'move' as const : view.over } }
+  // An imagined street belongs to one city.
+  const links = p.has('link') && cities.length === 1 ? parseLinks(p.get('link')) : null
+  return { city, cities, sat, links, view: { ...view, ground: sat ? ground : ground ?? 'figure' as const, over: links ? 'move' as const : view.over } }
 }
 
 /** Where this city opens as it is now. */

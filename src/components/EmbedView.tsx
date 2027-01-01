@@ -1,4 +1,4 @@
-/** One city, the hub's own map pane, and the buttons to change what it shows. */
+/** One to four cities, the hub's own map panes, and one row of buttons that changes them all. */
 import { SITE } from '../config/site'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Marker, type Map as MapLibreMap, type MapMouseEvent } from 'maplibre-gl'
@@ -31,7 +31,7 @@ export default function EmbedView() {
   return <Embedded {...asked} />
 }
 
-function Embedded({ city, view, sat, links: asked }: NonNullable<ReturnType<typeof parseEmbed>>) {
+function Embedded({ city, cities, view, sat, links: asked }: NonNullable<ReturnType<typeof parseEmbed>>) {
   const [ground, setGround] = useState(view.ground)
   const [over, setOver] = useState(view.over)
   const [flow, setFlow] = useState<Flow>(view.flow)
@@ -40,10 +40,13 @@ function Embedded({ city, view, sat, links: asked }: NonNullable<ReturnType<type
   const [tilted, setTilted] = useState(view.is3d)
   const tiltRef = useRef(tilted)
   tiltRef.current = tilted
+  const many = cities.length > 1
+  const maps = useRef<Array<MapLibreMap | null>>([])
+  /** The only map, for what one city alone can do. */
   const map = useRef<MapLibreMap | null>(null)
   const [mapped, setMapped] = useState(false)
-  const jump = (to: CityConfig, mpp?: number) => {
-    const m = map.current
+  const jump = (i: number, to: CityConfig, mpp?: number) => {
+    const m = maps.current[i]
     if (!m) return
     const at = fromGround(home(tiltRef.current, mpp), to.center)
     // A resize refits the square: it must not turn the view back.
@@ -57,7 +60,9 @@ function Embedded({ city, view, sat, links: asked }: NonNullable<ReturnType<type
   const [trouble, setTrouble] = useState('')
   const [failed, setFailed] = useState(false)
   const [copied, setCopied] = useState('')
-  const imagining = drawing && over === 'move'
+  const imagining = drawing && over === 'move' && !many
+  /** What a model is, is the same for every city: said once, under them all. */
+  const oneNote = many && over === 'syntax'
   useEffect(() => {
     setCopied('')
     setFailed(false)
@@ -109,9 +114,9 @@ function Embedded({ city, view, sat, links: asked }: NonNullable<ReturnType<type
   const halted = useRef(false)
   const halt = () => { halted.current = true }
 
-  useEffect(() => { document.title = `${city.name} · Dr Non's Cityhub™` }, [city.name])
+  useEffect(() => { document.title = `${cities.map((c) => c.name).join(', ')} · Dr Non's Cityhub™` }, [cities])
   useEffect(() => { document.documentElement.lang = LANG === 'zh' ? 'zh-Hans' : LANG }, [])
-  useEffect(() => { map.current?.easeTo({ ...angle(tilted), duration: 500 }) }, [tilted])
+  useEffect(() => { maps.current.forEach((m) => m?.easeTo({ ...angle(tilted), duration: 500 })) }, [tilted])
   // A slow orbit in 3D: 3° a second, until the first press, key or wheel.
   // Turning 3D on again starts it again. Never for reduced motion.
   useEffect(() => {
@@ -120,9 +125,8 @@ function Embedded({ city, view, sat, links: asked }: NonNullable<ReturnType<type
     const from = performance.now() + 2000
     let last = from, frame = requestAnimationFrame(function turn(now) {
       if (halted.current) return
-      const m = map.current
       // A hidden tab hands back one long frame: it must not leap.
-      if (m && now > from && !m.isMoving()) m.setBearing(m.getBearing() + (Math.min(now - last, 100) * 3) / 1000)
+      for (const m of maps.current) if (m && now > from && !m.isMoving()) m.setBearing(m.getBearing() + (Math.min(now - last, 100) * 3) / 1000)
       last = Math.max(now, from)
       frame = requestAnimationFrame(turn)
     })
@@ -131,9 +135,9 @@ function Embedded({ city, view, sat, links: asked }: NonNullable<ReturnType<type
 
   return (
     <div className="split-compare embed" onPointerDownCapture={halt} onTouchStartCapture={halt} onWheelCapture={halt} onKeyDownCapture={halt}>
-      <div className="embed-bar" role="toolbar" aria-label={t('Views of {name}', { name: city.name })}>
+      <div className="embed-bar" role="toolbar" aria-label={t('Views of {name}', { name: cities.map((c) => c.name).join(', ') })}>
         <div role="group" aria-label={t('Ground')}>
-          {GROUNDS.filter(([g]) => (g !== 'shade' || city.timezone) && (g || sat)).map(([g, label]) => (
+          {GROUNDS.filter(([g]) => (g !== 'shade' || cities.every((c) => c.timezone)) && (g || sat)).map(([g, label]) => (
             <button key={label} type="button" aria-label={t(label)} aria-pressed={ground === g} onClick={() => setGround(g)}>{short(label)}</button>
           ))}
         </div>
@@ -143,7 +147,7 @@ function Embedded({ city, view, sat, links: asked }: NonNullable<ReturnType<type
           ))}
           <button type="button" aria-pressed={tilted} onClick={() => setTilted(!tilted)}>3D</button>
         </div>
-        {over === 'move' && <button type="button" aria-pressed={drawing} onClick={() => { setDrawing(!drawing); setFirst(null); setWhat(null); setTrouble('') }}>{t('What if?')}</button>}
+        {over === 'move' && !many && <button type="button" aria-pressed={drawing} onClick={() => { setDrawing(!drawing); setFirst(null); setWhat(null); setTrouble('') }}>{t('What if?')}</button>}
         {over === 'move' && <label>{minutes} {t('min')}<input type="range" aria-label={t('Minutes of walking')} min={1} max={MAX_MINUTES} value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} /></label>}
         {over === 'syntax' && (
           <div role="group" aria-label={t('Movement read as')}>
@@ -163,20 +167,20 @@ function Embedded({ city, view, sat, links: asked }: NonNullable<ReturnType<type
           <button type="button" onClick={share}>{t(copied || 'Copy link')}</button>
         </span>}
       </div>}
-      <div className="split-grid embed-grid">
-        <CompareMapPane
-          state={{ id: 1, cityId: city.id, basemap: 'esri-imagery', date: '' }}
-          cities={[city]} index={0} isPrimary canRemove={false} cooperative
+      <div className={`split-grid embed-grid${many ? ` embed-grid--many embed-grid--${cities.length}` : ''}${oneNote && ground !== 'shade' ? ' embed-grid--noted' : ''}`}>
+        {cities.map((city, i) => <CompareMapPane key={city.id}
+          state={{ id: i + 1, cityId: city.id, basemap: 'esri-imagery', date: '' }}
+          cities={cities} index={i} isPrimary={i === 0} canRemove={false} cooperative modelSaid={oneNote}
           tokenAvailable={false} trafficOn={false} live={null} liveLoading={false}
           cityElement={over === 'image' ? (LANG === 'en' ? view.el : 'all') : null}
           ground={ground} over={over} flow={flow} minutes={minutes} hour={hour} weather="off" view3d={tilted}
           viewFor={(to, mpp) => fromGround(home(tiltRef.current, mpp), to.center)}
-          onHome={(_, mpp) => jump(city, mpp)}
-          onMap={(_, m) => { map.current = m; setMapped(!!m) }} walkInstead={w ?? before}
+          onHome={(_, mpp) => jump(i, city, mpp)}
+          onMap={(_, m) => { maps.current[i] = m; if (i === 0) { map.current = m; setMapped(!!m) } }} walkInstead={w ?? before}
           onChange={nothing} onRemove={nothing} onExplore={nothing} onCity={nothing} sky={null} onPaneReadout={nothing}
-        />
+        />)}
       </div>
-      <p className="embed-credit">© OpenStreetMap contributors, Overture Maps, ESA WorldCover, OpenMapTiles.{sat && ' Imagery Esri, Maxar.'} <a href={SITE.url} target="_blank" rel="noopener">Dr Non's Cityhub™</a></p>
+      <p className="embed-credit">{oneNote && <span>{t(flow === 'to' ? 'A model, not a count. Colour: how little turning leads to a street from about 800 m around. Dots still walk through.' : 'A model, not a count: dots walk the ways with the least turning, about 800 m.')} </span>}© OpenStreetMap contributors, Overture Maps, ESA WorldCover, OpenMapTiles.{sat && ' Imagery Esri, Maxar.'} <a href={SITE.url} target="_blank" rel="noopener">Dr Non's Cityhub™</a></p>
     </div>
   )
 }

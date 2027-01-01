@@ -1,7 +1,7 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { CITIES } from '../src/config/cities'
-import { CLUSTERS, CLUSTER_SIDE_M } from '../src/config/clusters'
+import { CLUSTERS, CLUSTER_SIDE_M, CLIENT_CITIES, PLACES } from '../src/config/clusters'
 import CLUSTER_PLACES from '../src/data/clusters.json' with { type: 'json' }
 import { coverUrls, GRID, measureBuildings, sideKey, squareAround, unpackBuildings, type PackedBuildings, type RawTile } from '../src/data/city-form'
 import { castShade, shadedPct, shadeGrid } from '../src/data/city-shade'
@@ -95,5 +95,15 @@ for (const c of CLUSTERS) test(`${c.name}: its prepared outlines are its own squ
   expect(form.count).toBeGreaterThan(90)
   for (const f of form.footprints.features) for (const [lng, lat] of (f.geometry as GeoJSON.MultiPolygon).coordinates.flat(2)) {
     expect(lng >= win.west && lng <= win.east && lat >= win.south && lat <= win.north).toBe(true)
+  }
+})
+
+test('client cities are prepared, and listed or ranked nowhere', () => {
+  expect(CLIENT_CITIES).toHaveLength(5)
+  for (const c of CLIENT_CITIES) {
+    expect(CITIES.some((p) => p.id === c.id)).toBe(false)
+    for (const part of ['buildings', 'green', 'walk', 'syntax', 'whole-image']) expect(existsSync(`public/data/places/${c.id}/${part}.json`), `${c.id} ${part}`).toBe(true)
+    expect(placeFile(`form/syntax/v1/${c.center.join()}`)).toBe(`/data/places/${c.id}/syntax.json`)
+    expect(PLACES.some((p) => p.id === c.id)).toBe(false)
   }
 })

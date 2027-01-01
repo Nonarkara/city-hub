@@ -82,7 +82,7 @@ const studyScale = (map: MapLibreMap, side: number, tilted: boolean) => {
   if (pane) {
     const measured = side !== STUDY_WINDOW_M
     const top = measured ? pane.querySelector<HTMLElement>('.split-pane-stats')?.offsetHeight ?? 0 : 0
-    const bottom = measured ? (clientWidth < 600 ? 60 : 32) : 0
+    const bottom = measured ? (pane.closest('.embed-grid--noted') ? 8 : clientWidth < 600 ? 60 : 32) : 0
     map.setPadding({ top, bottom, left: 0, right: 0 })
     if (measured) return Math.max((side * (tilted ? 1.45 : 1.06)) / Math.max(1, clientWidth), (side * (tilted ? 1.15 : 1.06)) / Math.max(1, clientHeight - top - bottom))
   }
@@ -562,7 +562,7 @@ function groundLine(ground: Ground | null, form: CityForm, city: CityConfig, lan
 // ─────────────────────────────────────────────────────────────────────────────
 export function CompareMapPane({
   state, onChange, onRemove, onExplore, cities, tokenAvailable, index, canRemove, trafficOn, live, liveLoading, cityElement, ground, over, flow, minutes, hour, weather, around = 'streets', isPrimary,
-  view3d, viewFor, onHome, onCity, sky, onMap, onPaneReadout, highlighted, cooperative, walkInstead, noteLang, widest = 0,
+  view3d, viewFor, onHome, onCity, sky, onMap, onPaneReadout, highlighted, cooperative, modelSaid, walkInstead, noteLang, widest = 0,
 }: {
   state:          PaneState
   onChange:       (next: PaneState) => void
@@ -600,6 +600,7 @@ export function CompareMapPane({
   highlighted?:   boolean
   /** Inside another page: one finger or the wheel scrolls that page, not the map. */
   cooperative?:   boolean
+  modelSaid?:     boolean
   /** The walk with imagined links, shown in place of the real one. */
   walkInstead?:   CityWalk | null
   noteLang?:      NoteLang
@@ -1035,6 +1036,8 @@ export function CompareMapPane({
       : `Now: ${falling ? WEATHER_NAME[falling] : 'nothing falling'}, ${Math.round(live.weather.temp)} °C. Open-Meteo. `}</span>
   const again = Object.values(form).some((part) => part === null) && <button type="button" onClick={form.retry}>{t('Try again')}</button>
   const beneath = groundLine(ground, form, city, lineLang)
+  /** The page says what the model is, once, for all its panes: this one says only what is its own. */
+  const quiet = !!modelSaid && !!form.syntax
   /** The city's name is its menu: the header says which city, and changes it. */
   const docked = !!formLens || !cityElement
   const name = (
@@ -1152,9 +1155,9 @@ export function CompareMapPane({
         {image && measured && <small>OSM reference · retrieved {freshnessLabel(image.fetchedAt)}{image.sourceTime ? ` · source ${image.sourceTime.slice(0, 10)}` : ' · source date unavailable'}</small>}
       </div>}
 
-      {(formLens || (view3d && !cityElement)) && <p className={`split-pane-heights ${formLens ? 'split-pane-heights--form' : ''} ${folds && !noteOpen ? 'split-pane-heights--folded' : ''}`}>
+      {(formLens || (view3d && !cityElement)) && !(quiet && !beneath.trim() && !again) && <p className={`split-pane-heights ${formLens ? 'split-pane-heights--form' : ''} ${folds && !noteOpen ? 'split-pane-heights--folded' : ''}`}>
         {weatherNote}
-        <span lang={lineLang === 'zh' ? 'zh-Hans' : lineLang}>{formLens === 'figure' && form.buildings && !over ? <span className="height-key">{HEIGHT_BANDS.map((b) => <i key={b.id} style={{ background: b.ink }} title={copy(lineLang, b.label)} />)}</span> : null}{formLens ? formLine(formLens, form, view3d && ground !== 'shade', city, fleet, paper, flow, lineLang, typeof matchMedia === 'function' && matchMedia('(max-width: 600px)').matches) + (over ? groundLine(ground, form, city, lineLang) : '')
+        <span lang={lineLang === 'zh' ? 'zh-Hans' : lineLang}>{formLens === 'figure' && form.buildings && !over ? <span className="height-key">{HEIGHT_BANDS.map((b) => <i key={b.id} style={{ background: b.ink }} title={copy(lineLang, b.label)} />)}</span> : null}{formLens ? (quiet ? '' : formLine(formLens, form, view3d && ground !== 'shade', city, fleet, paper, flow, lineLang, typeof matchMedia === 'function' && matchMedia('(max-width: 600px)').matches)) + (over ? groundLine(ground, form, city, lineLang) : '')
           : city.buildings3dUrl || outlines ? (near || outlines ? (LANG !== 'en' && outlines ? otherHeights(outlines.coverage, city) : coverageLine(city, outlines)) : 'Zoom in to see buildings.')
           : outlines === undefined ? t('Reading building outlines…') : t('No building outlines came back. Terrain only.')}</span>
         {again}

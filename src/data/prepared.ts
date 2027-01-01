@@ -6,7 +6,7 @@
  * Each file carries the cache key it was measured under: method version and centre.
  * Move a city or change a measurer (and its version) and the old file is ignored.
  */
-import { PLACES } from '../config/clusters'
+import { PREPARED } from '../config/clusters'
 import { timeoutSignal } from '../lib/request-timeout'
 
 declare global { interface Window { __measureLive?: boolean } }
@@ -15,7 +15,7 @@ declare global { interface Window { __measureLive?: boolean } }
  *  a size of its own `…/buildings-500.json`; null for a place nobody prepared. */
 export function placeFile(key: string): string | null {
   const [, part, , centre, side] = key.split('/')
-  const city = PLACES.find((c) => c.center.join() === centre)
+  const city = PREPARED.find((c) => c.center.join() === centre)
   return city ? `/data/places/${city.id}/${part}${side ? `-${side}` : ''}.json` : null
 }
 

@@ -82,3 +82,23 @@ test('a bad path does not take a good one with it, and a lost connection loses n
   await page.getByRole('button', { name: 'Walking' }).click()
   await expect(note(page)).toHaveText(/^\d+% → \d+%.*An idea, not a plan/, { timeout: 40_000 })
 })
+
+test('four cities stand side by side under one row of buttons, each square at one scale', async ({ page }) => {
+  const imagery: string[] = []
+  page.on('request', (r) => { if (/arcgis|esri/i.test(new URL(r.url()).hostname)) imagery.push(r.url()) })
+  await page.goto('/embed?at=18.78695,98.98657&name=Chiang%20Mai&at=3.157968,101.711205&name=Kuala%20Lumpur&at=10.776587,106.700918&name=Ho%20Chi%20Minh%20City&at=23.718843,90.388153&name=Dhaka&sat=0')
+  const panes = page.locator('.split-pane')
+  await expect(panes).toHaveCount(4)
+  for (let i = 0; i < 4; i++) await expect(panes.nth(i).locator('.split-pane-stat').first()).toHaveText(/\d%/, { timeout: 30_000 })
+  // Equal figures above equal maps is what makes the squares one scale.
+  const figures = await panes.evaluateAll((all) => all.map((p) => p.querySelector<HTMLElement>('.split-pane-stats')!.offsetHeight))
+  expect(new Set(figures).size).toBe(1)
+  await expect(page.locator('.embed-bar')).toHaveCount(1)
+  await page.getByRole('button', { name: 'Green', exact: true }).click()
+  for (let i = 0; i < 4; i++) await expect(panes.nth(i).locator('.split-pane-stats')).toContainText(/trees/i, { timeout: 30_000 })
+  // What a model is gets said once, under them all.
+  await page.getByRole('button', { name: 'Space syntax' }).click()
+  await expect(page.locator('.embed-credit')).toContainText('A model, not a count')
+  // A commercial page asks for no satellite, so none is fetched.
+  expect(imagery).toEqual([])
+})

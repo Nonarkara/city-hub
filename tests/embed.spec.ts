@@ -12,6 +12,20 @@ test('an embed needs a real point, and sun needs the clock', () => {
   expect(parseEmbed('?at=46,14&tz=Nowhere/City')!.city.timezone).toBe('')
 })
 
+test('up to four cities stand side by side, each with its own name and clock', () => {
+  const two = parseEmbed('?at=18.78695,98.98657&name=Chiang%20Mai&tz=Asia/Bangkok&at=-6.194979,106.823073&name=Jakarta&tz=Asia/Jakarta&view=shade')!
+  expect(two.cities.map((c) => [c.id, c.name, c.center, c.timezone])).toEqual([['embed', 'Chiang Mai', [98.98657, 18.78695], 'Asia/Bangkok'], ['embed-2', 'Jakarta', [106.823073, -6.194979], 'Asia/Jakarta']])
+  expect(two.city).toEqual(two.cities[0])
+  expect(two.view.ground).toBe('shade')
+  // Sun needs every city's clock, a bad second point is left out, an imagined street belongs to one city.
+  expect(parseEmbed('?at=18,98&tz=Asia/Bangkok&at=-6,106&view=shade')!.view.ground).toBeNull()
+  expect(parseEmbed('?at=18,98&at=nowhere')!.cities).toHaveLength(1)
+  expect(parseEmbed('?at=18,98&at=19,98&link=')!.links).toBeNull()
+  // One name for two cities would name the wrong one: neither gets it.
+  expect(parseEmbed('?at=18,98&at=-6,106&name=Jakarta&tz=Asia/Jakarta')!.cities.map((c) => [c.name, c.timezone])).toEqual([['18.000, 98.000', ''], ['-6.000, 106.000', '']])
+  expect(parseEmbed(`?${Array(6).fill('at=18,98').join('&')}`)!.cities).toHaveLength(4)
+})
+
 test('only /embed may be framed, and it differs in nothing else', () => {
   expect([isEmbed('/embed'), isEmbed('/embed.html'), isEmbed('/'), isEmbed('/embedded')]).toEqual([true, true, false, false])
   const blocks = readFileSync('public/_headers', 'utf8').split(/\n(?=\/)/)

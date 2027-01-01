@@ -1,0 +1,7 @@
+[
+ {"id": "laem-chabang", "name": "Laem Chabang", "label": "LCB", "country": "Thailand", "code": "TH", "timezone": "Asia/Bangkok", "place": "Laem Chabang City Hall", "lat": 13.086084, "lng": 100.924638, "osm": "node/6694377960"},
+ {"id": "kuala-lumpur", "name": "Kuala Lumpur", "label": "KUL", "country": "Malaysia", "code": "MY", "timezone": "Asia/Kuala_Lumpur", "place": "Petronas Towers", "lat": 3.157968, "lng": 101.711205, "osm": "way/279944536"},
+ {"id": "jakarta", "name": "Jakarta", "label": "JKT", "country": "Indonesia", "code": "ID", "timezone": "Asia/Jakarta", "place": "Selamat Datang Monument", "lat": -6.194979, "lng": 106.823073, "osm": "node/318076752"},
+ {"id": "ho-chi-minh-city", "name": "Ho Chi Minh City", "label": "SGN", "country": "Vietnam", "code": "VN", "timezone": "Asia/Ho_Chi_Minh", "place": "Ho Chi Minh City Hall", "lat": 10.776587, "lng": 106.700918, "osm": "way/341504305"},
+ {"id": "dhaka", "name": "Dhaka", "label": "DAC", "country": "Bangladesh", "code": "BD", "timezone": "Asia/Dhaka", "place": "Lalbagh Fort", "lat": 23.718843, "lng": 90.388153, "osm": "relation/8665449"}
+]

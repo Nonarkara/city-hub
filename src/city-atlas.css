@@ -374,7 +374,32 @@
 .split-compare .embed-bar button { min-height: 32px; padding: 0 8px; background: transparent; border: 1px solid var(--line); color: var(--fg); }
 .split-compare .embed-bar button[aria-pressed="true"] { border-color: var(--amber); color: var(--amber); }
 .embed-bar label { display: flex; align-items: center; gap: 6px; min-height: 32px; }
-.split-compare .embed-grid { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.split-compare .embed-grid { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); overflow: hidden; overscroll-behavior: auto; }
+/* Two to four cities: in a row where the frame is wide, else stacked or two by two.
+   Every pane has the same rows of figures, so every square is drawn at one scale. */
+.split-compare .embed-grid--2 { grid-template: minmax(0, 1fr) / repeat(2, minmax(0, 1fr)); }
+.split-compare .embed-grid--3 { grid-template: minmax(0, 1fr) / repeat(3, minmax(0, 1fr)); }
+.split-compare .embed-grid--4 { grid-template: minmax(0, 1fr) / repeat(4, minmax(0, 1fr)); }
+@media (max-aspect-ratio: 9/5) { .split-compare .embed-grid--4 { grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) {
+  .split-compare .embed-grid--2 { grid-template: repeat(2, minmax(0, 1fr)) / minmax(0, 1fr); }
+  .split-compare .embed-grid--3 { grid-template: repeat(3, minmax(0, 1fr)) / minmax(0, 1fr); }
+}
+/* At every width no figure may wrap in one pane only: its square would be drawn smaller. */
+.split-compare.embed .embed-grid--many :is(.split-pane-stat-place, .split-pane-stat-legend) { display: none; }
+.split-compare.embed .embed-grid--many :is(.split-pane-stat-label, .split-pane-stat-envelope, .split-pane-city) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Side by side, each pane keeps its name and its first two figures, a phone's its first. */
+@container (max-width: 519px) {
+  .split-compare.embed .embed-grid--many .split-pane-stats { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; column-gap: 8px; }
+  .split-compare.embed .embed-grid--many .split-pane-stat:nth-of-type(n + 3) { display: none; }
+  .split-compare.embed .embed-grid--many .split-pane-stat-label { letter-spacing: 0; }
+  .split-compare.embed .embed-grid--many .split-pane-city { grid-column: 1 / -1; font-size: 18px; }
+}
+@container (max-width: 299px) {
+  .split-compare.embed .embed-grid--many .split-pane-stats { grid-template-columns: minmax(0, 1fr) !important; }
+  .split-compare.embed .embed-grid--many .split-pane-stat:nth-of-type(2) { display: none; }
+  .split-compare.embed .embed-grid--many .split-pane-city small { display: none; }
+}
 /* The pane's own city, lens and remove controls belong to Compare. */
 .split-compare.embed .split-pane-controls,
 .split-compare.embed .split-pane-stats[aria-label$="comparison metrics"] { display: none; }
@@ -428,6 +453,7 @@
   /* The line that says what the ranks are out of stays. */
   .split-compare.embed .split-pane-city small { margin-left: 6px; font-size: 11px; }
   .split-compare.embed .split-pane-heights { font-size: 11px; line-height: 1.35; padding: 3px 8px; }
+  .split-compare.embed .embed-grid--many .split-pane-heights:not(:has(button:not([aria-expanded]))) { max-height: 51px; overflow-y: auto; }
   /* The key and one line of figures: the city is named by the page around it. */
   .split-compare.embed .city-image-caption > strong, .split-compare.embed .city-image-caption-toggle { display: none; }
   .split-compare.embed .city-image-caption { left: 0; right: 0; max-width: none; padding: 3px 8px; }
