@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { CITIES } from '../src/config/cities'
-import { CLUSTERS, CLUSTER_SIDE_M, CLIENT_CITIES, PLACES } from '../src/config/clusters'
+import { CLUSTERS, CLUSTER_SIDE_M, CLIENT_CITIES, HISTORIES, PLACES } from '../src/config/clusters'
 import CLUSTER_PLACES from '../src/data/clusters.json' with { type: 'json' }
 import { coverUrls, GRID, measureBuildings, sideKey, squareAround, unpackBuildings, type PackedBuildings, type RawTile } from '../src/data/city-form'
 import { castShade, shadedPct, shadeGrid } from '../src/data/city-shade'
@@ -106,4 +106,13 @@ test('client cities are prepared, and listed or ranked nowhere', () => {
     expect(placeFile(`form/syntax/v1/${c.center.join()}`)).toBe(`/data/places/${c.id}/syntax.json`)
     expect(PLACES.some((p) => p.id === c.id)).toBe(false)
   }
+})
+
+for (const id of HISTORIES) test(`${id}: its history is built, every mark has its source, and the map is its own square`, () => {
+  const html = readFileSync(`${id}.html`, 'utf8'), c = CLUSTERS.find((one) => one.id === id)!
+  expect(readFileSync('vite.config.ts', 'utf8')).toContain(`'${id}.html'`)
+  const cited = new Set([...html.matchAll(/href="#(s\d+)"/g)].map((m) => m[1])), listed = [...html.matchAll(/<li id="(s\d+)"/g)].map((m) => m[1])
+  expect([...cited].sort()).toEqual([...listed].sort())
+  const src = /<iframe src="([^"]+)"/.exec(html)![1].replaceAll('&amp;', '&')
+  expect(parseEmbed(new URL(src, 'https://x.org').search)).toMatchObject({ sat: false, city: { center: c.center, side: CLUSTER_SIDE_M, place: c.place } })
 })

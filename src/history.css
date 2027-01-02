@@ -1,0 +1,31 @@
+/* A cluster's history: a reading page on paper, its own map beside the text. Three sizes: 32, 17, 14. */
+:root { --paper: #fff4d8; --ink: #181525; --line: rgba(24, 21, 37, 0.3); }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.5 'Source Sans 3', sans-serif; }
+main { max-width: 1280px; margin: 0 auto; padding: 16px; display: grid; gap: 24px; }
+main > * { min-width: 0; max-width: 62ch; }
+h1, h2, p, ul, ol, figure { margin: 0; }
+h1 { font: 600 32px/1.1 'Archivo Narrow', 'Arial Narrow', sans-serif; margin: 4px 0; }
+h2 { font: 600 17px/1.5 'Source Sans 3', sans-serif; }
+p + p, li + li { margin-top: 10px; }
+ul, ol { padding-left: 20px; }
+a { color: inherit; text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+:target { background: #f9d99a; }
+.cite { text-decoration: none; }
+.cite:hover { text-decoration: underline; }
+header > a { display: inline-flex; align-items: center; min-height: 32px; }
+iframe { display: block; width: 100%; height: max(480px, min(520px, 75svh)); border: 1px solid var(--ink); }
+figcaption, .sources { font-size: 14px; }
+figcaption { margin-top: 8px; }
+.sources { border-top: 1px solid var(--line); padding-top: 16px; overflow-wrap: anywhere; }
+.sources ol + p { margin-top: 16px; }
+@media (min-width: 900px) {
+  main { grid-template-columns: minmax(0, 58ch) minmax(0, 1fr); column-gap: 40px; }
+  main > * { grid-column: 1; }
+  /* All seven rows, so the map stays in view for as long as there is text beside it. */
+  figure { grid-column: 2; grid-row: 1 / 8; align-self: start; max-width: none; }
+  iframe { height: calc(100svh - 150px); min-height: 360px; }
+}
+/* In a shorter window the map would hide its own caption. */
+@media (min-width: 900px) and (min-height: 560px) { figure { position: sticky; top: 16px; } }

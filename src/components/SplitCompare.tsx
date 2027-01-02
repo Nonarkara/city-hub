@@ -19,7 +19,7 @@ import { createPortal } from 'react-dom'
 import { embedCode, embedUrl } from '../lib/embed'
 import { EMBED, LANG, PLAIN, say, t, type EmbedLang } from '../lib/embed-words'
 import { Map as MapLibreMap, ScaleControl } from 'maplibre-gl'
-import { CLUSTERS, isCluster } from '../config/clusters'
+import { CLUSTERS, HISTORIES, isCluster } from '../config/clusters'
 import { CITIES, groupCitiesByRegion, type CityConfig, type BasemapId } from '../config/cities'
 import { useCityStore } from '../store/cityStore'
 import { useUIStore } from '../store/uiStore'
@@ -1056,6 +1056,8 @@ export function CompareMapPane({
         </select>
       </span>
       <button type="button" className="twin-explore pane-explore" onClick={onExplore} aria-label={`Explore ${city.name}`} title={`Open ${city.name} in full`}>↗</button>
+      {/* One link at a time: two leave no room for the name. */}
+      {HISTORIES.includes(city.id) && over !== 'move' && !EMBED && <a className="twin-explore pane-what pane-history" target="_blank" rel="noopener" title={`How ${city.name} came about, and how people lived there`} href={`/${city.id}`}>History</a>}
       {over === 'move' && !EMBED && <a className="twin-explore pane-what" target="_blank" rel="noopener" title={`Add a street or a bridge to ${city.name} and measure the walk again`} href={embedUrl(listed, { ground, over, is3d: false, flow, min: minutes, hour, el: null, links: [] })}>What if?</a>}
     </span>
   )

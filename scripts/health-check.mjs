@@ -30,6 +30,7 @@ const CHECKS = [
   }],
   ['embed page', true, async () => { await get(`${url}/embed?lang=th`) }],
   ['use page', true, async () => { if (!(await (await get(`${url}/use`)).text()).includes('Use Cityhub')) throw new Error('not the Use Cityhub page') }],
+  ['Shanghai history', true, async () => { if (!(await (await get(`${url}/shanghai-lilong`)).text()).includes('How people lived there')) throw new Error('not the history page') }],
   ['city search', true, async () => {
     const r = await json(`${proxy}/nominatim?q=Lisbon`, fromSite)
     if (!r.results?.length) throw new Error('no result')

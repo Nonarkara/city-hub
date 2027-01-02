@@ -417,7 +417,8 @@
 /* The keyboard hint, where there is likely a keyboard; the cross, once the map has its focus. */
 @media (hover: none) { .by-keys { display: none; } }
 .embed-what ~ .embed-grid .split-pane-map:has(canvas:focus-visible)::after { content: ''; position: absolute; z-index: 3; left: 50%; top: 50%; width: 25px; height: 25px; transform: translate(-50%, -50%); pointer-events: none; background: linear-gradient(#1b6ca8, #1b6ca8) center / 100% 3px no-repeat, linear-gradient(#1b6ca8, #1b6ca8) center / 3px 100% no-repeat; }
-.pane-what { width: auto; padding: 0 4px; line-height: 24px; white-space: nowrap; font: 12px var(--font-body); color: var(--amber); text-decoration: none; }
+.pane-what::after { content: ''; position: absolute; inset: -8px 0; }
+.pane-what { position: relative; width: auto; padding: 0 4px; line-height: 24px; white-space: nowrap; font: 12px var(--font-body); color: var(--amber); text-decoration: none; }
 .embed-credit { margin: 0; padding: 2px 8px; border-top: 1px solid var(--line); font: 11px/1.4 var(--font-body); color: var(--cmp-quiet); }
 .embed-credit a { color: var(--amber); }
 .embed-help { padding: 16px; font: 14px var(--font-body); color: #f7f5ef; }
@@ -592,6 +593,8 @@
   .split-compare .split-pane-stats { grid-template-columns: 168px minmax(0, 1.1fr) minmax(0, 1.25fr) repeat(2, minmax(0, 0.8fr)) !important; align-items: center; }
   .split-compare .split-pane-city { grid-column: auto; font-size: 14px; line-height: 1.15; }
   .split-pane-city .split-pane-stat-legend { display: none; }
+  /* The arrow's box has room to spare: the name needs these 14 px. */
+  .pane-history { padding: 0; margin-left: -6px; }
   .split-compare .split-pane-city small { display: block; margin: 1px 0 0; font-size: 10px; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 @container (min-width: 560px) {

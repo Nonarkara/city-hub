@@ -70,6 +70,15 @@ test('the embed opens on its figures', async ({ page }) => {
   await expect(page.locator('.split-pane-stat').first()).toHaveText(/\d%/, { timeout: 20_000 })
 })
 
+for (const width of [390, 1440]) test(`the Shanghai history opens from its map, draws its square and fits ${width} px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 844 })
+  await page.goto('/?mode=compare&cities=shanghai-lilong,barcelona&view=figure', { waitUntil: 'domcontentloaded' })
+  const [history] = await Promise.all([page.waitForEvent('popup'), page.getByRole('link', { name: 'History' }).click()])
+  await expect(history.getByRole('heading', { level: 1 })).toHaveText('Shanghai lilong')
+  await expect(history.frameLocator('iframe').locator('.split-pane-stat-value').first()).toHaveText(/^\d+%$/, { timeout: 20_000 })
+  expect(await history.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+})
+
 test('on a phone the maps open and nothing hangs over the side', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/?mode=compare&city=kranj&cities=kranj,tallinn&view=figure', { waitUntil: 'domcontentloaded' })

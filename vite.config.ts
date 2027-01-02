@@ -23,8 +23,8 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
-      // Two pages: the hub, and /use, which must not download the hub.
-      input: { index: 'index.html', use: 'use.html' },
+      // The hub, and the pages that must not download it: /use and the cluster histories.
+      input: { index: 'index.html', use: 'use.html', 'shanghai-lilong': 'shanghai-lilong.html' },
       output: {
         manualChunks: {
           react: ['react', 'react-dom'],

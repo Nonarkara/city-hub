@@ -21,6 +21,8 @@ export const CLUSTERS: CityConfig[] = CLUSTER_PLACES.map((c) => ({
   distinctiveness: `A 500 m square of homes around ${c.place}. City-wide figures are not attached to it.`,
 }))
 export const isCluster = (id: string) => CLUSTERS.some((c) => c.id === id)
+/** Clusters whose history Dr Non has approved. Each is a page of its own at /<id> (<id>.html, listed in vite.config.ts). */
+export const HISTORIES = ['shanghai-lilong']
 /** Every place a reader can open by its id. */
 export const PLACES: CityConfig[] = [...CITIES, ...CLUSTERS]
 /** Cities shown in our other sites' frames (/embed), each on a named OpenStreetMap
